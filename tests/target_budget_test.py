@@ -236,7 +236,7 @@ class CommandLineFixtures(unittest.TestCase):
                     self.assertEqual(self.budget.read_bytes(), before)
 
     def test_optional_function_fallback_and_explicit_budget(self):
-        over = OPTIONAL["uac_tap48"] * 2   # (well over +10 %: 600 was, against 507; felucca-bsp after 14610bd's 642 not)
+        over = OPTIONAL["uac_tap48"] + 100           # (above the default budget, whatever it is)
         self.write_dis(extra=("uac_tap48",), loops={"uac_tap48": over})
         result = self.cli()
         self.assert_status(result, 1)

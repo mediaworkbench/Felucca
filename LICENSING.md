@@ -13,7 +13,7 @@ Every file in this tree that carries an `SPDX-License-Identifier: GPL-3.0-only` 
 
 - the firmware: `firmware/` (app, update loader, `firmware/hal/`; not `firmware/engines/`, MIT, nor `firmware/bsp/`, MPL-2.0: below)
 - the build script and tools: `build.sh`, `tools/` (not `tools/gen_waves.py`, the Hügelton Sample Pack: CC0 1.0, below)
-- the web installer, editor and their tests: `web/` (not the Fukiai font, below)
+- the web pages (installer, editor, the browser emulator `web/emu/`) and their tests: `web/` (not the Fukiai and DotGothic16 fonts, below)
 - the host tests: `tests/`
 
 Four source files are ports and keep the licence of their originals:
@@ -79,8 +79,10 @@ All by Hügelton Instruments (Leo Kuroshita), in this tree:
 | Aicd by Michael Ganss (<https://github.com/mganss/Aicd> at 2afe043): its acid line model `lm.js` as it is (a character n-gram trained on ABL3 patterns), turned into flash tables at build time (`tools/gen_aicd.py`) for TB-3PO's MODE AICD; no code copied | MIT | `assets/aicd/lm.js`, `LICENSES/MIT-Aicd.txt` |
 | DrumBrain by Michael Ganss (<https://github.com/mganss/DrumBrain> at 95a7cb4): its drum pattern model `model.js` as it is (a Lempel-Ziv continuation dictionary per style and instrument), turned into flash tables at build time (`tools/gen_dbrain.py`) for a DRUM track's BRAIN pages; its `generate()` ported to integer C (`firmware/src/dbrain.c`) | MIT | `assets/drumbrain/model.js`, `LICENSES/MIT-DrumBrain.txt` |
 | TB-3PO, the 303's line generator: X0X's (<https://github.com/charlesvestal/fm1-x0x> at 54194c5), from schwung-tb3po by Charles Vestal (<https://github.com/charlesvestal/schwung-tb3po>), a port of the Phazerville Hemisphere Suite's TB_3PO applet (djphazer and contributors, <https://github.com/djphazer/O_C-Phazerville>); ported to integer C here (the same lines). X0X's float original is the test reference | GPL-3.0 | `firmware/src/tb3po.c`, `firmware/src/ui_tb3po.c`; `tests/ref/` |
+| X0X by charlesvestal (<https://github.com/charlesvestal/fm1-x0x>), a Felucca fork: the design of the browser emulator (the worklet, the device clock driven by its audio, the exports); its files credit it in their headers | GPL-3.0 | `web/emu/` |
 | The second core: Melodee's by keremimo (<https://github.com/keremimo/melodee>), in felucca-bsp under MPL-2.0 by agreement, with charlesvestal's start and API (X0X, <https://github.com/charlesvestal/fm1-x0x>) | MPL-2.0 | `firmware/bsp/chip/fm1_cpu1.{h,S}`, `firmware/bsp/NOTICE` |
 | The parts' split across the two cores, its measurements and hardening after Jangada by zednaked (<https://github.com/zednaked/jangada>); credited in its files | GPL-3.0 | `firmware/src/fx.c`, `tests/c1_host.h`, `tests/dualcore_test.c` |
+| DotGothic16 font by The DotGothic16 Project Authors (<https://github.com/fontworks-fonts/DotGothic16>): the browser emulator's knob labels, served with its page (cut to printable ASCII; the font declares no Reserved Font Name) | SIL OFL 1.1 | `web/emu/fonts/DotGothic16-subset.woff`, `LICENSES/OFL-DotGothic16.txt` (also `web/emu/fonts/OFL.txt`) |
 | JieLi AC79 SDK by JieLi Technology: three of its files go into every `.fwsc` package (below); none are in this tree | Apache-2.0 | `LICENSES/Apache-2.0.txt` |
 
 On the device, HOME held > ABOUT opens the information screen; turning PRESETS scrolls on into
@@ -111,8 +113,8 @@ Every distribution of a package carries the licence texts with it: the release f
 
 No M-VAVE material is part of Felucca. The firmware links no vendor code and contains no vendor
 data, and the packages hold only Felucca and the three SDK files above. The installer's
-"Return to official V15" holds only the official file's size and SHA-256: you select the
-official firmware file you downloaded yourself, and it is checked and installed in your browser,
+"Return to official firmware" holds only the official V15 and V16 files' sizes and SHA-256: you select
+the official firmware file you downloaded yourself, and it is checked and installed in your browser,
 never uploaded or redistributed.
 
 ## Contributions

@@ -65,7 +65,8 @@ Baselines:
 - UI renders write PNGs and lint reports to `build/ui_new/` (clipped/overlapping text, alignment off by ≥ 1 px fails).
 
 Web tests (`node web/test_web.mjs`, `node web/test_backup.mjs`) run from `run_tests.sh` when Node is installed (the
-browser emulator was removed upstream in 1.8.1).
+browser emulator, `web/emu`, came back upstream in 1.8.3 and runs when `emcc` is installed; its `felucca_web.c` stubs
+the HAL `main.c` uses, so a new HAL call in `main.c` needs a stub there).
 
 ## Architecture
 
