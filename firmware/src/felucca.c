@@ -33,6 +33,20 @@
                                   * no audio device while MIDI is interface 1, whatever the collection's order; MIDI stays
                                   * in the collection for Linux). It replaces FELUCCA_UAC_AS_FIRST. 0: 1.5.1 .. 1.8's layout */
 #endif
+#ifndef FELUCCA_UAC_STEMS
+#define FELUCCA_UAC_STEMS 1      /* this fork: the USB audio input as 10 channels, the master on 1-2 and each track's
+                                  * stereo stem on 3-4 .. 9-10 (fx.c stem_part: dry, before the sends' buses, -6 dB);
+                                  * 44.1 kHz only (bsp/chip/usb.c FELUCCA_UAC_CH turns FELUCCA_UAC_48K off). 0: the
+                                  * stereo input of 44.1 or 48 kHz, byte for byte as before */
+#endif
+#if FELUCCA_UAC_STEMS && FELUCCA_UAC
+#define FELUCCA_UAC_CH 10        /* bsp/chip/usb.c: 46 frames x 20 B = 920 B packets (full speed: 1023) */
+#define FELUCCA_UAC_STALL_POLLS 240u   /* timer5.c serves the stream every 10 kHz tick and usb_poll every 2 kHz one
+                                        * too: 12 polls a ms, 20 ms */
+#else
+#undef FELUCCA_UAC_STEMS
+#define FELUCCA_UAC_STEMS 0
+#endif
 #ifndef FELUCCA_UAC_TONE
 #define FELUCCA_UAC_TONE 0       /* bench: the USB input sends test triangles instead of the music */
 #endif

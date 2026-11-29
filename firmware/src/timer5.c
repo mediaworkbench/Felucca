@@ -11,6 +11,12 @@
  * The USB audio stream cannot wait for the render (one packet per 1 ms frame, a render takes up to
  * ~5 ms): uac_service also runs nested. It touches only EP4 (INDEX is set on every access) and the
  * consumer side of the audio ring, and usb_poll never runs nested, so the two never interleave. */
+#if FELUCCA_UAC && FELUCCA_UAC_CH > 2
+/* USB STEMS (felucca.c): a 10-channel packet takes ~0.6 ms of the bus, so the next is queued within 0.1 ms of it going:
+ * every tick, nested or not (as fm1-base; usb_poll's own call stays, FELUCCA_UAC_STALL_POLLS counts both). Out of line:
+ * one copy of the packetiser in this ISR, usb_poll's */
+static __attribute__((noinline)) void t5_uac_service(void) { uac_service(); }
+#endif
 void fm1_timer5_irq(void)
 {
     static uint32_t sub, owed;
@@ -35,9 +41,12 @@ void fm1_timer5_irq(void)
 #endif
     if (++sub == 10u)
         sub = 0;
+#if FELUCCA_UAC && FELUCCA_UAC_CH > 2
+    t5_uac_service();                           /* USB STEMS: every tick (above) */
+#endif
     if (felucca_dbg.in_audio) {
         felucca_dbg.nested++;
-#if FELUCCA_UAC
+#if FELUCCA_UAC && FELUCCA_UAC_CH <= 2
         if (usb_due)
             uac_service();
 #endif

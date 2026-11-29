@@ -949,6 +949,48 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, FELUCCA_FM4 ? 181 : 0, 162, FE
                                                                                                   * 303) */
 #endif
 
+#if FELUCCA_UAC_STEMS
+/* USB STEMS (this fork, FELUCCA_UAC_STEMS, felucca.c): each part's stereo on the USB audio input's channels 3-4 .. 9-10
+ * (part k on 3 + 2k, 4 + 2k) while a computer records. audio.c audio_block sets stem_p before each block (bsp/chip/usb.c
+ * uac_ch_frame: the block's first frame's channels 3.., stem_run frames before the ring wraps, stem_p2 where it goes on);
+ * 0: nobody records (or the ring has no room for this half) and nothing runs. The part as mix_part / mix_spread add it
+ * into the dry mix: after DIST, INSERT, SLICER, the FX layer's mute, LEVEL, PAN and SPRD; before the sends' buses (one
+ * chorus, delay and reverb for all: no part's own), the FX layer's effects, MASTER and the limiter, so it does not
+ * follow the MASTER knob. At -6 dB (a part alone may pass full scale before the limiter: a loud chord at a high LEVEL),
+ * saturated to 16 bits. Recomputed from b (and SPREAD's side) out of line: the mix loops stay as they were, no cost
+ * while nobody records. usb.c clears the channels each half (ua_clear_app): a silent part leaves its pair at 0. Either
+ * core: the second writes its parts' own pairs, between uac_render_start and the block's uac_tap (usb.c) */
+static int16_t *stem_p, *stem_p2;
+static uint32_t stem_run;
+static __attribute__((noinline)) void stem_part(const track_t *t, const int32_t *b, uint32_t n)
+{
+    uint32_t i, k = (uint32_t)(t - trk) * 2u;
+    int16_t *o = stem_p + k;
+    int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN];
+    int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0), gld = 0, grd = 0;
+    const int32_t *d = 0;
+    if (T_SPREAD(t)) {                                  /* (mix_spread's gains) */
+        int32_t s = (t->p[P_SPRD] + 1) >> 1, pa = clamp(pan - s, -64, 63), pb = clamp(pan + s, -64, 63);
+        int32_t gla = 4096 - (pa > 0 ? pa * 64 : 0), gra = 4096 + (pa < 0 ? pa * 64 : 0);
+        int32_t glb = 4096 - (pb > 0 ? pb * 64 : 0), grb = 4096 + (pb < 0 ? pb * 64 : 0);
+        gl = (gla + glb) >> 1, gr = (gra + grb) >> 1, gld = (gla - glb) >> 1, grd = (gra - grb) >> 1;
+        d = SPREAD_BUF(t);
+    }
+    for (i = 0; i < n; i++, o += FELUCCA_UAC_CH) {
+        int32_t x = ((b[i] >> 2) * lvl) >> 10, l = (x * gl) >> 12, r = (x * gr) >> 12;
+        if (i == stem_run)
+            o = stem_p2 + k;
+        if (d) {
+            int32_t y = ((d[i] >> 2) * lvl) >> 10;
+            l += (y * gld) >> 12;
+            r += (y * grd) >> 12;
+        }
+        o[0] = (int16_t)clamp(l >> 1, -32768, 32767);
+        o[1] = (int16_t)clamp(r >> 1, -32768, 32767);
+    }
+}
+#endif
+
 /* one synth part into the dry mix and the sends of sm (mx[0]; mx[1] on the second core); a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
 static void mix_part(track_t *t, uint32_t n SM_DECL)
@@ -1010,6 +1052,10 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         }
         t->peak = pk;
     }
+#if FELUCCA_UAC_STEMS
+    if (stem_p)
+        stem_part(t, b, n);                             /* USB STEMS (above): the part's pair, while a computer records */
+#endif
     if (pf.thr)
         perf_throw(t, b, SM(d), SM(v), n);              /* perform.c: REV / ECHO THROW (1.5.1), the sends towards full */
     if (MOD(t).on)

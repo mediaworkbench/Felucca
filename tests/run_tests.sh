@@ -156,6 +156,9 @@
 #                   underrun / overrun, restart; SET_CUR; the 44.1 -> 48 kHz resampler (every frame against a
 #                   double-precision one, response, SNR, cost); the stream at 48 kHz (47..49 frames per packet,
 #                   fast and slow I2S clocks, switching rates mid-stream).
+# USB STEMS (tests/stems_test.c, this fork's FELUCCA_UAC_STEMS): the real audio_block into usb.c's 10-channel ring:
+#                   each part alone on its own pair, twice the pairs the dry mix frame by frame (PAN, SPREAD, DRUM;
+#                   blocks across the ring's end), the master pair as the DAC, the DAC bit for bit as nobody records.
 # web (web/test_web.mjs): the editor protocol against its mock device, whose tables must equal the
 #                   firmware's (tests/descdump.c -> build/host/desc.json; the MENU settings: tests/editor_test.c -> build/host/menu.json),
 #                   the package builder, the updater.
@@ -410,6 +413,8 @@ if [ -f build/gen/felucca_tables.h ]; then
         "$OUT/ui_render_fm4" build/ui_fm4 build/ui_fm4_slot
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/audio_test" tests/audio_test.c -lm
     run "audio: overload protection, bounded fades and DMA diagnostics" "$OUT/audio_test"
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/stems_test" tests/stems_test.c -lm
+    run "USB STEMS: each part's pair on channels 3..10 alone, the pairs add up to the dry mix, the DAC as before" "$OUT/stems_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/click_test" tests/click_test.c -lm
     run "metronome and count-in: beats sample for sample (internal and external clock), accent, level, MASTER, not in USB, count-in timing, notes onto step 1" "$OUT/click_test"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/persistence_test" tests/persistence_test.c -lm

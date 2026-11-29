@@ -41,7 +41,7 @@ t303_render 19
 bass303_render 4724
 cho_bbd 230
 fm1_alnk0_irq 3997
-fm1_timer5_irq 15005
+fm1_timer5_irq 23344
 click_render 30
 mod_begin 170
 mod_voice 30

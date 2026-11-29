@@ -74,9 +74,16 @@ static __attribute__((noinline)) void spk_dac(int32_t *out, uint32_t n)   /* aud
 static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 -> 24 bit */
 {
     uint32_t i;
+#if FELUCCA_UAC_STEMS
+    stem_p = uac_ch_frame(0, &stem_run);                /* USB STEMS (fx.c stem_part): this block's channels 3..10 */
+    if (stem_p && stem_run < n) {
+        uint32_t run;
+        stem_p2 = uac_ch_frame(stem_run, &run);         /* (it straddles the ring's end) */
+    }
+#endif
     mix_block(out, n);
 #if FELUCCA_UAC
-    if (uac.feed)                                       /* the USB audio input: the same master output */
+    if (uac.feed)                                      /* the USB audio input: the same master output */
         uac_tap_q15(out, n);
 #endif
     if (fx_usb_fixed)                                   /* USB LEVEL FIXED: USB took the full level, the DAC */
