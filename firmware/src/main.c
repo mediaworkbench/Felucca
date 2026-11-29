@@ -149,6 +149,8 @@ static void fm1_main(void)
         fm1_cpu1_start();
     }
 #endif
+    fx_spk_mode = (uint8_t)(fork_prefs & 3u);           /* (MENU > SPEAKER OFF: silent from the first block, not only
+                                                         * from the first UI frame on: ui_input) */
     audio_init();
     usb_start();
 #if FELUCCA_UART

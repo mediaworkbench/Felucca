@@ -40,6 +40,9 @@ static const uint8_t ED_MENU[][2] = {
     {MI_CPU2, 32},                                     /* 1.6.1, the second core (Discussion #141): 2ND CORE OFF / ON (BETA),
                                                         * SYSTEM, from the next power-on (a FELUCCA_CPU2=0 build: 0..31) */
 #endif
+    {MI_SPEAKER, 96},                                  /* this fork: SPEAKER OFF / AUTO / ON (values 0..2, ON the default),
+                                                        * AUDIO. Ids from 96 up are this fork's, clear of upstream's
+                                                        * append-only ids (MENU_SET finds an id, MENU_DESC an index) */
 };
 #define ED_MENU_N NELEM(ED_MENU)
 

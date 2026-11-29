@@ -204,6 +204,7 @@ static int32_t dco_amp(track_t *t, voice_t *v, int32_t adsr)
 
 #include "dco_presets.h"         /* DCO_PRESETS, DCO_PX (tools/fm106_presets.py) */
 _Static_assert(NELEM(DCO_PX) == NELEM(DCO_PRESETS), "DCO_PX: a row per preset");
+_Static_assert(NELEM(DCO_PRESETS) <= 248u, "DCO's favourites end before favorites.ext[0][31] (ui.c fork_prefs)");
 
 static const engine_t ENG_DCO = {
     .name = "DCO",

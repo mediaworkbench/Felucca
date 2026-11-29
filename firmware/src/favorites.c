@@ -3,7 +3,8 @@
 #define FELUCCA_FAVORITES 1
 /* Stable engine/preset references; fixed capacity independent of optional engines. Engines 0..13 in factory[engine];
  * rows 14 and 15 hold other settings (MIDI LEARN's map, MENU's: midi_learn.c, ui.c), so engines 14 and 15 have theirs in
- * ext (the settings' PER5, settings_persist.c: zero in every older setting = none starred) */
+ * ext (the settings' PER5, settings_persist.c: zero in every older setting = none starred); ext[0][31], past DCO's
+ * presets, holds this fork's MENU settings (ui.c fork_prefs) */
 #define FAV_EXT 2u
 typedef struct {
     uint8_t factory[16][32]; /* engine 0..13, preset 0..255 (rows 14, 15: see above) */

@@ -38,6 +38,39 @@ static __attribute__((noinline)) void uac_tap_q15(int32_t *out, uint32_t n)
 }
 #endif
 
+/* MENU > AUDIO > SPEAKER (this fork; fx.c fx_spk_mode): the DAC silent (speaker and headphones; USB took the
+ * master before). OFF always; AUTO while the computer takes the USB input: the stream set (alt 1, configured) and its
+ * packets taken (flowing: cleared when the host stops reading, as after an unplug, which leaves alt and config as they
+ * were; not uac.feed, which drops a render when the ring is full). A Q8 gain ramps 2 a frame (128 frames, ~3 ms: no
+ * click when the computer opens or closes the stream); at full gain and not muted nothing runs (ON: bit for bit) */
+#define SPK_FULL 256
+static int32_t spk_g = SPK_FULL;
+static inline int spk_mute(void)
+{
+    uint32_t m = fx_spk_mode;
+#if FELUCCA_UAC
+    if (m == 1u)
+        return uac.alt && usb.config && uac.flowing;
+#endif
+    return m == 2u;
+}
+static __attribute__((noinline)) void spk_dac(int32_t *out, uint32_t n)   /* audio ISR, after the click */
+{
+    uint32_t i;
+    int32_t to = spk_mute() ? 0 : SPK_FULL, g = spk_g;
+    if (g == 0 && to == 0) {
+        for (i = 0; i < 2u * n; i++)
+            out[i] = 0;
+        return;
+    }
+    for (i = 0; i < n; i++) {
+        g += g < to ? 2 : g > to ? -2 : 0;
+        out[2u * i] = (out[2u * i] * g) >> 8;           /* (|out| <= 32767 plus the click: fits) */
+        out[2u * i + 1u] = (out[2u * i + 1u] * g) >> 8;
+    }
+    spk_g = g;
+}
+
 static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 -> 24 bit */
 {
     uint32_t i;
@@ -52,6 +85,8 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
         for (i = 1; i < n; i += 2u)                     /* (MIX: fx.c mix_block took it) */
             scope_buf[scope_w++ & (SCOPE_N - 1u)] = (int16_t)out[2u * i];
     click_render(out, n);                               /* the metronome (click.c): the DAC only, not USB */
+    if (spk_g < SPK_FULL || spk_mute())                 /* MENU > SPEAKER AUTO / OFF: the DAC silent (spk_dac) */
+        spk_dac(out, n);
     for (i = 0; i < n; i++) {
         out[2u * i] *= 1 << OUT_SHIFT;
         out[2u * i + 1u] *= 1 << OUT_SHIFT;

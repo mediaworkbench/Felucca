@@ -9,7 +9,11 @@
  *   the count-in: 1 and 2 bars, the sequencer at step 1 exactly that many beats later, its clicks with CLICK OFF, the
  *   first of each bar accented; PLAY again changes nothing, STOP cancels it; the external clock never counts in; notes
  *   in its last eighth recorded onto step 1 (held on: tied; let go: one step), earlier ones not.
- *   build/click_demo/: the click at 120 BPM with a pattern (DAC and USB) */
+ *   build/click_demo/: the click at 120 BPM with a pattern (DAC and USB);
+ *   MENU > AUDIO > SPEAKER (this fork; audio.c spk_dac): ON bit for bit as before; OFF the DAC silent after a ~3 ms
+ *   fade (the click too), USB bit for bit as with ON, with USB LEVEL MASTER and FIXED; AUTO silent only while the stream
+ *   is set and its packets taken (not when the host stopped reading, as after an unplug; uac.feed 0 for a render changes
+ *   nothing), back after the fade, the gain monotone both ways */
 #include <sys/stat.h>
 #define main hostsim_main
 #include "hostsim.c"
@@ -28,7 +32,8 @@ static void fm1_audio_init(int32_t *b, uint32_t n, void (*isr)(void), uint32_t p
 void isr_alnk0(void) {}
 #define FELUCCA_UAC 1                                  /* audio.c taps USB audio: here into tap */
 static int32_t tap_blk[2 * CTL];
-static struct { uint32_t feed; } uac = {1};             /* a computer records (audio.c: uac_tap_q15) */
+static struct { uint32_t feed, alt, flowing; } uac = {1};   /* a computer records (audio.c: uac_tap_q15); alt, flowing:
+                                                       * the stream as MENU > SPEAKER AUTO reads it (audio.c spk_mute) */                                                       /* (usb.config: bsp/chip/usb.c's, via hostsim.c) */
 static void uac_tap(const int32_t *out, uint32_t n)     /* (24-bit, as bsp/chip/usb.c takes it): kept as Q15 */
 {
     uint32_t i;
@@ -48,6 +53,7 @@ static void check(const char *what, int ok)
 #define MAXB 30000u                                    /* blocks recorded (~21.8 s) */
 static int32_t dac[MAXB * CTL], usbo[MAXB * CTL];       /* left channel, Q15 (the DAC's as before OUT_SHIFT) */
 static uint8_t blk_play[MAXB], blk_cnt[MAXB];
+static int16_t blk_g[MAXB];                            /* audio.c spk_g after the block (MENU > SPEAKER's fade) */
 static uint16_t blk_idx[MAXB];
 static int8_t blk_beat[MAXB];                          /* seq.c click_beat_now after the block (the header's metronome) */
 static uint32_t nb;                                    /* blocks rendered */
@@ -70,6 +76,8 @@ static void fresh(void)
     memset(&clk, 0, sizeof clk);
     click_req = 0; click_mode = CLICK_OFF; click_lvl = 1; cin_bars = 0;
     fx_usb_fixed = 0;
+    fx_spk_mode = 0; spk_g = SPK_FULL;                 /* (MENU > SPEAKER ON; no stream) */
+    uac.feed = 1; uac.alt = uac.flowing = 0; usb.config = 0;
     mi_r = mi_w = 0; midi_in_overflow = 0; midi_beat_samples = 0;
     fm1_in.notes = kb_prev = 0;
     fm1_ms = 0;
@@ -90,6 +98,7 @@ static void run(uint32_t n)                            /* n blocks through audio
         blk_cnt[nb] = seq_counting();
         blk_idx[nb] = trk[0].seq_idx;
         blk_beat[nb] = (int8_t)click_beat_now();
+        blk_g[nb] = (int16_t)spk_g;
         nb++;
         fm1_ms = (uint32_t)((uint64_t)nb * CTL * 1000u / FS);
     }
@@ -316,6 +325,99 @@ static int16_t scope_run(uint32_t mix, int32_t master, uint32_t click)
         pk = (int16_t)(abs(scope_buf[i]) > pk ? abs(scope_buf[i]) : pk);
     return pk;
 }
+/* MENU > AUDIO > SPEAKER (this fork): a pattern with CLICK ON, the DAC and USB against the same run with SPEAKER ON */
+#define SPK_FADE ((uint32_t)SPK_FULL / 2u)               /* frames of audio.c spk_dac's fade (2 a frame) */
+static uint8_t spk_click = CLICK_ON;
+static void spk_run(uint32_t fixed, uint32_t mode, uint32_t stream, uint32_t stop_at)   /* stream: 0 none, 1 read, 2 set
+                                                                                        * but not read; stop_at: the host
+                                                                                        * stops reading */
+{
+    uint32_t i;
+    fresh();
+    trk[0].p[P_SLEN] = 16; trk[0].p[P_SDIV] = 2;
+    for (i = 0; i < 16u; i++)
+        trk[0].step[i] = (step_t){{(uint8_t)(48 + (i * 7u) % 12u)}, 1, i % 3u ? ST_NOTE : ST_REST, 0, 100};
+    song.g[G_BPM] = 120;
+    song.master_q12 = 4096;
+    click_mode = spk_click;
+    fx_usb_fixed = (uint8_t)fixed;
+    fx_spk_mode = (uint8_t)mode;
+    uac.alt = usb.config = stream != 0u;
+    uac.flowing = stream == 1u;
+    transport_req = 1;
+    if (stop_at) {
+        run(stop_at);
+        uac.flowing = 0;                               /* (as usb.c after FELUCCA_UAC_STALL_POLLS: an unplug) */
+    }
+    run(ceil_div(QB * 4u, CTL) - stop_at);
+}
+static void speaker(void)
+{
+    static int32_t dac0[MAXB * CTL], usb0[MAXB * CTL], dacf[MAXB * CTL], usbf[MAXB * CTL];
+    uint32_t i, n, k, sw, heard = 0, on_same = 1, off_zero = 1, off_fade = 1, off_usb = 1, fx_zero = 1, fx_usb = 1;
+    uint32_t idle_same = 1, auto_zero = 1, feed_zero = 1, back_same = 1, mono = 1, clicked = 0;
+    spk_run(0, 0, 0, 0);                               /* ON: the reference */
+    n = nb * CTL;
+    memcpy(dac0, dac, n * sizeof *dac); memcpy(usb0, usbo, n * sizeof *usbo);
+    for (i = 0; i < n; i++) heard |= dac0[i] != 0;
+    spk_click = CLICK_OFF;                             /* (the reference has the clicks: it differs from CLICK OFF's) */
+    spk_run(0, 0, 0, 0);
+    spk_click = CLICK_ON;
+    for (i = 0; i < n; i++) clicked |= dac[i] != dac0[i];
+    spk_run(0, 0, 1, 0);                               /* ON with a stream: as without */
+    for (i = 0; i < n; i++) on_same &= dac[i] == dac0[i] && usbo[i] == usb0[i];
+    spk_run(0, 2, 0, 0);                               /* OFF */
+    for (i = 0; i < n; i++) {
+        int32_t a = dac[i] < 0 ? -dac[i] : dac[i], a0 = dac0[i] < 0 ? -dac0[i] : dac0[i];
+        if (i >= SPK_FADE) off_zero &= dac[i] == 0;
+        else off_fade &= a <= a0;
+        off_usb &= usbo[i] == usb0[i];
+    }
+    for (k = 1; k < nb; k++) mono &= blk_g[k] <= blk_g[k - 1];
+    mono &= blk_g[nb - 1u] == 0;
+    spk_run(1, 0, 0, 0);                               /* USB LEVEL FIXED, ON: its reference */
+    memcpy(dacf, dac, n * sizeof *dac); memcpy(usbf, usbo, n * sizeof *usbo);
+    spk_run(1, 2, 0, 0);                               /* .. and OFF */
+    for (i = 0; i < n; i++) {
+        if (i >= SPK_FADE) fx_zero &= dac[i] == 0;
+        fx_usb &= usbo[i] == usbf[i];
+    }
+    spk_run(0, 1, 0, 0);                               /* AUTO, no stream: as ON */
+    for (i = 0; i < n; i++) idle_same &= dac[i] == dac0[i];
+    spk_run(0, 1, 2, 0);                               /* (set but not read yet: as ON) */
+    for (i = 0; i < n; i++) idle_same &= dac[i] == dac0[i];
+    spk_run(0, 1, 1, 0);                               /* AUTO, streaming: OFF's silence, USB as ON */
+    for (i = SPK_FADE; i < n; i++) auto_zero &= dac[i] == 0;
+    for (i = 0; i < n; i++) auto_zero &= usbo[i] == usb0[i];
+    {   /* AUTO streaming, a render with uac.feed 0 (the ring full: no tap) now and then: still silent */
+        fresh();
+        song.master_q12 = 4096; click_mode = CLICK_ON; fx_spk_mode = 1;
+        uac.alt = usb.config = uac.flowing = 1;
+        transport_req = 1;
+        for (k = 0; k < 400u; k++) {
+            uac.feed = k % 7u != 3u;
+            run(1);
+        }
+        uac.feed = 1;
+        for (i = SPK_FADE; i < nb * CTL; i++) feed_zero &= dac[i] == 0;
+    }
+    sw = 256u;                                         /* AUTO: the host stops reading after 256 blocks */
+    spk_run(0, 1, 1, sw);
+    for (i = sw * CTL + SPK_FADE; i < n; i++) back_same &= dac[i] == dac0[i];
+    for (i = SPK_FADE; i < sw * CTL; i++) back_same &= dac[i] == 0;
+    for (k = sw + 1u; k < nb; k++) mono &= blk_g[k] >= blk_g[k - 1];
+    mono &= blk_g[nb - 1u] == SPK_FULL;
+    check("SPEAKER ON (the default): the DAC and USB bit for bit with and without a stream (the reference sounds, clicks)",
+          heard && clicked && on_same);
+    check("SPEAKER OFF: the DAC silent after a 3 ms fade (no louder than ON in it), the click too; USB bit for bit as ON",
+          off_zero && off_fade && off_usb);
+    check("SPEAKER OFF with USB LEVEL FIXED: the DAC silent, USB bit for bit as FIXED with ON", fx_zero && fx_usb);
+    check("SPEAKER AUTO: as ON without a stream (or one set but not read); silent while streaming, USB as ON",
+          idle_same && auto_zero);
+    check("SPEAKER AUTO: a render that does not feed the ring (uac.feed 0) leaves it silent", feed_zero);
+    check("SPEAKER AUTO: back when the host stops reading (an unplug), bit for bit as ON after the fade; the gain monotone",
+          back_same && mono);
+}
 static void scope(void)
 {
     static int16_t mix_full[SCOPE_N], out_full[SCOPE_N];
@@ -512,6 +614,7 @@ int main(void)
     sound();
     modes();
     usb_clean();
+    speaker();
     scope();
     count_in();
     count_in_notes();

@@ -81,9 +81,16 @@ int main(void)
                favorites.factory[8][0] == 1 && favorites.user == 1u << 31 && favorites.filter);
         q = original;
         q.favorites.ext[0][2] = 1u << 3;               /* engine 14 (DCO), preset 19 */
-        assert(settings_import(&q, sizeof q) == 1 && favorites.ext[0][2] == 1u << 3);
+        q.favorites.ext[0][31] = 2;                    /* this fork's MENU byte (ui.c fork_prefs): SPEAKER OFF */
+        assert(settings_import(&q, sizeof q) == 1 && favorites.ext[0][2] == 1u << 3 && favorites.ext[0][31] == 2);
         settings_export(&q);
-        assert(q.magic == PERSIST_MAGIC && q.favorites.ext[0][2] == 1u << 3 && q.favorites.factory[8][0] == 1);
+        assert(q.magic == PERSIST_MAGIC && q.favorites.ext[0][2] == 1u << 3 && q.favorites.factory[8][0] == 1 &&
+               q.favorites.ext[0][31] == 2);           /* (kept as saved; a PER4 record above: 0, SPEAKER ON) */
+        q.favorites.ext[0][31] = 0xFF;                 /* (a later firmware's bits: kept as saved too) */
+        assert(settings_import(&q, sizeof q) == 1 && favorites.ext[0][31] == 0xFF);
+        settings_export(&q);
+        assert(q.favorites.ext[0][31] == 0xFF);
+        q.favorites.ext[0][31] = 2;
         q.magic = PERSIST_MAGIC_V4;                    /* a PER4 magic on a PER5-sized record: neither */
         assert(settings_import(&q, sizeof q) == 0);
         p = original; assert(settings_import(&p, sizeof p) == 1);

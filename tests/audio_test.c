@@ -22,7 +22,8 @@ void isr_alnk0(void) {}
 #define FELUCCA_UAC 1                                  /* audio.c taps USB audio: here into host_tap */
 static int32_t host_tap[2 * 64];
 static uint32_t host_tap_n;
-static struct { uint32_t feed; } uac = {1};             /* a computer records (audio.c: uac_tap_q15) */
+static struct { uint32_t feed, alt, flowing; } uac = {1};   /* a computer records (audio.c: uac_tap_q15); alt, flowing:
+                                                       * the stream as MENU > SPEAKER AUTO reads it (audio.c spk_mute) */                                                       /* (usb.config: bsp/chip/usb.c's, via hostsim.c) */
 static void uac_tap(const int32_t *out, uint32_t n)     /* (24-bit, as bsp/chip/usb.c takes it): kept as Q15 */
 {
     uint32_t i;

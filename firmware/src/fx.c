@@ -122,6 +122,9 @@ static int32_t lim_env = LIM_T;
  * full MASTER level, USB audio takes that (audio.c uac_tap), and only then does MASTER scale what the DAC gets
  * (usb_fixed_dac). MASTER (0, the default): MASTER before master_out, as always (USB follows the knob) */
 static volatile uint8_t fx_usb_fixed;
+/* MENU > AUDIO > SPEAKER (this fork; ui.c fork_prefs): 0 ON, 1 AUTO (the DAC silent while the computer takes the USB
+ * input), 2 OFF (always silent), 3 as ON. audio.c spk_dac, after uac_tap and the click */
+static volatile uint8_t fx_spk_mode;
 #define MASTER_FULL 4096                /* main.c: the MASTER knob's top, Q12 */
 /* the MASTER pot (ADC 0..1023, smoothed in main.c) to its level, square law: 0 .. 4088 (Q12) */
 static inline uint32_t master_of_pot(uint32_t k10) { return (k10 * k10) >> 8; }

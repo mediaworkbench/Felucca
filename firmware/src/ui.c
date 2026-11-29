@@ -88,6 +88,11 @@ static uint32_t up_gen;                      /* bumped on every user bank change
                                                  * 1.6 never set bit 7). It turns itself OFF when core 1 misreads
                                                  * (bsp/chip/fm1_cpu1.h). (The 1.6.1 dual-core beta build had it the other
                                                  * way round, 0 AUTO / 1 OFF) */
+/* this fork's MENU settings: a byte of its own, favorites.ext[0][31] (PER5's ext is this fork's: DCO's favourites in
+ * [0], 70 presets in bytes 0..8; no preset reaches byte 31, eng_dco.c asserts it), saved with the settings; 0 in every
+ * older setting = the defaults (append-only, as ui_prefs). Bits 0-1: MENU > AUDIO > SPEAKER, 0 ON, 1 AUTO, 2 OFF (3
+ * unknown: ON; menu_items.c spk_get, fx.c fx_spk_mode). Bits 2-7 free */
+#define fork_prefs (favorites.ext[0][31])
 /* MENU > CONTROL > SELECT: 0 BPM, 1 PAGE (1.5.5, #188), 2 MODW, 3 VEL (1.5.6, #84: ui_input.c sel_play), bit 4 and bit 6 of
  * ui_prefs2 (0 in every older setting = BPM; 1.5.5's PAGE keeps its bit; firmware before 1.5.6 reads MODW as BPM and
  * VEL as PAGE (its bit 4), before 1.5.5 both as BPM) */
