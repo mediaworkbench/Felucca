@@ -845,7 +845,7 @@ static int test_midi(void)
         menu_put(MI_MIDIIN, 1u);
         ok &= str_eq(menu_vname(MI_MIDIIN, menu_get(MI_MIDIIN)), "SEL");
         song.g[G_ROUTE] = r0;
-        bad += check("MENU > MIDI > MIDI IN: CH1-4 / SEL / CH5-8 .. CH13-16, the project's ROUT (G_ROUTE)", ok);
+        bad += check("MENU > MIDI > MIDI IN: CH1-4 / SEL / CH5-8 .. CH13-16 / TRACK / OFF, the project's ROUT (G_ROUTE)", ok);
     }
     {   /* #192: PRESETS loads into the selected track for good (no preview): MIDI IN SEL plays it on any channel;
          * CH1-4 (the default) keeps channel 1 on track 1 whatever is selected, so browsing on T3 is not heard there */

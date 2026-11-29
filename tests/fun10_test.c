@@ -736,6 +736,28 @@ static int midi_track_fmt(void)
     ok &= proj_import(&b, &st, sizeof st) && b.mch[0] == 0u && b.mch[1] == a.mch[1];
     bad += check("  another MIDI IN keeps the channels (no TRACK bit); a field past OFF reads as the track's own channel", ok);
 
+    /* 1.8.4: MIDI IN OFF, bit 22 and G_ROUTE stored as CH1-4 (a firmware before clamps a G_ROUTE above 5 to TRACK) */
+    song.g[G_ROUTE] = ROUTE_OFF;
+    mch_set(0, 9); mch_set(1, 1); mch_set(2, MCH_OMNI); mch_set(3, MCH_OFF);
+    project_capture(&a);
+    ok = a.g[G_ROUTE] == ROUTE_OFF && proj_pack(&st, &a);
+    memcpy(&r, st.raw + 8u + 2u * G_ROUTE, 2);
+    ok &= r == 0 && (st.raw[PROJ_MIDI_OFF + 2u] & 0xC0u) == 0x40u && st.raw[PROJ_MIDI_OFF] == 9u;
+    ok &= proj_import(&b, &st, sizeof st) && !memcmp(&a, &b, sizeof a) && b.g[G_ROUTE] == ROUTE_OFF;
+    bad += check("  OFF (1.8.4): round trip; G_ROUTE stored CH1-4, bit 22 (not 23), the channels kept", ok);
+    old = st;                                            /* 1.5.5 .. 1.8.3: bit 22 unread */
+    old.raw[PROJ_MIDI_OFF + 2u] &= (uint8_t)~0x40u;
+    i = proj_hash(old.raw, PROJ_STORE_SIZE - 4u);
+    memcpy(old.raw + PROJ_STORE_SIZE - 4u, &i, 4);
+    ok = proj_import(&b, &old, sizeof old) && b.g[G_ROUTE] == 0 && !memcmp(b.mch, a.mch, sizeof a.mch);
+    bad += check("  .. as 1.8.3 reads it (bit 22 ignored): MIDI IN CH1-4, the T1..T4 channels as set", ok);
+    project_save(3);
+    song.g[G_ROUTE] = 0;
+    memset(song.mch, 0, sizeof song.mch);
+    project_load(3);
+    ok = song.g[G_ROUTE] == ROUTE_OFF && mch_get(0) == 9u && mch_get(3) == MCH_OFF;
+    bad += check("  OFF saved and loaded on the device", ok);
+
     song.g[G_ROUTE] = ROUTE_TRACK;
     mch_set(0, 9); mch_set(1, 1); mch_set(2, MCH_OMNI); mch_set(3, MCH_OFF);
     project_save(3);

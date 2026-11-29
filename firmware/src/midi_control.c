@@ -394,7 +394,8 @@ static volatile uint8_t *const mpc_io;
 /* Keep the occasional controller/panic dispatch outside the hot rendering loop. Channel voice messages only
  * (realtime and clock are handled in events_block, SysEx never reaches here). With ROUT CH1-4 channels
  * 5..16 are ignored entirely (with CH5-8 .. CH13-16 every channel outside the block): notes, bend, CCs (CC1/11/64, RPN, and the CC120/121/123 panic and reset),
- * channel aftertouch, Program Change, so they stay free for other instruments. */
+ * channel aftertouch, Program Change, so they stay free for other instruments. 1.8.4: ROUT OFF ignores every channel
+ * (midi_slot: none), the external clock alone (events_block, CLOCK > CLK) drives the FM-1. */
 static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
     if (song.g[G_ROUTE] != 1 && !midi_in_block(ch))

@@ -163,7 +163,9 @@ _Static_assert(sizeof(project_v5_t) == 3352u && sizeof(project_v6_t) == 3388u, "
  * as song.mch holds it (0..15 its distance up from channel k + 1, 16 OMNI, 17 OFF; 18..31 read as 0), bit 23 set: MIDI IN
  * is TRACK. Then the globals' G_ROUTE holds the block TRACK falls back to (proj_route_fallback: the block its four
  * channels make, else CH1-4), which is all a firmware before 1.5.5 reads (these bytes it never did): a TRACK project plays
- * there as that block. Every project before has them 0: channels 1..4, MIDI IN as its G_ROUTE says */
+ * there as that block. Every project before has them 0: channels 1..4, MIDI IN as its G_ROUTE says. 1.8.4: bit 22 set,
+ * MIDI IN is OFF (ROUTE_OFF, stored as CH1-4: a firmware before reads neither bit 22 nor a G_ROUTE above 5, which it
+ * would clamp to TRACK) */
 #define PROJ_MIDI_OFF (PROJ_FM6_OFF - 3u)
 typedef union { uint32_t align; uint8_t raw[PROJ_STORE_SIZE]; } project_store_t;
 _Static_assert(G_COUNT == 27u, "FUN7 globals retain original IDs");
@@ -584,7 +586,7 @@ static uint32_t proj_name_get(char *d, const uint8_t *s)   /* its length */
 }
 
 /* MIDI IN TRACK (PROJ_MIDI_OFF): G_ROUTE TRACK is stored as the block its channels make (0 1 2 3 + 4n: CH1-4 .. CH13-16),
- * else CH1-4, and the TRACK bit */
+ * else CH1-4, and the TRACK bit; 1.8.4: OFF as CH1-4 and bit 22 */
 static uint32_t proj_route_fallback(const uint8_t *mch)
 {
     uint32_t k;
@@ -602,6 +604,10 @@ static void proj_midi_pack(uint8_t *b, const project_t *q)
         int16_t r = (int16_t)proj_route_fallback(q->mch);
         memcpy(b + 8 + 2u * G_ROUTE, &r, 2);
         v |= 1u << 23;
+    } else if (q->g[G_ROUTE] == ROUTE_OFF) {
+        int16_t r = 0;
+        memcpy(b + 8 + 2u * G_ROUTE, &r, 2);
+        v |= 1u << 22;
     }
     b[PROJ_MIDI_OFF] = (uint8_t)v; b[PROJ_MIDI_OFF + 1u] = (uint8_t)(v >> 8); b[PROJ_MIDI_OFF + 2u] = (uint8_t)(v >> 16);
 }
@@ -612,8 +618,10 @@ static void proj_midi_unpack(project_t *q, const uint8_t *b)
         f = (v >> (5u * k)) & 31u;
         q->mch[k] = (uint8_t)(f < MCH_N ? f : 0u);
     }
-    if (v >> 23)
+    if ((v >> 23) & 1u)
         q->g[G_ROUTE] = ROUTE_TRACK;
+    else if ((v >> 22) & 1u)
+        q->g[G_ROUTE] = ROUTE_OFF;
 }
 
 /* A stable serialized schema: first header retains FUN6's fields; at byte66

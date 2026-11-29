@@ -286,11 +286,11 @@ static int route_test(void)
 static uint32_t out_last(void) { return mo_w != mo_r ? midi_out_q[(mo_w - 1u) % MQ] : 0u; }
 static int route_block_test(void)
 {
-    static const char *const NAME[6] = {"CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-16", "TRACK"};
+    static const char *const NAME[7] = {"CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-16", "TRACK", "OFF"};
     int bad = 0, ok = 1; uint32_t r, ch, i;
-    ok = GP[G_ROUTE].max == 5 && GP[G_ROUTE].def == 0 && ROUTE_TRACK == 5;
-    for (r = 0; r < 6u; r++) ok &= str_eq(GP[G_ROUTE].names[r], NAME[r]);
-    bad += check("ROUT: CH1-4 SEL (stored 0 1, as before), CH5-8 CH9-12 CH13-16 appended, 1.5.5 TRACK", ok);
+    ok = GP[G_ROUTE].max == 6 && GP[G_ROUTE].def == 0 && ROUTE_TRACK == 5 && ROUTE_OFF == 6;
+    for (r = 0; r < 7u; r++) ok &= str_eq(GP[G_ROUTE].names[r], NAME[r]);
+    bad += check("ROUT: CH1-4 SEL (stored 0 1, as before), CH5-8 CH9-12 CH13-16 appended, 1.5.5 TRACK, 1.8.4 OFF", ok);
     for (r = 2; r <= 4u; r++) {
         uint32_t b = (r - 1u) * 4u;
         midi_test_reset(); song.sel = 2; song.g[G_ROUTE] = (int16_t)r;
@@ -352,6 +352,62 @@ static int route_block_test(void)
     usb.config = 0; mo_r = mo_w;
     song.g[G_ROUTE] = 0; song.sel = 0; events_block(CTL);
     bad += check("MIDI out: the keys of track 3 send on channel 3 (CH1-4, SEL), 7 (CH5-8), 11 (CH9-12), 15 (CH13-16)", ok);
+    return bad;
+}
+/* 1.8.4: ROUT OFF, the external clock alone: no channel is heard on USB or TRS (notes, Program Change, CCs, the CC map,
+ * bend, aftertouch, panic); a switch to OFF lets go of what the old block held; the clock (CLK TRS) runs the transport as
+ * ever, a TRS note or Program Change between its pulses ignored; the keys' MIDI out stays on channels 1..4 */
+static int route_off_test(void)
+{
+    int bad = 0, ok; uint32_t ch, i;
+    midi_test_reset(); song.g[G_ROUTE] = ROUTE_OFF; trk[3].eng_req = trk[3].engine = 0u; events_block(CTL);
+    memset((void *)ui.mpc, 0, sizeof ui.mpc);
+    track_t was[NTRK];
+    memcpy(was, trk, sizeof was);
+    ok = midi_base() == -3;
+    for (ch = 0; ch < 16u; ch++) {
+        uint32_t src = 1u + (ch & 1u);
+        queued(0x90 | ch, 40u + ch, 100, src); queued(0xC0 | ch, 5, 0, src);
+        queued(0xB0 | ch, 7, 5, src); queued(0xB0 | ch, 1, 44, src); queued(0xB0 | ch, 64, 127, src);
+        queued(0xE0 | ch, 127, 127, src); queued(0xD0 | ch, 90, 0, src);
+    }
+    um_byte(0x90); um_byte(60); um_byte(100); events_block(CTL);   /* (the TRS parser's own path too) */
+    um_byte(0xC1); um_byte(7); events_block(CTL);
+    ok &= !any_gate() && !midi_owners[0] && !midi_owners[1] && !midi_owners[2] && !midi_owners[3];
+    for (i = 0; i < NTRK; i++)
+        ok &= !ui.mpc[i] && !midi_bend_target[i] && trk[i].p[P_LEVEL] == was[i].p[P_LEVEL] && trk[i].mw == was[i].mw &&
+              trk[i].at == was[i].at && trk[i].preset == was[i].preset;
+    for (ch = 0; ch < 16u; ch++) ok &= !midi_ch[ch].pedal;
+    bad += check("ROUT OFF: notes, Program Change, CC7 / CC1 / CC64, bend, aftertouch on every channel (USB, TRS) ignored", ok);
+    /* a switch to OFF: what CH1-4 held lets go (pedal-held too) */
+    midi_test_reset();
+    queued(0x90, 60, 100, 2); queued(0xB1, 64, 127, 2); queued(0x91, 62, 100, 2); queued(0x81, 62, 0, 2);
+    ok = gate_note(&trk[0], 60) && gate_note(&trk[1], 62);
+    song.g[G_ROUTE] = ROUTE_OFF; events_block(CTL);
+    ok &= !any_gate() && !midi_owners[0] && !midi_owners[1] && !midi_ch[1].pedal;
+    queued(0x80, 60, 0, 2);
+    ok &= !any_gate();
+    bad += check("ROUT CH1-4 -> OFF lets go of the held notes (pedal-held too)", ok);
+    /* the TRS clock runs the transport; a TRS note and Program Change between its pulses do nothing */
+    clock_setup(2); song.g[G_ROUTE] = ROUTE_OFF; events_block(CTL); memset((void *)ui.mpc, 0, sizeof ui.mpc);
+    clock_packet(2, 0xFA, 2); clock_to(2, 2, 3);
+    um_byte(0x90); um_byte(100); um_byte(127); um_byte(0xC0); um_byte(9); events_block(CTL);
+    for (i = 3; i < 7u; i++) clock_packet(2, 0xF8, 2u + (i * 125u) / 6u);   /* (clock_to's 7 pulses, split) */
+    ok = song.playing && trk[0].seq_idx == 1u && !gate_note(&trk[0], 100) && !midi_owners[0] && !ui.mpc[0];
+    clock_packet(2, 0xFC, 133);
+    ok &= !song.playing;
+    song.g[G_CLOCK] = 0; events_block(CTL);
+    bad += check("ROUT OFF, CLK TRS: TRS Start / pulses / Stop run the transport; a TRS note and Program Change ignored", ok);
+    /* MIDI out: the keys of track 3 on channel 3, as CH1-4 */
+    usb.config = 1;
+    midi_test_reset(); song.g[G_ROUTE] = ROUTE_OFF; song.sel = 2; mo_r = mo_w; events_block(CTL);
+    fm1_in.notes = 1u << 7; events_block(CTL);
+    ok = ((out_last() >> 8) & 0xFFu) == 0x92u;
+    fm1_in.notes = 0; events_block(CTL);
+    ok &= ((out_last() >> 8) & 0xFFu) == 0x82u;
+    usb.config = 0; mo_r = mo_w;
+    song.g[G_ROUTE] = 0; song.sel = 0; events_block(CTL);
+    bad += check("ROUT OFF: the keys of track 3 send MIDI out on channel 3 (as CH1-4)", ok);
     return bad;
 }
 /* 1.5.5 (#202, #143): MIDI IN TRACK, each track its own channel (song.mch: MENU > MIDI > T1..T4 CHANNEL): notes, bend, CC1,
@@ -990,6 +1046,6 @@ static int pc_test(void)
 int main(void)
 {
     int bad = controls_test() + sustain_test() + ownership_test() + clock_test(1) + clock_test(2) + clock_arp_and_boundaries() +
-              arp_ext_stop_test() + usb_burst_test() + route_test() + route_block_test() + route_track_test() + follow_test() + cc_map_test() + learn_test() + pc_test();
+              arp_ext_stop_test() + usb_burst_test() + route_test() + route_block_test() + route_off_test() + route_track_test() + follow_test() + cc_map_test() + learn_test() + pc_test();
     printf("%s\n", bad ? "MIDI CONTROL/CLOCK TEST FAILED" : "MIDI control/clock integration tests passed"); return bad != 0;
 }
