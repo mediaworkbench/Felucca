@@ -1944,6 +1944,57 @@ static int perf(void)
         }
         bad += check("play: FLAIR: ratchets and 4:4 pickups on weak plain notes only, the same each time, none at 0", !wrong && rat > cond && cond && tot);
     }
+    {   /* FLAIR live (this fork): the knob on the line as it is, 0 takes its ratchets and pickups off without OCT+ */
+        uint32_t wrong = 0, tot = 0, back = 0;
+        for (seed = 1; seed < 60u; seed++) {
+            step_t was[NSTEP], mut[NSTEP];
+            uint32_t r = seed;
+            ui_power_on();
+            t = TSEL;
+            set_engine(ENGI_303);
+            tb3_cfg[0].flair = 60;
+            perf_line(t, 16, seed * 2654435761u | 1u);
+            step_set_ratchet(&t->step[0], 4u);           /* (a hand edit on a strong step: FLAIR's never, it stays) */
+            for (i = 0; i < 3u; i++)                     /* (MUTATEs keep FLAIR's, as before) */
+                tb3_apply(t, 0, &r);
+            memcpy(mut, t->step, sizeof mut);
+            for (i = 0; i < 4u; i++)
+                press(B_ARP);                            /* GENERATE SCALE MODEL FORM */
+            wrong += cur_page()->graph != GR_TB3FRM;
+            for (i = 0; i < 16u; i++)
+                tot += step_ratchet(&t->step[i]) > 1u || step_cond(&t->step[i]);
+            turn(EN_K2, -100);                           /* FLAIR 0, stopped: at once */
+            frame();
+            wrong += tb3_cfg[0].flair != 0u || step_ratchet(&t->step[0]) != 4u;
+            for (i = 1; i < NSTEP; i++)
+                wrong += step_ratchet(&t->step[i]) > 1u || step_cond(&t->step[i]);
+            for (i = 0; i < NSTEP; i++) {                /* the rest of each step as it was */
+                step_t x = mut[i];
+                if (i)
+                    step_set_ratchet(&x, 1u);
+                if (step_cond(&x))
+                    x.probability = 0;
+                wrong += memcmp(&x, &t->step[i], sizeof x) != 0;
+            }
+            tb3_cfg[0].flair = 60;                       /* a new line at 60 */
+            perf_line(t, 16, seed * 2654435761u | 1u);
+            memcpy(was, t->step, sizeof was);
+            turn(EN_K2, -100);
+            frame();
+            perf_line(t, 16, seed * 2654435761u | 1u);   /* that line at 0, FLAIR up to 60: the same steps */
+            turn(EN_K2, 60);
+            frame();
+            back += tb3_cfg[0].flair == 60u && !memcmp(was, t->step, sizeof was);
+            turn(EN_K2, -100);                           /* 0 and back: the line exactly */
+            frame();
+            turn(EN_K2, 60);
+            frame();
+            back -= tb3_cfg[0].flair != 60u || memcmp(was, t->step, sizeof was) != 0;
+        }
+        printf("play: FLAIR live: %u decorations taken off at 0; 0 and back to 60 the new line exactly on %u of 59\n", tot, back);
+        bad += check("play: FLAIR live: 0 takes its ratchets and pickups off the line (no OCT+), hand edits and the rest of each step kept; back: the line's own",
+                     !wrong && tot > 59u && back == 59u);
+    }
 
     ui_power_on();                                  /* MORPH */
     t = TSEL;

@@ -20,6 +20,7 @@
  * While playing OCT+ / OCT- / SEED / HIST land at the next bar (tb3_next, tb3_commit); a line has a number (SEED, 1..9999).
  * 1.8.2: DENS ACCENT SLIDE OCTS ROOT SCALE OCTAVE act on the line as it plays, at its next bar (tb3_live, tb3_bar),
  * TEMP / MODE the next line's only; a new line's rests keep notes of their own (tb3_rest_notes: X0X's notes as they are).
+ * This fork: FLAIR too (tb3_reflair: its ratchets and pickups off the line at 0, not only on the next new line).
  *
  * MODE AICD (1.6.2, FELUCCA_AICD): the line from Aicd's model instead (Michael Ganss, github.com/mganss/Aicd, MIT:
  * a maximum-likelihood n-gram trained on ABL3 patterns, as it is: tools/gen_aicd.py, build/gen/felucca_aicd.h): each
@@ -88,6 +89,7 @@ typedef struct {                 /* a track's TB-3PO state that is not stored */
     uint64_t kick;               /* POCKET: bit i, a kick on the first DRUM track under step i (the main loop's, ui_tb3po.c) */
     tb3_knobs_t k0, kapp;        /* the knobs anchor was written with / those last applied */
     uint32_t wrote;              /* tb3_lhash of the steps as TB-3PO last wrote them (else: edited, a new anchor) */
+    uint8_t fl;                  /* the FLAIR the steps' ratchets and pickups are at (tb3_reflair) */
     tb3_step_t anchor[NSTEP];    /* the line the live knobs start from (OCT+, OCT-, auto MUTATE, a hand edit) */
 } tb3_rt_t;
 static tb3_cfg_t tb3_cfg[NTRK];
@@ -1093,6 +1095,8 @@ static void tb3_anchor(uint32_t k, const step_t *s, int fresh)
     rt->wrote = tb3_lhash(rt->anchor);
     rt->have = 1;
     rt->varied = 0;
+    if (fresh)                                       /* (a new line: tb3_flair's at the FLAIR now) */
+        rt->fl = tb3_cfg[k % NTRK].flair;
     tb3_k0(k, &kn, fresh);
 }
 static void tb3_rebase(uint32_t k)                   /* no anchor (a load, MODE): the steps one, at the knobs now */
@@ -1101,8 +1105,10 @@ static void tb3_rebase(uint32_t k)                   /* no anchor (a load, MODE)
     tb3_rt[k % NTRK].bok = 0;
     tb3_rt[k % NTRK].fol = 0xFF;
     tb3_rt[k % NTRK].kapp = tb3_knobs(&tb3_cfg[k % NTRK]);
+    tb3_rt[k % NTRK].fl = tb3_cfg[k % NTRK].flair;   /* (a load: the steps as they were saved) */
     tb3_next[k % NTRK].state = TB3Q_NONE;
 }
+static void tb3_reflair(const tb3_cfg_t *g, step_t *s, uint32_t len);
 /* the knobs into track t's steps (the audio ISR's at a bar, tb3_bar; the UI's stopped, IRQs off) */
 static void tb3_live(track_t *t)
 {
@@ -1130,6 +1136,10 @@ static void tb3_live(track_t *t)
     tb3_read(t->step, cur);
     rt->wrote = tb3_lhash(cur);
     rt->kapp = kn;
+    if (rt->fl != tb3_cfg[k].flair) {                /* FLAIR turned: on the line as it is (not its notes: wrote stays) */
+        tb3_reflair(&tb3_cfg[k], t->step, (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP));
+        rt->fl = tb3_cfg[k].flair;
+    }
 }
 
 /* the notes list[0..n) in order over b's NOTE steps (len), again from the start past the end: a TIE takes none, a rest
@@ -1630,6 +1640,33 @@ static void tb3_flair(const tb3_cfg_t *g, step_t *s, const tb3_step_t *b, uint32
         step_set_ratchet(s, 2u + ((u >> 10) & 1u));
     else
         s->probability = COND_FIRST + 8u;            /* (4:4: core.h) */
+}
+/* FLAIR turned, on the steps as they are (a live knob, this fork: before, only the next OCT+ heard it, and a line's
+ * ratchets stayed through MUTATEs and FLAIR 0). Its picks are a function of the seed, the step and FLAIR (tb3_flair): a
+ * weak step it no longer picks (or past LEN) loses what it gave it, its x2 / x3 or its 4:4, only if the step holds just
+ * that (a hand edit's other values stay); one it picks now gets it where a new line would and the step has neither. The
+ * strong steps, which FLAIR never picks, are left alone. A hand-set ratchet equal to FLAIR's on a weak step it no longer
+ * picks goes too (they cannot be told apart) */
+static void tb3_reflair(const tb3_cfg_t *g, step_t *s, uint32_t len)
+{
+    tb3_step_t b[NSTEP];
+    uint32_t i, u;
+    tb3_read(s, b);
+    for (i = 0; i < NSTEP; i++) {
+        if (tb3_level(i) < 3u)
+            continue;
+        u = tb3_h(g->seed, i, 'F');
+        if (i >= len || u % 100u >= g->flair) {
+            if ((u >> 8) & 3u) {
+                if (step_ratchet(&s[i]) == 2u + ((u >> 10) & 1u))
+                    step_set_ratchet(&s[i], 1u);
+            } else if (s[i].probability == COND_FIRST + 8u) {
+                s[i].probability = 0;
+            }
+        } else if (step_ratchet(&s[i]) == 1u && !s[i].probability) {
+            tb3_flair(g, &s[i], b, i, len);
+        }
+    }
 }
 /* the steps track t plays from its TB-3PO, at once: the audio ISR's (seq_enter: auto MUTATE) and the tests' (the UI
  * works the line out with the ISR on: ui_tb3po.c tb3_oct) */

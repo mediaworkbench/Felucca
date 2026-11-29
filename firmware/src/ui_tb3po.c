@@ -10,8 +10,9 @@
  * seed) or OCT- (a MUTATE, ~25 % of the steps); the footer's NEW LINE gets a star while they no longer match it.
  * OCT+ / OCT- are each an undo (SAVE held; the seed and NEW LINE's star with it: UNDO_TB3); the track's automation and
  * locks stay; not in a song (its steps are a slot's). SHAPE: MODE ACID's STYLE NOTES RHYTHM TIES, AICD's JOIN BEST; FORM:
- * FORM (ACID's) FLAIR TWIST T.BARS; PLAY: MORPH SLIP P.LEN M.TYPE (OCT+ a new line B, OCT- A and B swap); LINK: POCKET
- * ANSWER ROOT< KEYS (OCT+ the first DRUM track's pattern too, DrumBrain's). Included by ui.c */
+ * FORM (ACID's) FLAIR (this fork: live, tb3po.c tb3_reflair) TWIST T.BARS; PLAY: MORPH SLIP P.LEN M.TYPE (OCT+ a new
+ * line B, OCT- A and B swap); LINK: POCKET ANSWER ROOT< KEYS (OCT+ the first DRUM track's pattern too, DrumBrain's).
+ * Included by ui.c */
 static int32_t accel(uint32_t role, int32_t s, int32_t range);   /* (ui_input.c) */
 static void tl_undo_take(track_t *t);                 /* (ui_tools.c) */
 
@@ -468,7 +469,7 @@ static void tb3_knob(uint32_t slot, int32_t steps)   /* (ui_input.c edit_param) 
     tb3_set(&tb3_cfg[tr], k, n);
     if (k == TB3_MUT)
         return;
-    if (k == TB3_TEMP || k == TB3_MODE || (k >= TB3_STYLE && k <= TB3_FLAIR) || k == TB3_ANSWER) {   /* the next OCT+ /
+    if (k == TB3_TEMP || k == TB3_MODE || (k >= TB3_STYLE && k <= TB3_BEST) || k == TB3_ANSWER) {   /* the next OCT+ /
                                                          * OCT-'s (MODE: the live knobs from the steps) */
         tb3_rt[tr].stale = 1;
         if (k == TB3_MODE) {

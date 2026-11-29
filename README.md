@@ -151,7 +151,7 @@ next OCT+ / OCT-: the footer's NEW LINE gets a star until you press it.
 | Knob | What it does |
 |---|---|
 | FORM | next (ACID only). The line in four parts: AAAB, AABA, ABAC, or CALL (a phrase and its answer). A repeated A changes a note or two, and the end gets a turnaround. Needs LEN 8 or more. |
-| FLAIR | next. Adds ratchets (x2, x3) and pickups that play every 4th pass, on weak steps of a new line. |
+| FLAIR | live. Adds ratchets (x2, x3) and pickups that play every 4th pass, on weak steps of the line. 0 takes them off again. |
 | TWIST | Opens the filter in an arc over T.BARS bars, a little more on runs of accents. 0 = off. |
 | T.BARS | The length of TWIST's arc, 1..16 bars. |
 
