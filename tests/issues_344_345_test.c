@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Host tests for GitHub #344 (USER save: a pattern that will not fit is left out, the sound saved; this fork)
- * and #345 (external MIDI clock tempo: 24-clock window, 0.5 % gate, EMA 7:1). */
+ * and #345 (external MIDI clock tempo: steady under jitter, a change followed at once; midi_tempo_window). */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 
@@ -132,12 +132,12 @@ static int issue345_clock_filter(void)
         }
     }
     diff = midi_beat_samples > beat0 ? midi_beat_samples - beat0 : beat0 - midi_beat_samples;
-    bad += check("#345 ±1 ms jitter: beat stays within 0.5 % (gate)",
+    bad += check("#345 ±1 ms jitter: beat stays within 0.5 %",
                  diff * 200u < beat0 || diff == 0u);
 
     for (w = 0; w < 40u; w++)                      /* 50 BPM: EMA settles near 52920 */
         clock_pulses(&ms, 24u, 50u);
-    bad += check("#345 large drop to 50 BPM: beat follows (EMA)",
+    bad += check("#345 large drop to 50 BPM: beat follows",
                  midi_beat_samples > 52920u - 400u && midi_beat_samples < 52920u + 400u);
 
     /* musical advance still one 16th per six clocks, independent of tempo publish */
@@ -163,9 +163,104 @@ static int issue345_clock_filter(void)
     return bad;
 }
 
+/* this fork's tempo filter: clocks at bpm with jitter +-j ms (whole ms stamps, as fm1_ms), from *t on; lost: the
+ * clock left out (0 none). Returns the tempo updates, *jump the largest step and *late the last clock more than 1 %
+ * off, in ms from the start */
+static uint32_t tf_rnd;
+static uint32_t tf_run(double *t, double bpm, uint32_t beats, int j, uint32_t lost, double *jump, double *late)
+{
+    uint32_t i, n = 0, was = midi_beat_samples;
+    double t0 = *t, want = FS * 60.0 / bpm;
+    *jump = *late = 0;
+    for (i = 1; i <= beats * 24u; i++) {
+        *t += 2500.0 / bpm;
+        tf_rnd = tf_rnd * 1664525u + 1013904223u;
+        if (i == lost)
+            continue;
+        midi_clock_pulse((uint32_t)(*t + j * ((tf_rnd >> 16) / 32768.0 - 1.0)));
+        if (was && midi_beat_samples != was) {
+            double d = fabs((double)midi_beat_samples / was - 1.0);
+            n++;
+            *jump = d > *jump ? d : *jump;
+        }
+        was = midi_beat_samples;
+        if (fabs(was / want - 1.0) > 0.01)
+            *late = *t - t0;
+    }
+    return n;
+}
+
+static void tf_reset(uint32_t seed)
+{
+    midi_beat_samples = 0;
+    memset(&midi_clock, 0, sizeof midi_clock);
+    tf_rnd = seed * 7919u + 1u;
+}
+
+static int tempo_filter(void)
+{
+    static const struct { double a, b, beats; } C[] = {     /* from, to, within 1 % after at most this many beats */
+        {120, 100, 2}, {120, 140, 2}, {70, 140, 6}, {140, 70, 6}, {60, 240, 10}, {240, 40, 10}, {120, 125, 10}, {120, 121, 1}};
+    int bad = 0, ok;
+    uint32_t k, s, n, most;
+    double t, jump, late, worst, end;
+    char l[96];
+
+    ui_power_on();
+    song.g[G_CLOCK] = 1;
+    for (k = 0; k < sizeof C / sizeof C[0]; k++) {
+        worst = end = 0;
+        for (s = 0; s < 40u; s++) {
+            tf_reset(s);
+            t = 1000;
+            tf_run(&t, C[k].a, 16, 1, 0, &jump, &late);
+            tf_run(&t, C[k].b, 64, 1, 0, &jump, &late);
+            worst = late > worst ? late : worst;
+            late = fabs(midi_beat_samples / (FS * 60.0 / C[k].b) - 1.0);
+            end = late > end ? late : end;
+        }
+        snprintf(l, sizeof l, "tempo %.0f -> %.0f, +-1 ms: 1 %% in %.1f s, then %.2f %% off", C[k].a, C[k].b, worst / 1000.0, end * 100.0);
+        bad += check(l, worst <= C[k].beats * 60000.0 / C[k].b && end < 0.003);
+    }
+    for (k = 0; k < 4u; k++) {
+        static const double B[] = {40, 70, 120, 240};
+        most = 0;
+        worst = 0;
+        for (s = 0; s < 40u; s++) {
+            tf_reset(s);
+            t = 1000;
+            tf_run(&t, B[k], 8, 1, 0, &jump, &late);
+            n = tf_run(&t, B[k], 128, 1, 0, &jump, &late);
+            most = n > most ? n : most;
+            worst = jump > worst ? jump : worst;
+        }
+        snprintf(l, sizeof l, "tempo steady %.0f, +-1 ms, 128 beats: %u updates at most, by %.2f %%", B[k], (unsigned)most, worst * 100.0);
+        bad += check(l, most <= 4u && worst < 0.006);
+    }
+    for (ok = 1, s = 1; s <= 24u; s++) {
+        tf_reset(s);
+        t = 1000;
+        tf_run(&t, 120, 8, 0, 0, &jump, &late);
+        ok &= tf_run(&t, 120, 32, 0, 100u + s, &jump, &late) == 0u;
+    }
+    bad += check("tempo 120, one clock lost (each of a beat's 24): it stays", ok);
+
+    tf_reset(1);                                   /* played at 120, then 100: each step's phase kept, none skipped */
+    song.playing = 1;
+    t = 1000;
+    tf_run(&t, 120, 8, 1, 0, &jump, &late);
+    k = midi_clock.pos;
+    tf_run(&t, 100, 8, 1, 0, &jump, &late);
+    bad += check("tempo change while playing: the musical position is the clocks' alone", midi_clock.pos - k == 8u * MIDI_CLOCK_GRID);
+    song.playing = 0;
+    song.g[G_CLOCK] = 0;
+    midi_beat_samples = 0;
+    return bad;
+}
+
 int main(void)
 {
-    int bad = issue344_no_room() + issue345_clock_filter();
+    int bad = issue344_no_room() + issue345_clock_filter() + tempo_filter();
     printf("%s\n", bad ? "ISSUES #344/#345 TEST FAILED" : "issues #344/#345 tests passed");
     return bad != 0;
 }

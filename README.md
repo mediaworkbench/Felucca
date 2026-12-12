@@ -57,6 +57,9 @@ On top of upstream Felucca 1.8.5 (the version string is upstream's, 1.8.5); buil
 - **A USER preset always saves.** Upstream 1.8.5 refuses SAVE > USER (NO ROOM - PROJECT) when the track's pattern does not
   fit a preset (more than 16 steps, chords, automation). Here the sound is saved without the pattern, and the screen says
   so: SAVED, then PATTERN NOT SAVED. A PROJECT keeps the whole pattern.
+- **An external clock's tempo followed at once.** Upstream 1.8.5 smooths it against jitter (crackling delays), which takes
+  about 13 s from 120 to 100 BPM. Here a clear change is taken within about half a beat, small differences are measured over 4
+  beats or more, and jitter leaves the tempo alone. The steps follow the clock itself, as before.
 - **A steadier second core.** With MENU > SYSTEM > 2ND CORE ON, some FM-1s crashed within seconds (FELUCCA CRASH in
   the render; never with it OFF): at the boot loader's supplies (1.40 V / 1.26 V) and both cores busy, they read flash
   and RAM one bit wrong. The firmware now starts with M-VAVE's own supplies (VDC14 1.60 V, SYSVDD 1.38 V), as

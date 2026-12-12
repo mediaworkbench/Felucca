@@ -9,6 +9,9 @@ static struct {
     uint32_t pos, rendered, last_ms, start_ms, interval_ms;
     uint32_t pulse_units, interp_q8, tempo_ms;
     uint8_t mode, have_pulse, tempo_valid, tempo_n;
+    uint32_t tempo_sum;                            /* midi_tempo_window: ms of the tempo_cnt windows added up */
+    uint16_t tempo_odd;                            /* .. the last window when it was off the tempo, else 0 */
+    uint8_t tempo_cnt;
 } midi_clock;
 
 static __attribute__((noinline)) void midi_clock_transport(uint32_t status, uint32_t ms)
@@ -50,25 +53,67 @@ static uint32_t midi_clock_scale_phase(uint32_t value, uint32_t new_period, uint
     return (uint32_t)(phase / MIDI_CLOCK_GRID);
 }
 
+/* The external clock's tempo from its windows of six clocks (a quarter of a beat, dt ms): the new beat in samples, or
+ * 0: the tempo stays. This fork, for upstream 1.8.5's (#345: a 24-clock window, a 0.5 % gate, EMA 7:1), which took ~13 s
+ * from 120 to 100 BPM and stopped up to 0.5 % off. Timestamps are whole ms and TRS clocks jitter by one or two, and a
+ * tempo that follows them zippers the delay and the synced LFOs, so a difference is taken in one of two ways:
+ *   a window more than 5 ms off the tempo: a change when the next one is too, the same way: the two's mean at once
+ *   (half a beat; one alone is a lost or a doubled clock: ignored, and not added up);
+ *   less: jitter, unless it adds up: 4 beats or more (16 windows) over 7 ms off: their mean. 16 beats within it: anew.
+ * The first tempo is the first whole beat's. (dt <= 400, the beat <= 70560, 64 windows: the products fit 31 bits.) */
+#define TEMPO_JUMP_MS 5
+#define TEMPO_DRIFT_MS 7
+static uint32_t midi_tempo_window(uint32_t dt)
+{
+    int32_t off = (int32_t)(dt * (uint32_t)FS) - (int32_t)(midi_beat_samples * 250u);   /* 1/FS ms */
+    uint32_t odd = midi_clock.tempo_odd, beat = 0;
+    midi_clock.tempo_odd = 0;
+    if (midi_beat_samples && (off > TEMPO_JUMP_MS * FS || off < -TEMPO_JUMP_MS * FS)) {
+        if (!odd || (odd * (uint32_t)FS > midi_beat_samples * 250u) != (off > 0)) {
+            midi_clock.tempo_odd = (uint16_t)dt;
+            return 0;
+        }
+        beat = (uint32_t)FS * (dt + odd) / 500u;
+    } else {
+        midi_clock.tempo_sum += dt;
+        midi_clock.tempo_cnt++;
+        if (!midi_beat_samples) {
+            if (midi_clock.tempo_cnt < 4u)
+                return 0;
+        } else {
+            off = (int32_t)(midi_clock.tempo_sum * (uint32_t)FS) - (int32_t)(midi_beat_samples * 250u * midi_clock.tempo_cnt);
+            if (midi_clock.tempo_cnt < 16u)
+                return 0;
+            if (off <= TEMPO_DRIFT_MS * FS && off >= -TEMPO_DRIFT_MS * FS) {
+                if (midi_clock.tempo_cnt >= 64u)
+                    midi_clock.tempo_sum = midi_clock.tempo_cnt = 0;
+                return 0;
+            }
+        }
+        beat = (uint32_t)FS * midi_clock.tempo_sum / (250u * midi_clock.tempo_cnt);
+    }
+    midi_clock.tempo_sum = midi_clock.tempo_cnt = 0;
+    return beat;
+}
+
 static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms)
 {
     if (!midi_clock.tempo_valid) {
         midi_clock.tempo_valid = 1;
         midi_clock.tempo_ms = ms;
-        midi_clock.tempo_n = 0;
-    } else if (++midi_clock.tempo_n == 24u) {
+        midi_clock.tempo_n = midi_clock.tempo_cnt = 0;
+        midi_clock.tempo_sum = midi_clock.tempo_odd = 0;
+    } else if (++midi_clock.tempo_n == 6u) {
         uint32_t dt = ms - midi_clock.tempo_ms;
         midi_clock.tempo_ms = ms;
         midi_clock.tempo_n = 0;
-        /* Twenty-four clocks are one quarter. Reject gaps and corrupt bursts.
-         * A 0.5 % gate and EMA 7:1 keep delay/LFO from zippering on ±1 ms TRS jitter
-         * (BeatBuddy Sync Always On, #345) while real tempo changes still follow. */
-        if (dt >= 240u && dt <= 1600u) {
-            uint32_t measured = (uint32_t)FS * dt / 1000u;
-            uint32_t old_pub = midi_beat_samples;
-            uint32_t diff = old_pub ? (measured > old_pub ? measured - old_pub : old_pub - measured) : 0u;
-            if (!old_pub || diff * 200u >= old_pub) {
-                uint32_t new_beat = old_pub ? (7u * old_pub + measured) / 8u : measured;
+        /* Six clocks are a quarter of a beat: 62..375 ms at 240..40 BPM, with room for jitter. Reject gaps and
+         * corrupt bursts. */
+        if (dt < 56u || dt > 400u) {
+            midi_clock.tempo_odd = 0;
+        } else {
+            uint32_t new_beat = midi_tempo_window(dt);
+            if (new_beat) {
                 uint32_t old_beat = beat_samples();
                 if (song.playing && new_beat != old_beat) {
                     uint32_t i;
