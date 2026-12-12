@@ -103,6 +103,8 @@
 #                   the band-limited restart), SPREAD (SPRD 0 / MONO / LEGATO bit for bit, a note hard left / right, the
 #                   mono sum, UNISON, the SLICER's gate and the mute key on both sides, mono sends), the cost; demos in
 #                   build/sound14_demo/.
+# GLIDE (tests/glide_test.c, this fork): LEVEL and PAN glide (~3 ms) in the mix: no step, one way, landing bit for bit on
+#                   the gains at rest, with SPREAD, the REV THROW's send; none after silence nor for the matrix's PAN.
 # INSERT (tests/insert_test.c, 1.5; #78 #177): the per-track INSERT (src/fx.c track_insert): TYPE OFF and MIX 0 bit for
 #                   bit (POLY, SPREAD), each TYPE at its corners on 3 and 8 voices (no DC, bounded, MIX 50 % halfway
 #                   to the wet), the MIX glide and TYPE changes, MIX / TYPE as automation and locks, FUN10 and user
@@ -446,6 +448,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     mkdir -p build/sound14_demo
     run "sound items: matrix S&H / SLEW / DEPTH, ANALOG SYNC / SUB, SPREAD (bit for bit at 0, L / R, mono sum), cost, demos" \
         "$OUT/sound14_test" build/sound14_demo
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/glide_test" tests/glide_test.c -lm
+    run "LEVEL / PAN glide: no step, lands bit for bit, SPREAD, silent parts, the matrix's PAN, REV THROW" "$OUT/glide_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/insert_test" tests/insert_test.c -lm
     mkdir -p build/insert_demo
     run "INSERT (1.5): OFF / MIX 0 bit for bit, each TYPE (no DC, bounded, dry / wet), MIX glide, automation, stored, cost, demos" \

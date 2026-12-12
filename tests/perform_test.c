@@ -1348,6 +1348,7 @@ static int test_throw(void)
             perf_begin(CTL);
             memset(sd, 0, sizeof sd);
             memset(sr, 0, sizeof sr);
+            mix_glide_step(tk);                         /* (LEVEL's gain this block, as mix_part before it) */
             if (pf.thr)
                 perf_throw(tk, b1, sd, sr, CTL);
             for (i = 0; i < CTL; i++) {
@@ -1391,6 +1392,7 @@ static int test_throw(void)
                 perf_begin(CTL);
                 memset(sd, 0, sizeof sd);
                 memset(sr, 0, sizeof sr);
+                mix_glide_step(tk);
                 if (pf.thr)
                     perf_throw(tk, b1, sd, sr, CTL);
                 fx_buses(z, sd, sr, wb, CTL);

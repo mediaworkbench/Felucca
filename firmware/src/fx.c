@@ -230,6 +230,37 @@ static uint32_t div_samples(uint32_t div)
     return div < 6u ? quarter / DIV_DEN[div] : div < 10u ? quarter << (div - 5u) : quarter / DIV_DEN[div % 6u];
 }
 
+/* LEVEL and PAN glide (this fork; after SLOOP 2.7's mix_glide by isod89, GPL-3.0, itself after JIANT FM by juanjiant-bit,
+ * GPL-3.0): a change (a knob's detent, the editor, a CC, a step's PAN lock) moves a quarter of the way each block of CTL
+ * samples (0.73 ms), ramped a sample at a time in it (mix_ramp): most of it within ~3 ms, instead of a step. The last few
+ * units: in one block. At rest (mix_gliding 0) the mix loops run as they were, bit for bit; a part that was silent starts
+ * at its values (mx_on 0), and a PAN the matrix moves (DST PAN) follows it at once, as before. track_t: mx_lv LEVEL's gain
+ * (Q12), mx_pn PAN x 64 (Q12), at this block's end; mx_lv0, mx_pn0 at its start */
+static int32_t mix_glide(int32_t from, int32_t to)
+{
+    int32_t d = to - from;
+    return d <= 8 && d >= -8 ? to : from + d / 4;
+}
+static void mix_glide_step(track_t *t)                  /* once a block, the part's values as it is mixed */
+{
+    int32_t lv = LEVEL_Q12[t->p[P_LEVEL] & 127], pn = t->p[P_PAN] * 64;
+    if (!t->mx_on)
+        t->mx_lv = lv, t->mx_pn = pn, t->mx_on = 1;
+    else if (t->mx_pn != pn && MOD(t).on && mod_has(t, MD_PAN))
+        t->mx_pn = pn;
+    t->mx_lv0 = t->mx_lv, t->mx_pn0 = t->mx_pn;
+    if (t->mx_lv != lv)
+        t->mx_lv = mix_glide(t->mx_lv, lv);
+    if (t->mx_pn != pn)
+        t->mx_pn = mix_glide(t->mx_pn, pn);
+}
+static inline int mix_gliding(const track_t *t) { return t->mx_lv0 != t->mx_lv || t->mx_pn0 != t->mx_pn; }
+/* LEVEL's gain at sample i of the block */
+static inline int32_t mix_lv_at(const track_t *t, uint32_t i)
+{
+    return t->mx_lv0 + (((t->mx_lv - t->mx_lv0) * (int32_t)i) >> CTL_LOG2);
+}
+
 #include "perform.c"                                 /* the FX hold layer's effects (the master) */
 #include "click.c"                                   /* the metronome's click (after the master: audio.c) */
 
@@ -891,6 +922,51 @@ static int32_t wet[CTL];                                 /* (the dry mix and the
 static int32_t send_c[CTL], send_d[CTL], send_r[CTL], wet[CTL], mix_l[CTL], mix_r[CTL];
 #endif
 
+/* the gains at PAN pn (x 64): g[0], g[1] left and right of b, g[2], g[3] of SPREAD's side (0 without), as mix_part and
+ * mix_spread have them at rest */
+static void mix_pan_gains(const track_t *t, int32_t pn, int32_t *g)
+{
+    int32_t s = T_SPREAD(t) ? ((t->p[P_SPRD] + 1) >> 1) * 64 : 0;
+    int32_t pa = clamp(pn - s, -4096, 4032), pb = clamp(pn + s, -4096, 4032);
+    int32_t gla = 4096 - (pa > 0 ? pa : 0), gra = 4096 + (pa < 0 ? pa : 0);
+    int32_t glb = 4096 - (pb > 0 ? pb : 0), grb = 4096 + (pb < 0 ? pb : 0);
+    g[0] = (gla + glb) >> 1, g[1] = (gra + grb) >> 1, g[2] = (gla - glb) >> 1, g[3] = (gra - grb) >> 1;
+}
+/* the mix loop of a block LEVEL or PAN glides in: mix_part's (d 0), mix_spread's (d its side signal) */
+static __attribute__((noinline)) void mix_ramp(track_t *t, const int32_t *b, const int32_t *d, uint32_t n SM_DECL)
+{
+    int32_t c = t->p[P_CHOR] * 258, dl = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
+    int32_t xmax = c > dl ? c : dl, g0[4], g1[4];
+    uint32_t i;
+    xmax = 0x7FFFFFFF / ((xmax > r ? xmax : r) | 1);
+    mix_pan_gains(t, t->mx_pn0, g0);
+    mix_pan_gains(t, t->mx_pn, g1);
+    for (i = 0; i < 4u; i++)
+        g1[i] -= g0[i];
+#define RAMP_G(k) (g0[k] + ((g1[k] * (int32_t)i) >> CTL_LOG2))
+    for (i = 0; i < n; i++) {
+        int32_t lvl = mix_lv_at(t, i), x = ((b[i] >> 2) * lvl) >> 10, a = x < 0 ? -x : x;
+        int32_t xs = clamp(x, -xmax, xmax);
+        if (a > pk)
+            pk = a;
+        if (c)
+            SM(c)[i] += mulq15(xs, c);
+        if (dl)
+            SM(d)[i] += mulq15(xs, dl);
+        if (r)
+            SM(v)[i] += mulq15(xs, r);
+        SM(l)[i] += (x * RAMP_G(0)) >> 12;
+        SM(r)[i] += (x * RAMP_G(1)) >> 12;
+        if (d) {
+            int32_t y = ((d[i] >> 2) * lvl) >> 10;
+            SM(l)[i] += (y * RAMP_G(2)) >> 12;
+            SM(r)[i] += (y * RAMP_G(3)) >> 12;
+        }
+    }
+#undef RAMP_G
+    t->peak = pk;
+}
+
 /* SPREAD (#148): a POLY or UNISON part whose SPRD is above 0. Its voices start left and right of PAN in turn (voice.c
  * voice_start; UNISON's detuned voices alternate), at PAN -/+ SPRD / 2 (SPRD 127: hard left and right), with the pan
  * law PAN has (the far side down, the near one as it is). track_render gives every voice (b, as always) and the left
@@ -920,6 +996,10 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
     slicer_track_sd(t, b, d, n);
     if ((pf.mute >> (t - trk)) & 1u)
         perf_mute_sd((uint32_t)(t - trk), b, d, n);
+    if (mix_gliding(t)) {                               /* (LEVEL or PAN on its way: mix_ramp) */
+        mix_ramp(t, b, d, n SM_ARG(sm));
+        return;
+    }
     for (i = 0; i < n; i++) {
         int32_t x = ((b[i] >> 2) * lvl) >> 10, a = x < 0 ? -x : x, y = ((d[i] >> 2) * lvl) >> 10;
         int32_t xs = clamp(x, -xmax, xmax);
@@ -966,28 +1046,24 @@ static __attribute__((noinline)) void stem_part(const track_t *t, const int32_t 
 {
     uint32_t i, k = (uint32_t)(t - trk) * 2u;
     int16_t *o = stem_p + k;
-    int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN];
-    int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0), gld = 0, grd = 0;
-    const int32_t *d = 0;
-    if (T_SPREAD(t)) {                                  /* (mix_spread's gains) */
-        int32_t s = (t->p[P_SPRD] + 1) >> 1, pa = clamp(pan - s, -64, 63), pb = clamp(pan + s, -64, 63);
-        int32_t gla = 4096 - (pa > 0 ? pa * 64 : 0), gra = 4096 + (pa < 0 ? pa * 64 : 0);
-        int32_t glb = 4096 - (pb > 0 ? pb * 64 : 0), grb = 4096 + (pb < 0 ? pb * 64 : 0);
-        gl = (gla + glb) >> 1, gr = (gra + grb) >> 1, gld = (gla - glb) >> 1, grd = (gra - grb) >> 1;
-        d = SPREAD_BUF(t);
-    }
+    int32_t g0[4], g1[4];                               /* (LEVEL and PAN as the mix has them, gliding too: mix_ramp) */
+    const int32_t *d = T_SPREAD(t) ? SPREAD_BUF(t) : 0;
+    mix_pan_gains(t, t->mx_pn0, g0);
+    mix_pan_gains(t, t->mx_pn, g1);
+#define STEM_G(k) (g0[k] + (((g1[k] - g0[k]) * (int32_t)i) >> CTL_LOG2))
     for (i = 0; i < n; i++, o += FELUCCA_UAC_CH) {
-        int32_t x = ((b[i] >> 2) * lvl) >> 10, l = (x * gl) >> 12, r = (x * gr) >> 12;
+        int32_t lvl = mix_lv_at(t, i), x = ((b[i] >> 2) * lvl) >> 10, l = (x * STEM_G(0)) >> 12, r = (x * STEM_G(1)) >> 12;
         if (i == stem_run)
             o = stem_p2 + k;
         if (d) {
             int32_t y = ((d[i] >> 2) * lvl) >> 10;
-            l += (y * gld) >> 12;
-            r += (y * grd) >> 12;
+            l += (y * STEM_G(2)) >> 12;
+            r += (y * STEM_G(3)) >> 12;
         }
         o[0] = (int16_t)clamp(l >> 1, -32768, 32767);
         o[1] = (int16_t)clamp(r >> 1, -32768, 32767);
     }
+#undef STEM_G
 }
 #endif
 
@@ -1015,10 +1091,12 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         slicer_track(t, 0, n);                          /* (the SLICER's step clock runs on) */
         if (t->ins_run && !t->p[P_ITYPE])
             ins_rest(t);                                /* TYPE OFF while silent: no fade-out left for the next note */
+        t->mx_on = 0;                                   /* (its next note starts at its LEVEL and PAN, no glide) */
         if (MOD(t).on)
             mod_end(t);
         return;
     }
+    mix_glide_step(t);
     if (T_SPREAD(t))
         mix_spread(t, b, n SM_ARG(sm));
     else {
@@ -1029,7 +1107,11 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         if ((pf.mute >> (t - trk)) & 1u)
             perf_mute((uint32_t)(t - trk), b, n);       /* perform.c: a black key in the FX layer */
     }
-    if (!T_SPREAD(t)) {                                /* (the mix's values read after the calls: none is held over
+    if (T_SPREAD(t))
+        ;                                               /* (mixed) */
+    else if (mix_gliding(t))
+        mix_ramp(t, b, 0, n SM_ARG(sm));                /* (LEVEL or PAN on its way) */
+    else {                                              /* (the mix's values read after the calls: none is held over
                                                          * them, no spill in the loop: the ISR's cost as before 1.5) */
         int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN];
         int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);

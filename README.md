@@ -54,6 +54,14 @@ On top of upstream Felucca 1.8.5 (the version string is upstream's, 1.8.5); buil
   USR1. Track 3 starts as DCO STRINGS (was LOFI PULSE LD). The engines: ANALOG, FM6, PHASE, TRIO, WHEEL, GRAIN, PHYS,
   NOISE, DRUM, DCO, 303; on the EDIT layer INIT is the key after them (C5, was G5). A project (or backup) with a track on
   one of the four left out is not loaded (EMPTY); a user preset of one plays as FM6.
+- **Faster knobs.** MENU > CONTROL > KNOB ACCEL, ON by default here (upstream: OFF), has the curve of
+  [SLOOP](https://github.com/isod89/sloop-fm1) (isod89), after [JIANT FM](https://github.com/juanjiant-bit/JIANT)
+  (juanjiant-bit): the faster the turn, the wider the sweep, from x2 at 40 ms a detent to x16 (x2 up to 32 values, x4 up
+  to 64, x8 up to 100, x16 above; upstream: x8 at most, from 25 ms, only above 32 values). A slow turn, the start of a
+  turn and a turn back are one value a detent. Lists of names never jump, now also FM6's ALG and SLOT and the ENV SYNC
+  times. It is a setting of its own: settings saved before this start with it ON, whatever they had.
+- **LEVEL and PAN glide.** A change (knob, editor, MIDI CC, a step's PAN lock) moves over about 3 ms instead of stepping, so
+  a held note has no zipper noise; also SLOOP's, after JIANT FM. A PAN moved by the modulation matrix follows it as before.
 - **A USER preset always saves.** Upstream 1.8.5 refuses SAVE > USER (NO ROOM - PROJECT) when the track's pattern does not
   fit a preset (more than 16 steps, chords, automation). Here the sound is saved without the pattern, and the screen says
   so: SAVED, then PATTERN NOT SAVED. A PROJECT keeps the whole pattern.

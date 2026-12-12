@@ -331,6 +331,18 @@ static int32_t param_turn(const param_desc_t *d, int32_t v, int32_t steps)
     return enum_step(d, v, clamp(v + steps, d->min, d->max));
 }
 
+/* d's range for the knobs' acceleration (ui_input.c accel): 0 = never, a detent is a name of its own (a list, FM6's ALG
+ * and SLOT, ENV SYNC's note values), so a fast turn skips none. A few names over a wide range (PHYS CHRD) = the range */
+static int32_t acc_range(const param_desc_t *d)
+{
+    int32_t n = 0, r = d->max - d->min;
+    if (d->fmt == F_ENUM || d->names == ESYNC_NAMES)
+        return 0;
+    while (d->names && n <= r && d->names[n])
+        n++;
+    return n > r ? 0 : r;
+}
+
 static uint8_t fmt_named;        /* the last param_format was a name (F_ENUM, even "4"): ui_draw.c's digits do not roll it */
 
 /* value string (<= 5 chars) and unit for a parameter value */

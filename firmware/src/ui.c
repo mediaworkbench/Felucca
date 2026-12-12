@@ -47,7 +47,7 @@ static uint32_t up_gen;                      /* bumped on every user bank change
 #define ui_prefs (favorites.factory[15][30])
 #define PREF_LATCH 1u                          /* MENU > FX LATCH ON (#40) */
 #define PREF_ANIM_OFF 2u                       /* MENU > ANIM OFF (#46): values snap (no rolling digits, no glide) */
-#define PREF_ACCEL 4u                          /* MENU > KNOB ACCEL ON (#52): fast turns of wide values x2..x8 */
+/* 4u: upstream's MENU > KNOB ACCEL ON (#52), no longer read or written here, kept as saved (PREF_ACCEL_OFF below) */
 #define PREF_USB_FIXED 8u                      /* MENU > USB LEVEL FIXED: USB audio at the full level, MASTER after */
 #define PREF_BPM_LOCK 16u                      /* MENU > BPM LOCK ON (#58): SELECT sets the tempo only with GLO held */
 #define PREF_LARGE 32u                         /* MENU > LARGE ON (#15, Discussion #80): big knob labels and values
@@ -91,8 +91,12 @@ static uint32_t up_gen;                      /* bumped on every user bank change
 /* this fork's MENU settings: a byte of its own, favorites.ext[0][31] (PER5's ext is this fork's: DCO's favourites in
  * [0], 70 presets in bytes 0..8; no preset reaches byte 31, eng_dco.c asserts it), saved with the settings; 0 in every
  * older setting = the defaults (append-only, as ui_prefs). Bits 0-1: MENU > AUDIO > SPEAKER, 0 ON, 1 AUTO, 2 OFF (3
- * unknown: ON; menu_items.c spk_get, fx.c fx_spk_mode). Bits 2-7 free */
+ * unknown: ON; menu_items.c spk_get, fx.c fx_spk_mode). Bit 2: MENU > CONTROL > KNOB ACCEL OFF (ON is this fork's
+ * default, as SLOOP's: 0 in every older setting, whatever upstream's own bit, 4 of ui_prefs, says). Bits 3-7 free */
 #define fork_prefs (favorites.ext[0][31])
+#define PREF_FORK 0xFF000000u                  /* (menu_items.c MENU_FLAGS: a bit of fork_prefs, << 24) */
+#define PREF_ACCEL_OFF (0x04u << 24)
+#define ACCEL_OFF (PREF_ACCEL_OFF >> 24)       /* .. in fork_prefs */
 /* MENU > CONTROL > SELECT: 0 BPM, 1 PAGE (1.5.5, #188), 2 MODW, 3 VEL (1.5.6, #84: ui_input.c sel_play), bit 4 and bit 6 of
  * ui_prefs2 (0 in every older setting = BPM; 1.5.5's PAGE keeps its bit; firmware before 1.5.6 reads MODW as BPM and
  * VEL as PAGE (its bit 4), before 1.5.5 both as BPM) */

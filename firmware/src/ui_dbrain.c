@@ -78,7 +78,7 @@ static void db_knob(uint32_t slot, int32_t steps)    /* (ui_input.c edit_param) 
         return;
     d = &DB_DESC[k];
     v = db_get(&db_cfg[tr], k);
-    n = param_turn(d, v, accel(EN_K1 + slot, steps, d->fmt == F_ENUM ? 0 : d->max - d->min));
+    n = param_turn(d, v, accel(EN_K1 + slot, steps, acc_range(d)));
     if (n == v)
         return;
     db_set(&db_cfg[tr], k, n);

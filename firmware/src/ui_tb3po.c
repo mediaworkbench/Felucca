@@ -420,7 +420,7 @@ static void tb3_knob(uint32_t slot, int32_t steps)   /* (ui_input.c edit_param) 
     if (k >= TB3_NK)
         return;
     v = tb3_get(&tb3_cfg[tr], k);
-    n = param_turn(d, v, accel(EN_K1 + slot, steps, d->fmt == F_ENUM ? 0 : d->max - d->min));
+    n = param_turn(d, v, accel(EN_K1 + slot, steps, acc_range(d)));
     if (k == TB3_MODE && !AICD_ON && n == TB3_AICD)    /* (no AICD built: past it) */
         n = n > v ? TB3_ACID : TB3_TB3PO;
     if (n == v)

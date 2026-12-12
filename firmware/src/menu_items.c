@@ -108,11 +108,13 @@ static const char *const STYLE_N[2] = {"FLAT", "LINE"};
 /* the two-valued rows: a bit of ui_prefs (PREF_REC: of ui_rec_prefs, ui.c PREF_SCALE_LEDS) and its names (bit clear =
  * the default, bit set). A step up (a knob right,
  * OCT+) = ON on the ON / OFF rows (the switch's knob to the right; ANIM, USB SERIAL: their bit clears), else the
- * second name (STYLE LINE, USB LEVEL FIXED); a step down the other (menu_step) */
+ * second name (STYLE LINE, USB LEVEL FIXED); a step down the other (menu_step). PREF_INV: the bits stored the other way
+ * round (set = the first name): KNOB ACCEL, OFF ON as ever on the menu and in the editor, but ON by default */
+#define PREF_INV PREF_ACCEL_OFF
 typedef struct { uint8_t row; uint32_t bit; const char *name[2]; } menu_flag_t;
 static const menu_flag_t MENU_FLAGS[] = {
     {MI_LARGE, PREF_LARGE, {"OFF", "ON"}},            /* #15 / Discussion #80: ON, big knob labels and values (ui.c large_kind) */
-    {MI_ACCEL, PREF_ACCEL, {"OFF", "ON"}},            /* #52: ui_input.c accel */
+    {MI_ACCEL, PREF_ACCEL_OFF, {"OFF", "ON"}},        /* #52: ui_input.c accel (PREF_INV) */
     {MI_LATCH, PREF_LATCH, {"OFF", "ON"}},
     {MI_USB, PREF_USB_FIXED, {"MASTER", "FIXED"}},     /* fx.c fx_usb_fixed: FIXED, USB at the full level */
     {MI_BPMLOCK, PREF_BPM_LOCK, {"OFF", "ON"}},        /* #58: ON, SELECT sets the tempo with GLO held only (ui_input.c) */
@@ -206,7 +208,8 @@ static uint32_t menu_get(uint32_t row)
     const menu_flag_t *f = menu_flag(row);
     uint32_t i = 0;
     if (f)
-        return ((ui_prefs | (uint32_t)ui_rec_prefs << 8 | (uint32_t)ui_prefs2 << 16) & f->bit) != 0;
+        return (((ui_prefs | (uint32_t)ui_rec_prefs << 8 | (uint32_t)ui_prefs2 << 16 | (uint32_t)fork_prefs << 24) ^ PREF_INV) &
+                f->bit) != 0;
     switch (row) {
     case MI_COLOR: return palette_cur();
     case MI_STYLE: return ui_style == ST_LINE;
@@ -274,7 +277,11 @@ static void menu_put(uint32_t row, uint32_t v)
 {
     const menu_flag_t *f = menu_flag(row);
     if (f) {
-        if (f->bit & PREF_X)
+        if (f->bit & PREF_INV)
+            v = !v;
+        if (f->bit & PREF_FORK)
+            fork_prefs = (uint8_t)(v ? fork_prefs | f->bit >> 24 : fork_prefs & ~(f->bit >> 24));
+        else if (f->bit & PREF_X)
             ui_prefs2 = (uint8_t)(v ? ui_prefs2 | f->bit >> 16 : ui_prefs2 & ~(f->bit >> 16));
         else if (f->bit & PREF_REC)
             ui_rec_prefs = (uint8_t)(v ? ui_rec_prefs | f->bit >> 8 : ui_rec_prefs & ~(f->bit >> 8));
