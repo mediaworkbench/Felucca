@@ -85,6 +85,10 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"https://github.com/RobinSchmidt/Open303", MC_URL},
     {"https://github.com/charlesvestal/fm1-x0x", MC_URL},
     {"", MC_TEXT},
+    {"ATEK303", MC_TITLE},                        /* the 303's WAVE A.SAW, A.SQR (atek303.c) */
+    {"Javier, Animatek / GPL-3.0", MC_TEXT},
+    {"https://github.com/animatek/FM1-Animatek", MC_URL},
+    {"", MC_TEXT},
     {"AICD", MC_TITLE},                           /* TB-3PO's AICD mode: its model as it is (tb3po.c, assets/aicd/) */
     {"Michael Ganss / MIT", MC_TEXT},
     {"https://github.com/mganss/Aicd", MC_URL},

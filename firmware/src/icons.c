@@ -181,7 +181,7 @@ static const icon_map_t WAVE_ICON[] = {
     {"SIN", ICON_W_SIN}, {"TRI", ICON_W_TRI}, {"SAW", ICON_W_SAW}, {"SQR", ICON_W_SQR},
     {"PLS", ICON_W_PLS}, {"PWM", ICON_W_PWM}, {"S&H", ICON_W_SH}, {"NOIS", ICON_NOISE},
     {"DSIN", ICON_W_DSIN}, {"SPLS", ICON_W_SPLS}, {"RSAW", ICON_W_RSAW}, {"RTRI", ICON_W_RTRI},
-    {"RTRP", ICON_W_RTRP},
+    {"RTRP", ICON_W_RTRP}, {"A.SAW", ICON_W_SAW}, {"A.SQR", ICON_W_SQR},   /* (303: ATEK303's) */
 };
 
 static uint32_t param_icon(const param_desc_t *d, int32_t v)

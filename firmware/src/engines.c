@@ -73,6 +73,7 @@ static const engine_t ENG_GONE = {
 #else
 static int t303_shed(void) { return 0; }   /* (audio.c's overload guard) */
 static void t303_calm(void) {}
+#define t303_xcost(t) 0u
 #endif
 #if FELUCCA_ADPCM
 #include "eng_adpcm.c"           /* ADPCM: BRR waves and an FIR echo, its DSP ported from snes_spc (adpcm_dsp.c, LGPL-2.1+) */

@@ -214,7 +214,7 @@ def build_app():
     flags = [*CFLAGS, *FPU, *HAL_INC, "-Ifirmware/src", "-Ibuild/gen"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC",
                  "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_UAC_STEMS", "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_FM4",
-                 "FELUCCA_CDC_DEFAULT", "FELUCCA_UAC_AS_FIRST", "FELUCCA_UAC_MIDI_LAST", "FELUCCA_CPU2", "FELUCCA_303", "FELUCCA_AICD", "FELUCCA_DBRAIN", "FELUCCA_DKITS",
+                 "FELUCCA_CDC_DEFAULT", "FELUCCA_UAC_AS_FIRST", "FELUCCA_UAC_MIDI_LAST", "FELUCCA_CPU2", "FELUCCA_303", "FELUCCA_ATEK303", "FELUCCA_AICD", "FELUCCA_DBRAIN", "FELUCCA_DKITS",
                  "FELUCCA_ADPCM", "FELUCCA_SAMPLE", "FELUCCA_LOFI", "FELUCCA_VOICE"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
@@ -332,7 +332,7 @@ def check(img, syms, dis, rt):
         errors.append(f"image {len(img)} B exceeds the app slot")
     # FPU instructions (4 bytes, prefix 3f e5 / 3f f5, which objdump does not know) only in the 303 engine's functions:
     # the float code runs in the audio ISR and the second core's job only (float_check, the sources' side)
-    fpu_ok = {n for f in [FW / "src" / "eng_303.c", *(FW / "src" / "x0x").glob("*.[ch]")]
+    fpu_ok = {n for f in [FW / "src" / "eng_303.c", FW / "src" / "atek303.c", *(FW / "src" / "x0x").glob("*.[ch]")]
               for n in size_fns.definitions(f.read_text())}
     fn, fpu_fns, fpu_n = None, set(), 0
     for ln in dis.splitlines():
@@ -341,7 +341,7 @@ def check(img, syms, dis, rt):
             fn = mm.group(1)
         elif re.match(r"^\s*[0-9a-f]+:\s+3f [ef]5 \s+<unknown", ln):
             fpu_n += 1
-            if fn not in fpu_ok and not (fn or "").startswith(("b303_", "bass303_", "t303_")):
+            if fn not in fpu_ok and not (fn or "").startswith(("b303_", "bass303_", "t303_", "a303_")):
                 fpu_fns.add(fn)
     if fpu_fns:
         errors.append(f"FPU instructions outside the 303 engine: {sorted(fpu_fns)[:4]}")
@@ -411,11 +411,11 @@ def mmio_check():
     return errors
 
 
-# Float only in the 303 engine (eng_303.c and the X0X files it includes, x0x/): no other file may name float or double
+# Float only in the 303 engine (eng_303.c, atek303.c and the X0X files it includes, x0x/): no other file may name float or double
 # (comments stripped; a double constant folded at compile time, e.g. fx.c HL_LFO, names neither). The main loop and the
 # other engines stay integer: a float in an interrupt and the main loop at once would need the FPU's state saved
 # (soft-float helpers are no risk: nothing provides them, the link would fail)
-FLOAT_OK = {"eng_303.c"}
+FLOAT_OK = {"eng_303.c", "atek303.c"}
 FLOAT_RX = re.compile(r"\b(?:float|double)\b")
 
 

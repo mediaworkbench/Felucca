@@ -87,6 +87,7 @@ Build options (environment, `0` or `1`; defaults in `firmware/src/felucca.c`, `c
 | `FELUCCA_VOICE` | 0 | the VOICE engine (5, `firmware/src/eng_formant.c`); `0`: reserved (this fork's default) |
 | `FELUCCA_ICONS` | 1 | parameter icons on the knob cards |
 | `FELUCCA_303` | 1 | the 303 engine (X0X's Open303, `firmware/src/eng_303.c`, `x0x/`) and TB-3PO, its ARP (`0`: engine 15 reserved, no float code) |
+| `FELUCCA_ATEK303` | 1 | the 303 engine's WAVE A.SAW, A.SQR: ATEK303's voice (`firmware/src/atek303.c`, ~7 KB of flash); `0`: SAW, SQR only, a stored A.SAW / A.SQR plays as SQR |
 | `FELUCCA_AICD` | 1 | TB-3PO's MODE AICD: Aicd's acid line model (`assets/aicd/lm.js`, ~24 KB of flash as `build/gen/felucca_aicd.h` by `tools/gen_aicd.py`); `0`: no MODEL page, TB-3PO's own lines only |
 | `FELUCCA_DBRAIN` | 1 | a DRUM track's BRAIN pages: DrumBrain's pattern model (`assets/drumbrain/model.js`, ~19 KB of flash as `build/gen/felucca_dbrain.h` by `tools/gen_dbrain.py`); `0`: no such pages |
 | `FELUCCA_DKITS` | 1 | the DRUM engine's kits 808 .. JAZZ (KIT 12 ..) and their presets: SLOOP's synthesised kits and their voice (`firmware/src/drum_synth.c`, ~10.7 KB of flash; the kits as `build/gen/felucca_drumkits.h` by `tools/gen_drumkits.py`, their levels in `tools/drumkit_levels.json`); `0`: DRUM's own kits only (STD .. PERC), its renders as before |
@@ -97,7 +98,7 @@ Build options (environment, `0` or `1`; defaults in `firmware/src/felucca.c`, `c
 `firmware/bsp/chip/usb.c`.
 
 The app is compiled for the single-precision FPU (`-mcpu=r3 -mfprev1 -ffp-contract=off`, `tools/build.py` `FPU`): the 303
-engine is float (X0X's port of Open303). The flags change no instruction of the integer code. Only the 303 may use float:
+engine is float (X0X's port of Open303, and ATEK303's voice). The flags change no instruction of the integer code. Only the 303 may use float:
 the build fails on `float` or `double` in any other source (`float_check`) and on an FPU instruction outside the 303's
 functions in the image. The host tests build it with `-ffp-contract=off` too (and `eng_303.c` sets the pragma), so a host
 render is the device's, sample for sample.

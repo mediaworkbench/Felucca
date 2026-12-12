@@ -62,6 +62,9 @@ static int16_t tb3_tw[NTRK];     /* TWIST (tb3po.c tb3_twist): each 303 track's 
 #define ENGI_SLICE 13u           /* reserved with FELUCCA_SLICE=0: never selectable, never stored (eng_stored_ok) */
 #define ENGI_303 15u             /* reserved with FELUCCA_303=0 (and FELUCCA_FM4), as SLICE */
 #define T303_ON (FELUCCA_303 && !FELUCCA_FM4)   /* the 303 can be picked */
+#ifndef FELUCCA_ATEK303
+#define FELUCCA_ATEK303 1        /* the 303's WAVE A.SAW, A.SQR: ATEK303's voice (atek303.c); 0: X0X's SAW, SQR only */
+#endif
 #ifndef FELUCCA_AICD
 #define FELUCCA_AICD 1           /* TB-3PO's AICD mode (tb3po.c): Aicd's acid line model, ~24 KB of flash (build/gen
                                   * felucca_aicd.h, tools/gen_aicd.py); 0: TB-3PO's own lines only */

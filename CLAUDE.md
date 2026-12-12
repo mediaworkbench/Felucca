@@ -27,7 +27,7 @@ the build:
 - RAM headroom ≥ 4 KiB of `.bss`, pool headroom ≥ 8 KiB, image fits the app slot (`firmware/app.ld`).
 - **Float only in the 303 engine.** The app is built for the FPU (`build.py` `FPU`, which changes no integer code)
   because `eng_303.c` wraps X0X's float Open303 (`firmware/src/x0x/`, kept byte for byte as X0X has it:
-  `tests/t303_test.c` checks their hashes). `float` / `double` anywhere else fails the build (`float_check`), and so does
+  `tests/t303_test.c` checks their hashes) and ATEK303's voice (`atek303.c`, WAVE A.SAW / A.SQR, `FELUCCA_ATEK303`). `float` / `double` anywhere else fails the build (`float_check`), and so does
   an FPU instruction outside the 303's functions. TB-3PO (`tb3po.c`) is an integer port with X0X's exact lines.
 - **All hardware register access lives in the hardware layer** (`firmware/bsp/`, the felucca-bsp submodule, MPL-2.0, and
   `firmware/hal/`, this repo's additions; a file in `hal/` shadows the BSP's of the same name). In `src/`, `engines/src/` and `loader/`: no volatile

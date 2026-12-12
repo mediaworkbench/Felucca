@@ -36,9 +36,11 @@ dv_metal_mix 16
 drum_syn_run 419
 slicer_track 556
 dco_render 489
-t303_block 91
+t303_block 101
 t303_render 19
 bass303_render 4724
+a303_render 6935
+t303_atek 269
 cho_bbd 230
 fm1_alnk0_irq 3997
 fm1_timer5_irq 23344
