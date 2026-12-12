@@ -1,9 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* Host tests for GitHub #344 (USER/PHRASE save refuses patterns that will not fit)
+/* Host tests for GitHub #344 (USER save: a pattern that will not fit is left out, the sound saved; this fork)
  * and #345 (external MIDI clock tempo: 24-clock window, 0.5 % gate, EMA 7:1). */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
+
+/* the sound is in slot 0 without a pattern: SAVED, then the warning */
+static int saved_no_pat(int e0)
+{
+    int ok = up_used(0) && !up_has_pat(0) && up_value(up_rec(0), P_E0) == e0 && ui.msg_t && !strncmp(ui.msg, "SAVED", 5) &&
+             str_eq(ui.msg2, "PATTERN NOT SAVED");
+    frames(1100);                                  /* the first message over (~1 s): the warning on screen */
+    return ok && msg_is("PATTERN NOT SAVED") && text_w(&AF_M, ui.msg) <= HEAD_MSG_W;
+}
 
 static int issue344_no_room(void)
 {
@@ -14,18 +23,20 @@ static int issue344_no_room(void)
     ui_power_on();
     t = &trk[0];
     t->p[P_SLEN] = 32;
+    t->p[P_E0] = 7;
     t->step[20].time = ST_NOTE;
     t->step[20].n = 1;
     t->step[20].note[0] = 60;
     press(B_SAVE);
     press(B_OCTUP);
     press(B_OCTUP);
-    bad += check("#344 LEN 32 with step 21: NO ROOM - PROJECT, slot empty",
-                 msg_is("NO ROOM - PROJECT") && !up_used(0));
+    bad += check("#344 LEN 32 with step 21: the sound saved, PATTERN NOT SAVED",
+                 saved_no_pat(7));
 
     ui_power_on();
     t = &trk[0];
     t->p[P_SLEN] = 16;
+    t->p[P_E0] = 7;
     t->step[0].time = ST_NOTE;
     t->step[0].n = 3;
     t->step[0].note[0] = 60;
@@ -34,19 +45,20 @@ static int issue344_no_room(void)
     press(B_SAVE);
     press(B_OCTUP);
     press(B_OCTUP);
-    bad += check("#344 chord (3 notes): NO ROOM - PROJECT, slot empty",
-                 msg_is("NO ROOM - PROJECT") && !up_used(0));
+    bad += check("#344 chord (3 notes): the sound saved, PATTERN NOT SAVED",
+                 saved_no_pat(7));
 
     ui_power_on();
     t = &trk[0];
     t->p[P_SLEN] = 16;
+    t->p[P_E0] = 7;
     motion_clear(t);
     motion_set_event(t, 0, P_REV, 40);
     press(B_SAVE);
     press(B_OCTUP);
     press(B_OCTUP);
-    bad += check("#344 automation event: NO ROOM - PROJECT, slot empty",
-                 msg_is("NO ROOM - PROJECT") && !up_used(0));
+    bad += check("#344 automation event: the sound saved, PATTERN NOT SAVED",
+                 saved_no_pat(7));
 
     ui_power_on();
     t = &trk[0];
@@ -62,7 +74,31 @@ static int issue344_no_room(void)
     press(B_OCTUP);
     bad += check("#344 16 mono steps fit: SAVED, pattern kept",
                  up_used(0) && up_value(up_rec(0), P_E0) == 7 &&
+                 up_has_pat(0) && !ui.msg2[0] &&
                  (msg_is("SAVED U01") || (ui.msg_t && ui.msg[0] == 'S')));
+
+    ui_power_on();
+    song.sel = 3;                                  /* DRUM: two notes recorded on a step are two lanes of the grid */
+    t = &trk[3];
+    t->step[0].time = ST_NOTE;
+    t->step[0].n = 2;
+    t->step[0].note[0] = 36;
+    t->step[0].note[1] = 42;
+    up_ui(2, 0);
+    bad += check("#344 DRUM, kick + hat on a step: fits, the grid kept, no warning",
+                 drum_track(t) && up_used(0) && up_rec(0)->ver == UP_VER_GRID &&
+                 up_rec(0)->note[0] == step_lanes(&t->step[0]) && !ui.msg2[0]);
+
+    up_ui(2, 0);                                   /* a chord over a slot that held a pattern: no stale one */
+    song.sel = 0;
+    t = &trk[0];
+    t->step[0].time = ST_NOTE;
+    t->step[0].n = 2;
+    t->step[0].note[0] = 60;
+    t->step[0].note[1] = 64;
+    up_ui(2, 0);
+    bad += check("#344 ..over a slot with a pattern: the new sound, the old pattern gone",
+                 up_used(0) && up_rec(0)->engine == t->eng_req && !up_has_pat(0) && str_eq(ui.msg2, "PATTERN NOT SAVED"));
 
     return bad;
 }

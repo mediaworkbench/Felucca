@@ -395,8 +395,8 @@ static uint32_t up_cat(uint32_t k) { return up_cat_of(up_rec(k % UP_SLOTS)); }  
 static uint32_t track_cat(const track_t *t);     /* (ui.c: the category of the sound a track plays) */
 
 /* the selected part's sound -> slot k; name 0 or "": the automatic name (up_auto_name); cat its category (CAT_*), 0:
- * the one of the sound it came from (track_cat); up_put's result */
-static int up_store_cat(uint32_t k, const char *name, uint32_t cat)
+ * the one of the sound it came from (track_cat); pat 0: the sound only, no pattern (up_pat_no_room); up_put's result */
+static int up_store_pat(uint32_t k, const char *name, uint32_t cat, int pat)
 {
     up_rec_t r;
     uint32_t i;
@@ -408,9 +408,10 @@ static int up_store_cat(uint32_t k, const char *name, uint32_t cat)
     up_set_name(&r, k, name);
     for (i = 0; i < P_COUNT; i++)
         up_set_value(&r, i, motion_base_value(TSEL, i));
-    up_pat_from(&r, TSEL->step);
+    if (pat)
+        up_pat_from(&r, TSEL->step);
     up_set_cat(&r, cat ? cat : track_cat(TSEL));
-    if (drum_track(TSEL)) {                             /* a DRUM track that strikes a lane: its grid */
+    if (pat && drum_track(TSEL)) {                      /* a DRUM track that strikes a lane: its grid */
         uint32_t any = 0;
         for (i = 0; i < 16u; i++)
             any |= step_lanes(&TSEL->step[i]);
@@ -433,6 +434,7 @@ static int up_store_cat(uint32_t k, const char *name, uint32_t cat)
     }
 }
 
+static int up_store_cat(uint32_t k, const char *name, uint32_t cat) { return up_store_pat(k, name, cat, 1); }
 static int up_store(uint32_t k, const char *name) { return up_store_cat(k, name, 0); }
 
 /* slot k renamed (name 0 or "": the automatic one) and given category cat (0: kept), the sound and its pattern as
@@ -566,7 +568,8 @@ static uint32_t up_rank(uint32_t slot)         /* used slots before it */
 }
 
 /* 1: track t's pattern will not fit a user-preset / PHRASES record (16 mono steps, no motion).
- * The record has no room for longer patterns, chords, or automation: SAVE refuses and asks for PROJECT. */
+ * The record has no room for longer patterns, chords, or automation: SAVE > USER stores the sound without it and says
+ * so (upstream 1.8.5 refuses the save). A DRUM step's notes fit: the grid keeps every lane (UP_VER_GRID). */
 static int up_pat_no_room(const track_t *t)
 {
     uint32_t i, slen = (uint32_t)clamp(t->p[P_SLEN], 1, (int32_t)NSTEP);
@@ -581,7 +584,7 @@ static int up_pat_no_room(const track_t *t)
                 return 1;
             if (s->time == ST_NOTE && (s->n || s->hit))
                 return 1;
-        } else if (s->time == ST_NOTE && s->n > 1u) {
+        } else if (s->time == ST_NOTE && s->n > 1u && !drum_track(t)) {
             return 1;
         }
     }
@@ -593,7 +596,7 @@ static int up_pat_no_room(const track_t *t)
 static void up_ui_named(uint32_t op, uint32_t k, const char *name, uint32_t cat)   /* 0 load, 1 erase, 2 save, 3 rename */
 {
     char l[4];
-    int rc;
+    int rc, nopat;
     up_slot_label(l, k);
     if ((op < 2u || op == 3u) && !up_used(k)) {
         ui_message("EMPTY SLOT");
@@ -610,17 +613,16 @@ static void up_ui_named(uint32_t op, uint32_t k, const char *name, uint32_t cat)
         ui_say("LOADED ", l);
         return;
     }
-    if (op == 2u && up_pat_no_room(TSEL)) {              /* (#344: phrase room is 16 mono steps, no motion) */
-        ui_message("NO ROOM - PROJECT");
-        return;
-    }
-    rc = op == 1u ? up_put(k, 0) : op == 3u ? up_rename_cat(k, name, cat) : up_store_cat(k, name, cat);
+    nopat = op == 2u && up_pat_no_room(TSEL);           /* (#344: phrase room is 16 mono steps, no motion) */
+    rc = op == 1u ? up_put(k, 0) : op == 3u ? up_rename_cat(k, name, cat) : up_store_pat(k, name, cat, !nopat);
     if (rc == 3)
         ui_message(op == 1u ? "ERASED (RAM)" : op == 3u ? "RENAMED (RAM)" : "SAVED (RAM)");
     else if (rc)
         ui_message(op == 1u ? "ERASE ERROR" : "SAVE ERROR");
     else
         ui_say(op == 1u ? "ERASED " : op == 3u ? "RENAMED " : "SAVED ", l);
+    if (nopat && (rc == 0 || rc == 3))                  /* the sound is in the slot; the steps need a PROJECT */
+        str_cpy(ui.msg2, "PATTERN NOT SAVED", sizeof ui.msg2);
     ui.force = 1;
 }
 static void up_ui(uint32_t op, uint32_t k) { up_ui_named(op, k, 0, 0); }
