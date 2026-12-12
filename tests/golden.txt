@@ -151,6 +151,12 @@ preset/303/04_RUBBER 0cecc28240e120bc
 preset/303/05_DIST_ACID fac6e83c74550b64
 preset/303/06_DEEP bc43e376174ef6b4
 preset/303/07_SCREAM 5fb93d704237b584
+preset/303/08_DIODE_ACID 6341cf5817fc58a8
+preset/303/09_LIQUID 12927a9baa47da98
+preset/303/10_WOOD_BASS ebc4ec03ea56485c
+preset/303/11_HOLLOW dab7dde0fe3690ec
+preset/303/12_DARK_SUB 87e4b0f214095938
+preset/303/13_OVERHEAT c00d7cb314be42d0
 drums/drum_gm_kit a88dcac7803e88d4
 drums/kit_80 e3de7e091a481244
 drums/kit_10 0cd4e95937dc519c
