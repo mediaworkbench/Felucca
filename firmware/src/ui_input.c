@@ -481,17 +481,17 @@ static void ui_leds(void)
 /* ---------------------------------------------------------- input --- */
 /* Predictable hardware response (#23): each decoded detent is one value step; a fast turn keeps its full signed
  * detent count. MENU > KNOB ACCEL ON (#52; the default in this fork, OFF upstream) multiplies a fast turn of a wide value (the FX and GLO
- * layers' knobs too, #126). This fork: SLOOP's curve (2.7, isod89, GPL-3.0), after JIANT FM by juanjiant-bit
- * (GPL-3.0): the faster the turn the wider the sweep, progressively. The main loop reads the knobs many times a frame
- * (main.c), so a read holds one detent as a rule: the speed is the time per detent, ACC_RATE / ms -> 40 ms x2, 26 ms
- * x3, 20 ms x4, 10 ms x8, 5 ms x16, capped by the range (x2 up to 32, x4 up to 64, x8 up to 100, x16 above; 16 or
+ * layers' knobs too, #126). This fork: after SLOOP's curve (2.7, isod89, GPL-3.0), itself after JIANT FM by
+ * juanjiant-bit (GPL-3.0): the faster the turn the wider the sweep, progressively. The main loop reads the knobs many
+ * times a frame (main.c), so a read holds one detent as a rule: the speed is the time per detent, ACC_RATE / ms -> 30 ms
+ * x2, 20 ms x3, 15 ms x4, 10 ms x6, 7 ms or less x8, capped by the range (x2 up to 32, x4 up to 64, x8 above; 16 or
  * fewer, and lists of names, acc_range: never). Only the longer of this read's and the previous read's time counts,
  * and only while the turn goes on (both under ACC_GAP ms) in one direction: a slow turn, the first two detents of a
  * turn, a single quick detent (a bounce) and a reversal are one step per detent, and the sign is always the detents'.
- * (Upstream: from 25 ms, x4, above 64 x8, ranges above 32 only.)
+ * (SLOOP: ACC_RATE 80, x16 above 100: too fast on CUTOFF on an FM-1. Upstream: ACC_RATE 50 from 25 ms, ranges above 32.)
  * ui.enc_t[role]: bits 0..23 the ms of its last read, bit 24 its direction (+1), 25..31 its ms per detent (127 slow) */
 #define ACC_GAP 60u
-#define ACC_RATE 80u
+#define ACC_RATE 60u
 static int32_t accel(uint32_t role, int32_t s, int32_t range)
 {
     uint32_t now = fm1_ms & 0xFFFFFFu, st = ui.enc_t[role], up = s > 0, pi = st >> 25, a, i, m = 1;
@@ -503,7 +503,7 @@ static int32_t accel(uint32_t role, int32_t s, int32_t range)
         i = 127u;                                       /* a new turn, or reversed */
     else if (pi < ACC_GAP) {
         m = ACC_RATE / (i > pi ? i : pi ? pi : 1u);
-        a = range > 100 ? 16u : range > 64 ? 8u : range > 32 ? 4u : 2u;   /* (the cap) */
+        a = range > 64 ? 8u : range > 32 ? 4u : 2u;     /* (the cap) */
         m = m < 1u ? 1u : m > a ? a : m;
     }
     ui.enc_t[role] = now | up << 24 | (i ? i : 1u) << 25;
