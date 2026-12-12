@@ -42,12 +42,7 @@ static const char *const PRESET_CAT[16] = {
     "DD",                        /* 13 SLICE: CHOP, STUTTER */
     "PLBKKPPLPUUPUFLKPPUP"       /* 14 DCO: the first 20 (STRINGS .. ETHEREAL), then 50 more (BRASS SWEL ..    */
     "LLLLLLLLLLLLLLLPPPPPPKKKKKKKKKKKKKKBBBUUUUUUUUUUUU",   /* GLASSY WAH): as tools/fm106_presets.py prints it */
-#if FELUCCA_ATEK303
-    "BBBBBBBLBBBBBL",            /* 15 303: ACID, CLASSIC, SQUELCH, SQR BASS, RUBBER, DIST ACID, DEEP, SCREAM; A.SAW, A.SQR:
-                                  * DIODE ACID, LIQUID, WOOD BASS, HOLLOW, DARK SUB, OVERHEAT */
-#else
     "BBBBBBBL",                  /* 15 303: ACID, CLASSIC, SQUELCH, SQR BASS, RUBBER, DIST ACID, DEEP, SCREAM */
-#endif
 };
 static uint32_t preset_cat(uint32_t e, uint32_t k)    /* factory preset k of engine e */
 {

@@ -28,8 +28,8 @@ On top of upstream Felucca 1.8.5 (the version string is upstream's, 1.8.5); buil
   Animatek on the same pots: a diode ladder that clips in every stage, accents that add up when they follow each other, its
   own saw and square, a subtle drift. Darker than SAW / SQR at the same settings (its ENV pot starts slower), with slower
   slides: GLIDE 0 is its own stock slide. SOFT / RAT, TB-3PO and the modulation work on it as on the others. It takes about
-  twice the CPU of SAW / SQR; when the CPU is short it first gives up its oversampling, as they do. Six presets use it: DIODE
-  ACID, LIQUID, WOOD BASS, HOLLOW, DARK SUB, OVERHEAT. `FELUCCA_ATEK303=0` builds without it (~7 KB).
+  twice the CPU of SAW / SQR; when the CPU is short it first gives up its oversampling, as they do. `FELUCCA_ATEK303=0`
+  builds without it (~7 KB).
 - **TB-3PO, a line generator for the 303.** On a 303 track ARP opens TB-3PO instead of the arpeggiator: three
   generators (X0X's TB-3PO, the AICD model, ACID), knobs that change the playing line from its next bar, line numbers and
   history, morphing between two lines, and links to the drums and the other tracks. See
