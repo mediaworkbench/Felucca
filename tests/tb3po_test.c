@@ -21,6 +21,7 @@
  *    lines); the biases and TEMP each their way; every step a model step; a MUTATE a run of a quarter of the line at
  *    most; the cost; the UI (MODEL, the knobs, OCT+ / OCT-), auto MUTATE, a project; the same lines (a hash).
  * 15. the key (this fork): SCL's ROOT and SCL, for TB-3PO's own lines, undo and HIST across keys, an older project's.
+ * 16. MUTATE's AMOUNT (25: as before), KEEP on a MUTATE, the ISR's share of AICD's.
  * 8. what the audit found (B1..B9): automation kept, no note 0, no stray slide, undo's seed, DENS's order, the editor told.
  * Built and run by tests/run_tests.sh (with tests/ref/x0x_tb3po_ref.c, -ffp-contract=off; argv[1] gen_aicd.py's
  * reference, build/host/aicd_ref.txt). */
@@ -52,6 +53,8 @@ static void cfg_set(tb3_cfg_t *g, const uint8_t *c, uint32_t seed)
     g->density = c[0]; g->accent = c[1]; g->slide = c[2]; g->oct_range = c[3];
     g->root = c[4]; g->scale = X0X_SCL[c[5]]; g->base_oct = c[6]; g->mutate_bars = c[7];
     g->seed = seed;
+    g->mamt = seed & 1u ? 25u : 0u;                /* (AMOUNT as stored before it was: 25 %) */
+    g->keep = 0;
 }
 static void cfg_rand(uint8_t *c)                  /* random settings, the corners often */
 {
@@ -91,7 +94,7 @@ static int pieces(void)
     uint32_t d, u, len;
     for (d = 0; d <= 100u; d++)
         ok &= (uint32_t)((float)d / 100.0f * 1073741824.0f) == TB3_THR[d];
-    ok &= (uint32_t)(0.35f * 1073741824.0f) == TB3_THR_35 && (uint32_t)(0.25f * 1073741824.0f) == TB3_THR_25 &&
+    ok &= (uint32_t)(0.35f * 1073741824.0f) == TB3_THR_35 && (uint32_t)(0.25f * 1073741824.0f) == tb3_pct(25) &&
           (uint32_t)(0.5f * 1073741824.0f) == TB3_THR_50;
     bad += check("tb3po: the thresholds: (float)d / 100.0f x 2^30 (d 0..100), 0.35f 0.25f 0.5f", ok);
     ok = 1;
@@ -961,7 +964,7 @@ static int aicd_mut(void)
         aicd_generate(&c, b, len);
         memcpy(was, b, sizeof b);
         aicd_mutate(&c, b, len, &r);
-        run = (len + 3u) / 4u > 16u ? 16u : (len + 3u) / 4u;
+        run = (len + 3u) / 4u;
         for (k = 0; k < NSTEP; k++) {
             uint32_t g = b[k].flags & TB3_GATE;
             diff[k] = b[k].note != was[k].note || b[k].flags != was[k].flags;
@@ -2863,9 +2866,155 @@ static int scl_key(void)
     return bad;
 }
 
+/* 16. MUTATE's AMOUNT and KEEP */
+static int amount(void)
+{
+    static const uint8_t MODES[3] = {TB3_TB3PO, TB3_ACID, AICD_ON ? TB3_AICD : TB3_ACID};
+    int bad = 0, ok = 1, okn = 1, okr = 1;
+    uint32_t m, i, j, seed, len, ch[3][3] = {{0}}, tot = 0, kn = 0, kr = 0;
+    tb3_step_t a[NSTEP], b[NSTEP];
+    track_t *t;
+    ui_power_on();
+    t = &trk[0];
+    set_engine_of(t, ENGI_303);
+    for (m = 0; m < 3u; m++)
+        for (seed = 1; seed < 300u; seed++) {
+            static const uint8_t AMT[3] = {5, 25, 100};
+            uint32_t r;
+            len = 1u + seed % 64u;
+            tb3_cfg[0].mode = MODES[m];
+            key_set(0, 9, 2);
+            for (j = 0; j < 3u; j++) {
+                uint32_t n = 0;
+                tb3_cfg[0].keep = 0;
+                tb3_cfg[0].mamt = 0;
+                perf_line(t, 64, seed * 2654435761u | 1u);
+                tb3_read(t->step, a);
+                tb3_cfg[0].mamt = AMT[j];
+                r = seed;
+                tb3_apply(t, 0, &r);
+                tb3_read(t->step, b);
+                for (i = 0; i < 64u; i++)
+                    n += a[i].note != b[i].note || a[i].flags != b[i].flags;
+                ch[m][j] += n;
+            }
+            tot += m == 0u;
+            for (j = 1; j <= 2u; j++) {              /* KEEP: each step's own note / gate, ACC and SLD */
+                tb3_cfg[0].ties = 6;
+                tb3_cfg[0].mamt = 60;
+                tb3_cfg[0].keep = 0;
+                perf_line(t, len, seed * 40503u | 1u);
+                tb3_read(t->step, a);
+                tb3_cfg[0].keep = (uint8_t)j;
+                r = seed;
+                tb3_apply(t, 0, &r);
+                tb3_read(t->step, b);
+                for (i = 0; i < NSTEP; i++)
+                    if (j == 1u) {
+                        okn &= a[i].note == b[i].note || (b[i].flags & TB3_GATE) == TB3_TIE ||
+                               (a[i].flags & TB3_GATE) == TB3_TIE;
+                        kn += a[i].flags != b[i].flags;
+                    } else {
+                        okr &= a[i].flags == b[i].flags;
+                        kr += a[i].note != b[i].note;
+                    }
+                if (MODES[m] == TB3_ACID)
+                    okr &= acid_valid(b, len);
+            }
+            tb3_cfg[0].ties = 0;
+        }
+    for (m = 0; m < 3u; m++) {
+        printf("amount: MODE %u: 5 / 25 / 100 %%: %u / %u / %u of 64 steps changed\n", MODES[m], ch[m][0] / tot, ch[m][1] / tot, ch[m][2] / tot);
+        ok &= ch[m][0] < ch[m][1] && ch[m][1] < ch[m][2] && ch[m][0] / tot <= 6u && ch[m][2] / tot >= 25u;
+    }
+    bad += check("amount: 5 % a step or a few, 25 as before, 100 % most of the line (each MODE)", ok);
+    bad += check("amount: KEEP NOTES on a MUTATE: each step its note, the rhythm moves", okn && kn > 1000u);
+    bad += check("amount: KEEP RHYTHM on a MUTATE: each step its gate, accent and slide, the notes move", okr && kr > 1000u);
+
+    ok = 1;                                          /* VARY, TURN, DRIFT with KEEP, in the pass */
+    for (m = 0; m < 3u; m++)
+        for (j = 0; j < 3u; j++) {
+            uint32_t p, mv = 0;
+            ui_power_on();
+            t = &trk[0];
+            set_engine_of(t, ENGI_303);
+            tb3_cfg[0].mode = MODES[m];
+            tb3_cfg[0].mtype = (uint8_t)j;
+            tb3_cfg[0].mutate_bars = 1;
+            perf_line(t, 64, 0x2468u);
+            tb3_cfg[0].keep = 2;
+            tb3_cfg[0].mamt = 25;
+            tb3_read(t->step, a);
+            for (p = 0; p < 8u; p++) {
+                tb3_pass(t, 0);
+                tb3_read(t->step, b);
+                for (i = 0; i < 64u; i++)
+                    ok &= a[i].flags == b[i].flags, mv += a[i].note != b[i].note;
+            }
+            ok &= mv > 0u;
+        }
+    bad += check("amount: KEEP holds in auto MUTATE, every M.TYPE and MODE", ok);
+
+#if AICD_ON
+    ui_power_on();                                   /* AICD, over 16 steps: the main loop's, VARY's 16 at most in the pass */
+    t = &trk[0];
+    set_engine_of(t, ENGI_303);
+    tb3_cfg[0].mode = TB3_AICD;
+    tb3_cfg[0].mutate_bars = 1;
+    tb3_cfg[0].mamt = 80;
+    perf_line(t, 64, 0x1357u);
+    tb3_read(t->step, a);
+    song.playing = 1;
+    tb3_pass(t, 0);
+    tb3_read(t->step, b);
+    ok = tb3_rt[0].want && !memcmp(a, b, sizeof a);
+    tb3_poll();
+    ok &= tb3_next[0].state == TB3Q_READY;
+    tb3_commit(t);
+    tb3_poll();
+    tb3_read(t->step, b);
+    ok &= memcmp(a, b, sizeof a) != 0;
+    tb3_cfg[0].mtype = 1;
+    for (i = 0; i < 40u; i++) {
+        uint32_t n = 0;
+        tb3_read(t->step, a);
+        tb3_pass(t, 0);
+        ok &= !tb3_rt[0].want;
+        tb3_read(t->step, b);
+        for (j = 0; j < 64u; j++)
+            n += a[j].note != b[j].note || a[j].flags != b[j].flags;
+        ok &= n <= 17u;
+    }
+    tb3_cfg[0].mtype = 0;                            /* LEN 16: in the pass, as before */
+    tb3_cfg[0].mamt = 100;
+    perf_line(t, 16, 0x1357u);
+    tb3_pass(t, 0);
+    ok &= !tb3_rt[0].want;
+    song.playing = 0;
+    bad += check("amount: AICD over 16 steps drawn by the main loop, VARY 16 at most, in the pass", ok);
+#endif
+    {
+        uint64_t t0;
+        uint32_t r = 7, worst = 0;
+        tb3_cfg_t g = acid_cfg(99);
+        g.mamt = 100, g.notes = 7, g.oct_range = 3, g.scale = 2;
+        tb3_gen(&g, b, 64);
+        (void)t0; (void)worst;
+#if AICD_ON
+        t0 = instr_now();
+        for (i = 0; i < 300u; i++)
+            tb3_mut(&g, b, 64, &r);
+        worst = (uint32_t)((instr_now() - t0) / 300u);
+        printf("amount: ACID, 100 %% of 64 steps: %u instructions (host)\n", worst);
+        bad += check("amount: an auto MUTATE at 100 % costs the ISR no more than AICD's 16 steps may (< 40000)", worst < 40000u);
+#endif
+    }
+    return bad;
+}
+
 int main(int argc, char **argv)
 {
-    int bad = scl_key() + pieces() + same_lines() + steps() + ui_tb3() + auto_mutate() + live() + project() + fixes() + workflow() + acid() + aicd_shape() + perf() + linked() + review();
+    int bad = amount() + scl_key() + pieces() + same_lines() + steps() + ui_tb3() + auto_mutate() + live() + project() + fixes() + workflow() + acid() + aicd_shape() + perf() + linked() + review();
 #if AICD_ON
     bad += aicd_model(argc > 1 ? argv[1] : 0) + aicd_draws() + aicd_lines() + aicd_mut() + aicd_ui();
 #else

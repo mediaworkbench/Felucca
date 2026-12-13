@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Part of Felucca: free software under the GNU General Public License, version 3 only (see LICENSE) */
 /* ARP on a 303 track: TB-3PO's pages (tb3po.c), as X0X has them. GENERATE: DENS ACCENT SLIDE OCTS; MUTATE:
- * OCTAVE MUTATE (every 1..16 passes of the line while playing, OFF) M.TYPE; 1.6.2 (FELUCCA_AICD): MODEL: MODE (TB-3PO, AICD).
+ * OCTAVE MUTATE (every 1..16 passes of the line while playing, OFF) AMOUNT (% of the steps a MUTATE changes, OCT-'s too)
+ * M.TYPE; 1.6.2 (FELUCCA_AICD): MODEL: MODE (TB-3PO, AICD).
  * In AICD GENERATE is DENS ACCENT SLIDE TEMP (as TB-3PO's, 0..100 %, on Aicd's model; and its temperature), each a setting
  * of its own. The key is SCL's (this fork: no ROOT and SCALE here; tb3po.c tb3_keyof). ARP taps through them as between ARP and ARP 2 (ui.c
  * page_visible: these on a 303 track, the arp's on any other). 1.8.2: DENS ACCENT SLIDE OCTS OCTAVE and SCL's key act on
  * the line that plays, at its next bar (stopped: at once; in a song: after it), back to the same line when turned back
  * (tb3po.c tb3_live; no undo: the knob is one). TEMP and MODE set up the next line only, until OCT+ (a new line, a new
- * seed) or OCT- (a MUTATE, ~25 % of the steps); the footer's NEW LINE gets a star while they no longer match it.
+ * seed) or OCT- (a MUTATE); the footer's NEW LINE gets a star while they no longer match it.
  * OCT+ / OCT- are each an undo (SAVE held; the seed and NEW LINE's star with it: UNDO_TB3); the track's automation and
  * locks stay; not in a song (its steps are a slot's). SHAPE: MODE ACID's STYLE NOTES RHYTHM TIES, AICD's JOIN BEST; FORM:
  * FORM (ACID's) FLAIR (this fork: live, tb3po.c tb3_reflair) TWIST T.BARS; PLAY: MORPH SLIP P.LEN (OCT+ a new
@@ -16,7 +17,7 @@
 static int32_t accel(uint32_t role, int32_t s, int32_t range);   /* (ui_input.c) */
 static void tl_undo_take(track_t *t);                 /* (ui_tools.c) */
 
-enum { TB3_DENS, TB3_ACCT, TB3_SLID, TB3_OCTS, TB3_BASE, TB3_MUT,
+enum { TB3_DENS, TB3_ACCT, TB3_SLID, TB3_OCTS, TB3_BASE, TB3_MUT, TB3_AMT,
        TB3_MODE, TB3_TEMP, TB3_ADENS, TB3_AACC, TB3_ASLD, TB3_SEED, TB3_HIST, TB3_KEEP,
        TB3_STYLE, TB3_NOTES, TB3_RHYTHM, TB3_TIES, TB3_FORM, TB3_JOIN, TB3_BEST,
        TB3_FLAIR, TB3_TWIST, TB3_TBARS, TB3_MORPH, TB3_SLIP, TB3_PLEN, TB3_MTYPE, TB3_KEYS,
@@ -44,6 +45,7 @@ static const param_desc_t TB3_DESC[TB3_NK] = {   /* X0X's ranges and defaults (t
     {"OCTS", F_INT, 1, 3, 2, 0, 0},
     {"OCTAVE", F_INT, 0, 4, 1, 0, 0},
     {"MUTATE", F_ENUM, 0, 16, 0, N_TB3_MUT, 0},
+    {"AMOUNT", F_INT, 5, 100, 25, 0, "%"},
     {"MODE", F_ENUM, 0, 2, 0, N_TB3_MODE, 0},            /* (without AICD: TB-3PO, ACID, tb3_knob) */
     {"TEMP", F_INT, 10, 200, 100, 0, "%"},
     {"DENS", F_INT, 0, 100, AICD_DENS, 0, "%"},
@@ -86,6 +88,7 @@ static int32_t tb3_get(const tb3_cfg_t *g, uint32_t k)
     case TB3_OCTS: return g->oct_range;
     case TB3_BASE: return g->base_oct;
     case TB3_MUT: return g->mutate_bars;
+    case TB3_AMT: return (int32_t)tb3_amt(g);
     case TB3_MODE: return g->mode;
     case TB3_TEMP: return g->temp;
     case TB3_ADENS: return g->a_dens;
@@ -125,6 +128,7 @@ static void tb3_set(tb3_cfg_t *g, uint32_t k, int32_t v)
     case TB3_OCTS: g->oct_range = x; break;
     case TB3_BASE: g->base_oct = x; break;
     case TB3_MUT: g->mutate_bars = x; break;
+    case TB3_AMT: g->mamt = x; break;
     case TB3_MODE: g->mode = x; break;
     case TB3_TEMP: g->temp = x; break;
     case TB3_ADENS: g->a_dens = x; break;
@@ -159,7 +163,7 @@ static uint32_t tb3_key(const page_t *pg, uint32_t slot, uint32_t tr)
 {
     static const uint8_t AICD_K[4] = {TB3_ADENS, TB3_AACC, TB3_ASLD, TB3_TEMP};
     if (pg->graph == GR_TB3MUT) {
-        static const uint8_t MUT_K[4] = {TB3_BASE, TB3_MUT, TB3_MTYPE, TB3_NK};
+        static const uint8_t MUT_K[4] = {TB3_BASE, TB3_MUT, TB3_AMT, TB3_MTYPE};
         return MUT_K[slot & 3u];
     }
     if (pg->graph == GR_TB3MOD) {
@@ -453,7 +457,8 @@ static void tb3_knob(uint32_t slot, int32_t steps)   /* (ui_input.c edit_param) 
         tb3_make(&trk[tr], 1);
         return;
     }
-    if (k == TB3_KEEP || k == TB3_TWIST || k == TB3_TBARS || k == TB3_MTYPE || k == TB3_KEYS) {   /* (read when used) */
+    if (k == TB3_KEEP || k == TB3_TWIST || k == TB3_TBARS || k == TB3_MTYPE || k == TB3_KEYS ||
+        k == TB3_AMT) {                                /* (read when used) */
         tb3_set(&tb3_cfg[tr], k, n);
         return;
     }

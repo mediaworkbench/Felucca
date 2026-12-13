@@ -533,7 +533,7 @@ static const page_t PAGES[] = {
     /* ARP on a 303 track (ui.c page_visible, in place of ARP and ARP 2): TB-3PO, the line generator (ui_tb3po.c: its
      * settings, not the track's parameters) */
     {"GENERATE", FAM_ARP, SC_TRACK, GR_TB3GEN, {0xFF, 0xFF, 0xFF, 0xFF}},   /* DENS ACCENT SLIDE OCTS */
-    {"MUTATE", FAM_ARP, SC_TRACK, GR_TB3MUT, {0xFF, 0xFF, 0xFF, 0xFF}},     /* OCTAVE MUTATE M.TYPE (the key: SCL's) */
+    {"MUTATE", FAM_ARP, SC_TRACK, GR_TB3MUT, {0xFF, 0xFF, 0xFF, 0xFF}},     /* OCTAVE MUTATE AMOUNT M.TYPE (the key: SCL's) */
     {"MODEL", FAM_ARP, SC_TRACK, GR_TB3MOD, {0xFF, 0xFF, 0xFF, 0xFF}},      /* MODE SEED HIST KEEP (MODE: TB-3PO, AICD, ACID) */
     {"SHAPE", FAM_ARP, SC_TRACK, GR_TB3SHP, {0xFF, 0xFF, 0xFF, 0xFF}},      /* ACID: STYLE NOTES RHYTHM TIES; AICD: JOIN BEST */
     {"FORM", FAM_ARP, SC_TRACK, GR_TB3FRM, {0xFF, 0xFF, 0xFF, 0xFF}},       /* FORM (ACID) FLAIR TWIST T.BARS */

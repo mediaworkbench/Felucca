@@ -30,8 +30,8 @@
  * of the steps that are notes and of the notes accented / sliding (defaults 90 / 35 / 32: the model's own): they bias
  * the model's choices where it has some (aicd_bias), and a new line is then fitted to them exactly (aicd_fit: random
  * steps turned on or off). SCL's scale biases too (CHR: none), TEMP sharpens (< 100 %) or flattens (> 100 %) the odds;
- * ROOT and OCTAVE transpose (its C on the root); OCTS is TB-3PO's. A MUTATE draws a run of the line (a quarter, 16
- * steps at most) on from the two steps before it, biased but not fitted (the rest of the line stays). SHAPE: JOIN steers
+ * ROOT and OCTAVE transpose (its C on the root); OCTS is TB-3PO's. A MUTATE draws a run of the line (AMOUNT % of it: a
+ * quarter) on from the two steps before it, biased but not fitted (the rest of the line stays). SHAPE: JOIN steers
  * round the pattern ends inside a line (a MUTATE rejoins the line), BEST the highest scoring of 2..8 draws (aicd_line). */
 #define TB3_NSCALES 16            /* SCL's (N_SCALE, SCALE_MASK), by its index */
 #define TB3_MIN 2u               /* .. MIN: what its CHR is to TB-3PO's and ACID's lines */
@@ -53,12 +53,13 @@ typedef struct {                 /* a track's TB-3PO settings (X0X tb3po_cfg_t):
     uint8_t a_dens, a_acc, a_sld; /* AICD: DENS ACCENT SLIDE, 0..100 % (AICD_DENS.. the model's own) */
     uint8_t a_scale;             /* AICD: as scale, 0 CHR: none */
     /* the extended settings (tb3_pack, byte 26 on): 0 off / auto in every one, so an older project plays as it did */
-    uint8_t keep;                /* OCT+ keeps: 0 nothing, 1 the notes, 2 the rhythm */
+    uint8_t keep;                /* OCT+ and a MUTATE keep: 0 nothing, 1 the notes, 2 the rhythm */
     uint8_t style, notes, rhythm, ties;   /* MODE ACID */
     uint8_t join, best;          /* AICD */
     uint8_t form, flair, twist, tbars;
     uint8_t morph, slip, plen, mtype;
     uint8_t pocket, answer, rootfol, keys;
+    uint8_t mamt;                /* AMOUNT: how much a MUTATE changes, 5..100 %; 0: X0X's 25 (tb3_amt) */
     uint8_t own;                 /* 1: the steps are TB-3PO's (it wrote or changed them): they follow SCL's key */
     uint16_t pool;               /* the note pool, a bit per semitone over the root; 0 none */
     uint16_t line;               /* SEED: the line's number 1..9999, seed = tb3_new_seed(it); 0 a seed from before numbers */
@@ -84,7 +85,7 @@ typedef struct {                 /* a track's TB-3PO state that is not stored */
     uint8_t stale;               /* a setting changed since the line was written (the screen's NEW LINE *) */
     uint8_t pending;             /* 1.8.2: a live knob turned, for the next bar (tb3_bar) */
     uint8_t have;                /* anchor holds a line */
-    uint8_t want;                /* an auto MUTATE for the main loop to draw (AICD with JOIN: tb3_pass, tb3_poll) */
+    uint8_t want;                /* an auto MUTATE for the main loop to draw (AICD with JOIN or a long run: tb3_pass, tb3_poll) */
     uint8_t varied;              /* M.TYPE VARY: the line that plays is a variation, the next pass brings the anchor's back */
     uint8_t bok;                 /* tb3_b holds line B (seed_b's); a load: not yet (tb3_poll) */
     uint32_t tw_pos;             /* TWIST: steps since PLAY */
@@ -154,8 +155,7 @@ static const uint32_t TB3_THR[101] = {
     977105088, 987842496, 998579904, 1009317312, 1020054720, 1030792128, 1041529600, 1052267008, 1063004416,
     1073741824,
 };
-#define TB3_THR_35 375809632u    /* 0.35f, 0.25f, 0.5f x 2^30 */
-#define TB3_THR_25 268435456u
+#define TB3_THR_35 375809632u    /* 0.35f, 0.5f x 2^30 */
 #define TB3_THR_50 536870912u
 
 static void tb3_defaults(tb3_cfg_t *g, uint32_t seed)   /* X0X tb3po_defaults */
@@ -177,7 +177,7 @@ static void tb3_defaults(tb3_cfg_t *g, uint32_t seed)   /* X0X tb3po_defaults */
     g->a_scale = 0;
     g->keep = g->style = g->notes = g->rhythm = g->ties = g->join = g->best = 0;
     g->form = g->flair = g->twist = g->tbars = g->morph = g->slip = g->plen = g->mtype = 0;
-    g->pocket = g->answer = g->rootfol = g->keys = g->own = 0;
+    g->pocket = g->answer = g->rootfol = g->keys = g->mamt = g->own = 0;
     g->pool = g->line = 0;
     g->seed_b = 0;
 }
@@ -263,14 +263,15 @@ static void tb3_generate(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len)
     }
 }
 
-/* re-roll ~25 % of the steps, the random stream on from *rng (0: from the seed; X0X tb3po_mutate) */
+static uint32_t tb3_amt(const tb3_cfg_t *g) { return g->mamt ? g->mamt : 25u; }
+/* re-roll ~AMOUNT (X0X: 25) % of the steps, the random stream on from *rng (0: from the seed; X0X tb3po_mutate) */
 static void tb3_mutate(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len, uint32_t *rng)
 {
     const tb3_scale_t *sc = tb3_scale(g);
     uint32_t range = tb3_clampi(g->oct_range, 1, 3), r = *rng ? *rng : g->seed ? g->seed : 1u, i, deg;
     len = tb3_clampi((int32_t)len, 1, NSTEP);
     for (i = 0; i < len; i++) {
-        if ((tb3_u(&r) << 6) >= TB3_THR_25)
+        if ((tb3_u(&r) << 6) >= tb3_pct(tb3_amt(g)))
             continue;
         if ((tb3_u(&r) << 6) < TB3_THR_50) {         /* the step */
             if ((tb3_u(&r) << 6) > tb3_pct(g->density))
@@ -740,11 +741,12 @@ static void aicd_run(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len, uint32_t i
     tb3_slides(b, len);
     *rp = r;
 }
+static uint32_t aicd_runlen(const tb3_cfg_t *g, uint32_t len) { return (len * tb3_amt(g) + 99u) / 100u; }   /* (25: (len + 3) / 4) */
 static void aicd_mutate(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len, uint32_t *rng)
 {
     uint32_t r = *rng ? *rng : g->seed ? g->seed : 1u, i0, run;
     len = tb3_clampi((int32_t)len, 1, NSTEP);
-    run = tb3_clampi((int32_t)(len + 3u) / 4, 1, 16);
+    run = tb3_clampi((int32_t)aicd_runlen(g, len), 1, (int32_t)len);
     i0 = ((tb3_u(&r) >> 8) * len) >> 16;
     aicd_run(g, b, len, i0, run, &r);
     *rng = r;
@@ -1228,7 +1230,7 @@ static void tb3_keep(uint32_t keep, const tb3_step_t *old, tb3_step_t *b, uint32
  *   where the line moves towards the root or by a small step.
  *  FORM: the line as four parts of LEN / 4 (16 steps at LEN 64): AAAB AABA ABAC, CALL (ABAB, B A's rhythm with an answer);
  *   an A again changes n / 8 notes, the last 2..4 steps are a turnaround. X0X's and Aicd's lines do not change.
- * A MUTATE re-rolls ~25 % of the steps as TB-3PO's, inside the pool and with the pull (auto MUTATE: in the audio ISR).
+ * A MUTATE re-rolls ~AMOUNT % of the steps as TB-3PO's, inside the pool and with the pull (auto MUTATE: in the audio ISR).
  * Any MODE: PLAY (MORPH SLIP P.LEN M.TYPE: tb3_live_x, tb3_auto_type), FORM's FLAIR TWIST (tb3_flair, tb3_twist), LINK:
  * POCKET (the first DRUM track's kick, tb3_pocket), ANSWER (the first other 303 track, tb3_answer, new lines), ROOT<
  * (a track's lowest note at each bar, tb3_follow), KEYS (tb3_key_in). */
@@ -1534,7 +1536,7 @@ static void acid_generate(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len)
             b[i].note = acid_note(g, c.pool[(((u >> 8) & 0xFFFFu) * c.npool) >> 16] + 12 * (int32_t)(((u >> 24) * c.range) >> 8));
         }
 }
-/* re-roll ~25 % of the steps, inside the pool (the stream on from *rng; 0: from the seed) */
+/* re-roll ~AMOUNT % of the steps, inside the pool (the stream on from *rng; 0: from the seed) */
 static void acid_mutate(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len, uint32_t *rng)
 {
     acid_t c;
@@ -1548,7 +1550,7 @@ static void acid_mutate(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len, uint32_
             break;
         }
     for (i = 0; i < len; i++) {
-        if (tb3_u(&r) % 100u < 25u) {
+        if (tb3_u(&r) % 100u < tb3_amt(g)) {
             if (tb3_u(&r) & 1u) {                    /* the step */
                 if (tb3_u(&r) % 100u >= g->density) {
                     b[i].flags = TB3_REST;
@@ -1599,6 +1601,21 @@ static void tb3_mut(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len, uint32_t *r
     }
 #endif
     tb3_mutate(g, b, len, rng);
+}
+/* KEEP on a MUTATE b of line old: each step its own note (1), its own gate, accent and slide (2); not tb3_keep's list,
+ * which would move the melody along with every MUTATE */
+static void tb3_mut_keep(const tb3_cfg_t *g, const tb3_step_t *old, tb3_step_t *b, uint32_t len)
+{
+    uint32_t i;
+    if (!g->keep)
+        return;
+    for (i = 0; i < NSTEP; i++)
+        if (g->keep == 1u)
+            b[i].note = old[i].note;
+        else
+            b[i].flags = old[i].flags;
+    if (g->mode == TB3_ACID)
+        acid_clean(b, len);                          /* (a TIE on the note before it) */
 }
 
 /* note moved by `by` degrees of g's scale (AICD with CHR: 3 semitones a degree, 7 for two) */
@@ -1669,6 +1686,7 @@ static void tb3_line(const track_t *t, const tb3_step_t *old, tb3_step_t *b, int
     } else {
         memcpy(b, old, NSTEP * sizeof *b);
         tb3_mut(g, b, len, rng);
+        tb3_mut_keep(g, old, b, len);
     }
 }
 /* FLAIR on new line b's step i: weak NOTE steps, not sliding or held on, FLAIR % of them (the seed's): a ratchet (x2, x3) or
@@ -1759,7 +1777,7 @@ static void tb3_commit(track_t *t)
     tb3_auto_n++;
 }
 
-/* TURN (M.TYPE): only the line's last 4 steps drawn again, what comes before them left as it is */
+/* TURN (M.TYPE): only the line's last 4 steps drawn again, what comes before them left as it is (whatever AMOUNT) */
 static void tb3_turn(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len, uint32_t *rng)
 {
     uint32_t n = len < 4u ? len : 4u, i;
@@ -1796,10 +1814,15 @@ static void tb3_auto_type(track_t *t, uint32_t type)
     tb3_fill_rests(&g, t->step);
     tb3_read(t->step, old);
     memcpy(b, old, sizeof b);
-    if (type == 1u)
+    if (type == 1u) {
+        if (g.mode == TB3_AICD)                      /* (16 steps at most: the ISR's) */
+            g.mamt = (uint8_t)(tb3_amt(&g) * len > 1600u ? 1600u / len : tb3_amt(&g));
         tb3_mut(&g, b, len, &tb3_rt[k].rng);
-    else
+    } else {
+        g.mamt = 0;
         tb3_turn(&g, b, len, &tb3_rt[k].rng);
+    }
+    tb3_mut_keep(&g, old, b, len);
     if (type == 1u && g.pocket)                      /* (VARY keeps the anchor: the kick's rule on the variation itself) */
         tb3_pocket(b, len, g.pocket, tb3_rt[k].kick);
     tb3_write(t->step, b, old);
@@ -1828,11 +1851,14 @@ static __attribute__((noinline)) void tb3_pass(track_t *t, uint32_t top)
         return;
     }
     if (m && !chain.running && eng_idx(t->eng_req) == ENGI_303 && tb3_rt[k].passes % m == 0u) {
-        if (AICD_ON && tb3_cfg[k].mode == TB3_AICD && tb3_cfg[k].join && !tb3_cfg[k].mtype) {   /* (up to 4 draws: not in
-                                                                                                * the ISR; a bar on) */
+#if AICD_ON
+        if (tb3_cfg[k].mode == TB3_AICD && !tb3_cfg[k].mtype &&   /* (up to 4 draws, or over 16 steps: not in the ISR; a
+                                                                   * bar on) */
+            (tb3_cfg[k].join || aicd_runlen(&tb3_cfg[k], (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP)) > 16u)) {
             tb3_rt[k].want = 1;
             return;
         }
+#endif
         if (tb3_cfg[k].mtype)
             tb3_auto_type(t, tb3_cfg[k].mtype);
         else
@@ -1927,7 +1953,7 @@ static void tb3_key_in(uint32_t k, uint32_t note, int alone)
  * settings, the seed in five 7-bit bytes; 1.6.2: 1, MODE, TEMP (two bytes), AICD's DENS ACCENT SLIDE (0..100), SCALE
  * (before: zeros there, MODE TB-3PO and AICD's defaults); zeros; every byte 0..127 (proj_pack). This fork: ROOT and the
  * SCALEs 0 (the key is SCL's), byte 55 1 steps by hand, 2 own; 0 a project from before: its key into SCL (tb3_old_key);
- * 57 the root own steps are in + 1, 58 the scale (ROOT< may have them in another key than SCL's) */
+ * 56 AMOUNT (0: 25), 57 the root own steps are in + 1, 58 the scale (ROOT< may have them in another key than SCL's) */
 #define TB3_PK_VER 1u
 static void tb3_pack(uint32_t k, uint8_t *pk)
 {
@@ -1959,6 +1985,7 @@ static void tb3_pack(uint32_t k, uint8_t *pk)
     pk[53] = (uint8_t)(g->line & 127u);
     pk[54] = (uint8_t)(g->line >> 7);
     pk[55] = (uint8_t)(1u + g->own);
+    pk[56] = g->mamt;
     if (g->own) {
         pk[57] = (uint8_t)(1u + tb3_rt[k % NTRK].kapp.root);
         pk[58] = tb3_rt[k % NTRK].kapp.scale;
@@ -2021,6 +2048,7 @@ static int tb3_unpack(uint32_t k, const uint8_t *pk)
     g->form = g->flair = g->twist = g->tbars = g->morph = g->slip = g->plen = g->mtype = 0;
     g->pocket = g->answer = g->rootfol = g->keys = 0;
     g->own = pk[55] == 2u;
+    g->mamt = (uint8_t)tb3_clampi(pk[56], 0, 100);
     g->pool = g->line = 0;
     g->seed_b = 0;
     if (pk[26] == 1u) {                              /* the extended settings (before: zeros, all off) */
