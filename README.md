@@ -30,6 +30,17 @@ On top of upstream Felucca 1.8.5 (the version string is upstream's, 1.8.5); buil
   slides: GLIDE 0 is its own stock slide. SOFT / RAT, TB-3PO and the modulation work on it as on the others. It takes about
   twice the CPU of SAW / SQR; when the CPU is short it first gives up its oversampling, as they do. `FELUCCA_ATEK303=0`
   builds without it (~7 KB).
+- **S1VAV engine (16): the voice of [S1Vave](https://github.com/AndrewGG88/S1Vave)** (Andrew GG, GPL-3.0). Up to 4 voices
+  a track. EDIT 1 has the levels of PLS, SAW, SUB and NOIS; EDIT 2 PW, CUT, RES and KEY; OSC 2 the sub (one octave down, or
+  two), the range 64' to 2' and the noise. Two more pages shape the wave itself:
+  - DRAW: a wave of 16 steps in the pulse's place, STEP or SLOP (its corners joined). KNOB 3 picks the step, KNOB 4 sets it;
+    MULT reads the wave up to 32 times a cycle.
+  - CHOP: each oscillator's cycle is cut into 16 slices. MASK says which ones play, OVTN how the others sound (0 as they
+    are, 64 silent, 127 turned over), COMB repeats the slices up to 32 times a cycle. CHOP STEP sets them one by one,
+    and SHIFT turns them round.
+
+  The track's LFO / ENV -> SHP move the pulse width. MULT, OVTN and COMB can be automated. 20 presets, made from S1Vave's
+  programs. `FELUCCA_S1V=0` builds without it (~8 KB).
 - **TB-3PO, a line generator for the 303.** On a 303 track ARP opens TB-3PO instead of the arpeggiator: three
   generators (X0X's TB-3PO, the AICD model, ACID), knobs that change the playing line from its next bar, line numbers and
   history, morphing between two lines, and links to the drums and the other tracks. See
@@ -58,7 +69,7 @@ On top of upstream Felucca 1.8.5 (the version string is upstream's, 1.8.5); buil
   `FELUCCA_VOICE` = 0; `=1` brings each back): about 143 KB of flash for new engines and sounds. Their numbers stay
   reserved. GRAIN stays and plays the user sample slots USR1..3 (uploaded with the web editor); its factory sounds use
   USR1. Track 3 starts as DCO STRINGS (was LOFI PULSE LD). The engines: ANALOG, FM6, PHASE, TRIO, WHEEL, GRAIN, PHYS,
-  NOISE, DRUM, DCO, 303; on the EDIT layer INIT is the key after them (C5, was G5). A project (or backup) with a track on
+  NOISE, DRUM, DCO, 303, S1VAV; on the EDIT layer INIT is the key after them (D5, was G5). A project (or backup) with a track on
   one of the four left out is not loaded (EMPTY); a user preset of one plays as FM6.
 - **Faster knobs.** MENU > CONTROL > KNOB ACCEL, ON by default here (upstream: OFF), follows the curve of
   [SLOOP](https://github.com/isod89/sloop-fm1) (isod89), after [JIANT FM](https://github.com/juanjiant-bit/JIANT)
@@ -85,8 +96,8 @@ On top of upstream Felucca 1.8.5 (the version string is upstream's, 1.8.5); buil
 
 Compatibility: the engine order is append-only, so projects and sounds of the engines built load unchanged, and with
 all four switches at 1 every earlier golden render is bit for bit as before. Upstream's ADPCM engine (its engine 14, off by default there) is not
-available here: 14 is DCO and 15 the 303 (`FELUCCA_ADPCM=1` stops the build). Firmware up to 1.6.1 resets the new DCO favourites setting (PER5) and shows projects that use
-the DCO engine as EMPTY.
+available here: 14 is DCO, 15 the 303 and 16 S1VAV (`FELUCCA_ADPCM=1` stops the build). Firmware up to 1.6.1 resets the new DCO favourites setting (PER5) and shows projects that use
+the DCO engine as EMPTY; so does any firmware before S1VAV with a project that uses it.
 
 ## TB-3PO: the 303 line generator
 

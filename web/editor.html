@@ -1687,7 +1687,7 @@ function makeMockDevice(opt = {}) {
     E("MIDI", ["USB", "TRS"], 0), E("SYNC", NDASH, 0), E("ROUT", ["CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-16", "TRACK", "OFF"], 0), D("CPU", F.INT, 0, 0, 0),
     D("SLOT", F.INT, 1, 4, 1), E("NAME", NDASH, 0), E("LOAD", NGO, 0), E("SAVE", NGO, 0),
     E("ENG", ["ANALOG", "-", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL",
-      "GRAIN", "PHYS", "DRUM", "NOISE", "FM6", "SLICE", "DCO", "303"], 0), E("SET", NGO, 0),
+      "GRAIN", "PHYS", "DRUM", "NOISE", "FM6", "SLICE", "DCO", "303", "S1VAV"], 0), E("SET", NGO, 0),
     E("CLRSQ", NGO, 0), E("INIT", NGO, 0),
     E("TYPE", ["ROOM", "SPRING", "HALL"], 2),       /* G_RTYPE (id 24, was G_DRCH): the reverb's model (HALL: 1.2) */
     E("TYPE", ["STD", "I", "II", "I+II"], 0),        /* G_CTYPE (id 25, was G_DRLVL): CHORUS TYPE, STD or the BBD */
@@ -1828,6 +1828,18 @@ function makeMockDevice(opt = {}) {
         P("SQUELCH", [30, 118, 110, 40, 110, 0, 20, 0], [0, 64, 127, 10], 1, 1), P("SQR BASS", [40, 70, 50, 50, 80, 1, 0, 0], [0, 64, 127, 10], 1, 2),
         P("RUBBER", [20, 90, 100, 90, 90, 1, 30, 0], [0, 64, 127, 10], 1, 1), P("DIST ACID", [56, 110, 95, 70, 120, 0, 90, 1], [0, 64, 127, 10], 1, 1),
         P("DEEP", [16, 40, 30, 100, 60, 0, 0, 0], [0, 64, 127, 10], 1, 8), P("SCREAM", [70, 124, 127, 30, 127, 0, 70, 1], [0, 64, 127, 10], 1, 1)] },   /* (firmware/src/eng_303.c, t303_presets.h) */
+    { name: "S1VAV", titles: ["OSC", "PW VCF"], edit: [D("PLS", F.PCT, 0, 127, 127), D("SAW", F.PCT, 0, 127, 0), D("SUB", F.PCT, 0, 127, 0), D("NOIS", F.PCT, 0, 127, 0),
+        D("PW", F.PCT, 0, 127, 0), D("CUT", F.PCT, 0, 127, 100), D("RES", F.PCT, 0, 127, 0), D("KEY", F.PCT, 0, 127, 64)],
+      presets: [P("COPPER", [122, 101, 31, 3, 0, 0, 0, 0], [9, 109, 68, 93], 0, 6), P("PWM KEYS", [72, 0, 0, 0, 0, 0, 0, 0], [9, 102, 43, 104], 0, 6),
+        P("CHOP KEYS", [127, 84, 82, 0, 0, 0, 0, 0], [9, 98, 21, 104], 0, 6), P("PIXEL ORGN", [127, 44, 0, 0, 0, 15, 0, 0], [9, 101, 121, 82], 0, 5),
+        P("DUSK KEYS", [63, 98, 56, 2, 0, 0, 46, 0], [9, 123, 25, 118], 0, 6), P("SAW DRIFT", [0, 74, 0, 0, 0, 0, 88, 43], [9, 127, 43, 118], 0, 1),
+        P("DRAWN BASS", [24, 89, 34, 4, 0, 0, 0, 50], [9, 104, 14, 105], 0, 1), P("KNOCK BASS", [103, 62, 28, 6, 0, 0, 40, 0], [14, 102, 3, 104], 0, 2),
+        P("SLICE SUB", [32, 30, 52, 2, 0, 0, 42, 0], [9, 109, 36, 118], 0, 2), P("SWARM BASS", [125, 106, 0, 2, 0, 0, 0, 0], [23, 80, 123, 86], 0, 5),
+        P("BUZZ BASS", [69, 127, 0, 2, 0, 5, 0, 0], [9, 111, 73, 118], 0, 5), P("SPLINTER", [98, 95, 51, 0, 0, 0, 14, 0], [9, 108, 21, 118], 0, 3),
+        P("CLAY PLUCK", [127, 127, 56, 2, 0, 0, 0, 0], [14, 102, 23, 107], 0, 13), P("DROP PLUCK", [99, 90, 99, 9, 0, 0, 2, 98], [9, 102, 0, 111], 0, 13),
+        P("SINGING", [15, 17, 26, 0, 0, 0, 112, 22], [55, 105, 88, 115], 0, 4), P("WARM BED", [111, 96, 7, 8, 0, 17, 0, 0], [67, 98, 43, 86], 0, 5),
+        P("PWM RISE", [127, 0, 0, 0, 0, 33, 2, 0], [90, 108, 127, 97], 0, 5), P("CHALK PAD", [119, 126, 55, 0, 0, 0, 6, 0], [53, 103, 14, 118], 0, 5),
+        P("MOSAIC PAD", [82, 77, 35, 9, 0, 0, 0, 0], [60, 127, 0, 118], 0, 5), P("SMOKE PAD", [43, 43, 27, 20, 0, 0, 90, 0], [65, 101, 52, 118], 0, 5)] },   /* (firmware/src/eng_s1v.c, s1v_presets.h: tools/s1vave_presets.py) */
   ];
   /* this fork (firmware src/core.h: FELUCCA_SAMPLE, FELUCCA_LOFI, FELUCCA_VOICE, FELUCCA_SLICE = 0): their numbers
      reserved ("-", as engines.c ENG_GONE), and without SAMPLE's built-in sets GRAIN's SRC is NONE and the user slots,
@@ -2494,7 +2506,7 @@ function enumShown(d) {
    the engine numbers. engineOrder(names): the indices of names in that order, "-" (a reserved number) left out; a name
    the list does not know (another firmware) follows in index order */
 const ENGINE_ORDER = ["ANALOG", "FM6", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "PHYS", "NOISE",
-  "SLICE", "DRUM", "DCO", "303"];
+  "SLICE", "DRUM", "DCO", "303", "S1VAV"];
 function engineOrder(names) {
   const rank = (n) => { const k = ENGINE_ORDER.indexOf(n); return k < 0 ? ENGINE_ORDER.length : k; };
   return (names || []).map((n, i) => i).filter((i) => names[i] !== "-")

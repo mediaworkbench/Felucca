@@ -21,6 +21,8 @@ thanks the work below; each keeps its own licence (see [LICENSE](LICENSE), [LICE
   by [charlesvestal](https://github.com/charlesvestal) ported it to the FM-1; its TB-3PO line generator, from [schwung-tb3po](https://github.com/charlesvestal/schwung-tb3po),
   after the [Phazerville](https://github.com/djphazer/O_C-Phazerville) Hemisphere Suite's TB_3PO applet (djphazer and contributors) (GPL-3.0)
 - The 303 engine's WAVE A.SAW / A.SQR: the voice of [ATEK303](https://github.com/animatek/FM1-Animatek) by Javier ([Animatek](https://github.com/animatek)), on Open303 (GPL-3.0-or-later)
+- S1VAV engine: the voice of [S1Vave](https://github.com/AndrewGG88/S1Vave) by Andrew GG ([AndrewGG88](https://github.com/AndrewGG88)), itself on OberVave by zvenson (GPL-3.0);
+  its presets are made from S1Vave's programs, which its author labels as the Roland S-1's factory patterns
 - DRUM's kits 808 .. JAZZ: the synthesised drum kits of [SLOOP](https://github.com/isod89/sloop-fm1) by [isod89](https://github.com/isod89) and its drum voice (GPL-3.0)
 - KNOB ACCEL's curve and the LEVEL / PAN glide: [SLOOP](https://github.com/isod89/sloop-fm1)'s by [isod89](https://github.com/isod89), after [JIANT FM](https://github.com/juanjiant-bit/JIANT) by [juanjiant-bit](https://github.com/juanjiant-bit) (GPL-3.0)
 - TB-3PO's AICD mode: the acid line model of [Aicd](https://github.com/mganss/Aicd) by Michael Ganss ([MIT](LICENSES/MIT-Aicd.txt)), as it is

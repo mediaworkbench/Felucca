@@ -97,7 +97,7 @@ watches (v2, `WATCH`), the device also sends push frames (cmds 23, 24, 26) at an
 | string | ASCII bytes, ended by a 0 byte |
 | scope | 0 = parameter of the selected track (`P_*`, 0..P_COUNT−1); 1 = global parameter (`G_*`, 0..G_COUNT−1) |
 | track | 0..3: tracks 1..4 (synth parts) |
-| engine byte | 0..NENGINES−1 (firmware before 1.0: NENGINES = its drum track, no engine). The numbers are fixed, new engines are appended: 0 ANALOG, 1 reserved (DIGITAL before 1.0: see below), 2 PHASE, 3 LOFI, 4 SAMPLE, 5 VOICE, 6 TRIO, 7 WHEEL, 8 GRAIN, 9 PHYS, 10 DRUM, 11 NOISE, 12 FM6, 13 SLICE, 14 DCO, 15 303 (NENGINES 16; 15 with DCO alone, 14 up to 1.6.1; a build with `FELUCCA_SLICE=0` reserves 13, one with `FELUCCA_FM4=1` 14 and 15, one with `FELUCCA_303=0` 15). The device and the editor list them in another order (ANALOG FM6 PHASE LOFI SAMPLE VOICE TRIO WHEEL GRAIN PHYS NOISE SLICE DRUM DCO 303: `ENGINE_ORDER`); the numbers stay |
+| engine byte | 0..NENGINES−1 (firmware before 1.0: NENGINES = its drum track, no engine). The numbers are fixed, new engines are appended: 0 ANALOG, 1 reserved (DIGITAL before 1.0: see below), 2 PHASE, 3 LOFI, 4 SAMPLE, 5 VOICE, 6 TRIO, 7 WHEEL, 8 GRAIN, 9 PHYS, 10 DRUM, 11 NOISE, 12 FM6, 13 SLICE, 14 DCO, 15 303, 16 S1VAV (NENGINES 17; 16 with the 303, 15 with DCO alone, 14 up to 1.6.1; a build with `FELUCCA_SLICE=0` reserves 13, one with `FELUCCA_FM4=1` 14, 15 and 16, one with `FELUCCA_303=0` 15, one with `FELUCCA_S1V=0` 16). The device and the editor list them in another order (ANALOG FM6 PHASE LOFI SAMPLE VOICE TRIO WHEEL GRAIN PHYS NOISE SLICE DRUM DCO 303 S1VAV: `ENGINE_ORDER`); the numbers stay |
 
 The engine parameters are `P_E0..P_E7`: P_COUNT−8 .. P_COUNT−1 (106..113 since 1.8; 103..110 in 1.5 .. 1.7; 96..103 in 1.2 .. 1.4; 91..98 in
 1.1), and `INFO` gives `P_E0`.
@@ -870,6 +870,35 @@ unchanged; the settings record stays PER5 (its favourites already have engine 15
   part only (to byte 25) and clamps MODE 2 to AICD. SCALE reaches 9 (PDOM BLUE LOCR DARK
   after MAJ). A full backup carries it as it is.
 
+## After 1.6.1: the S1VAV engine
+
+No new command or INFO tag; `INFO` says NENGINES 17. P_COUNT and P_E0 are unchanged, and so are the project, user preset
+and settings formats.
+
+- **Engine 16, S1VAV**: S1Vave's voice (Andrew GG, GPL-3.0-only): E1..E8 PLS, SAW, SUB, NOIS (levels), PW, CUT, RES, KEY; 20
+  factory presets; at most 4 voices a track. Last in `ENGINE_ORDER`. Reserved (silent, never stored) with `FELUCCA_S1V=0` or
+  `FELUCCA_FM4=1`. Firmware before it (NENGINES 16 or less) refuses an S1VAV engine byte: `UP_PUT` rc 1, a project holding
+  one shows EMPTY there, a user preset of one reads as an empty slot.
+- **Track parameters it borrows.** On an S1VAV track these ids, which no other engine of that track reads, mean something
+  else, and `DESC` gives the label, range, default and names they have there: `DESC` depends on the selected track's engine
+  for them, as it always did for E1..E8. Read them again when the engine changes. Another engine's sound load sets them back.
+
+  | parameter | on an S1VAV track |
+  | --- | --- |
+  | `P_FM1_ATK` .. `P_FM4_ATK` (16 ids in a row) | W1..W16: DRAW's wave, 0..127, 64 the middle |
+  | `P_FM4_DEC` | DRAW: OFF STEP SLOP (the drawn wave in the pulse's place) |
+  | `P_FM4_SUS` | MULT 1..32: the wave's turns a cycle |
+  | `P_FM4_REL` | OVTN 0..127: the level of CHOP's masked slices: 0 as they are, 64 silent, 127 inverted |
+  | `P_FM4_LEVEL` | COMB 1..32: CHOP's turns a cycle |
+  | `P_LN0` .. `P_LN6` | MASK: CHOP's masks, 7 bits a value, lowest first: 16 for PLS, 16 for SAW, 16 for SUB (1 = the slice plays) |
+  | `P_LN7` | SUBT: -2A -2 -1 |
+  | `P_DRNG` | RNGE: 64 32 16 8 4 2 (unit FT), default 8 (value 3) |
+  | `P_FTYPE` | NTYP: PINK WHT |
+
+- Of these only MULT, OVTN and COMB can be a motion target on an S1VAV track (`MOTION` 3 / 5 answer rc 1 for the others).
+- **Favourites**: engine 16's are kept in the unused half of the 303's row: the settings record stays PER5. The user-slot marker
+  (`FAV_GET` / `FAV_SET`, engine `NENGINES`) is 17 now: take NENGINES from `INFO`.
+
 ## v7: full backup (65-67)
 
 INFO advertises `42 01 caps`: bit 0 = `BACKUP_LIST` / `BACKUP_GET` (read), bit 1 = `BACKUP_PUT` (restore);
@@ -1105,7 +1134,7 @@ HI-CON NIGHT MONO; 1.0.2: GREY is the MONO of 1.0.1, MONO a new black and white 
 fields are 127.
 Both u28 signatures are four least-significant-first 7-bit bytes; compare them
 to refresh changed favorites and user slots. Factory references use stable
-engine/preset ids; engine NENGINES (from `INFO`: 16; 15 with DCO alone, 14 up to 1.6.1) denotes a user slot. An empty user slot
+engine/preset ids; engine NENGINES (from `INFO`: 17; 16 with the 303, 15 with DCO alone, 14 up to 1.6.1) denotes a user slot. An empty user slot
 cannot be marked. Factory DRUM sounds use the same favorite path.
 
 rc 0 = applied and saved; 1 = invalid arguments; 2 = unsupported feature;
