@@ -1,23 +1,23 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Part of Felucca: free software under the GNU General Public License, version 3 only (see LICENSE) */
-/* ARP on a 303 track: TB-3PO's pages (tb3po.c), as X0X has them. GENERATE: DENS ACCENT SLIDE OCTS; SCALE: ROOT SCALE
- * OCTAVE MUTATE (every 1..16 passes of the line while playing, OFF); 1.6.2 (FELUCCA_AICD): MODEL: MODE (TB-3PO, AICD).
- * In AICD GENERATE is DENS ACCENT SLIDE TEMP (as TB-3PO's, 0..100 %, on Aicd's model; and its temperature) and SCALE
- * offers CHRO first (no bias), each a setting of its own. ARP taps through them as between ARP and ARP 2 (ui.c
- * page_visible: these on a 303 track, the arp's on any other). 1.8.2: DENS ACCENT SLIDE OCTS ROOT SCALE OCTAVE act on
+/* ARP on a 303 track: TB-3PO's pages (tb3po.c), as X0X has them. GENERATE: DENS ACCENT SLIDE OCTS; MUTATE:
+ * OCTAVE MUTATE (every 1..16 passes of the line while playing, OFF) M.TYPE; 1.6.2 (FELUCCA_AICD): MODEL: MODE (TB-3PO, AICD).
+ * In AICD GENERATE is DENS ACCENT SLIDE TEMP (as TB-3PO's, 0..100 %, on Aicd's model; and its temperature), each a setting
+ * of its own. The key is SCL's (this fork: no ROOT and SCALE here; tb3po.c tb3_keyof). ARP taps through them as between ARP and ARP 2 (ui.c
+ * page_visible: these on a 303 track, the arp's on any other). 1.8.2: DENS ACCENT SLIDE OCTS OCTAVE and SCL's key act on
  * the line that plays, at its next bar (stopped: at once; in a song: after it), back to the same line when turned back
  * (tb3po.c tb3_live; no undo: the knob is one). TEMP and MODE set up the next line only, until OCT+ (a new line, a new
  * seed) or OCT- (a MUTATE, ~25 % of the steps); the footer's NEW LINE gets a star while they no longer match it.
  * OCT+ / OCT- are each an undo (SAVE held; the seed and NEW LINE's star with it: UNDO_TB3); the track's automation and
  * locks stay; not in a song (its steps are a slot's). SHAPE: MODE ACID's STYLE NOTES RHYTHM TIES, AICD's JOIN BEST; FORM:
- * FORM (ACID's) FLAIR (this fork: live, tb3po.c tb3_reflair) TWIST T.BARS; PLAY: MORPH SLIP P.LEN M.TYPE (OCT+ a new
+ * FORM (ACID's) FLAIR (this fork: live, tb3po.c tb3_reflair) TWIST T.BARS; PLAY: MORPH SLIP P.LEN (OCT+ a new
  * line B, OCT- A and B swap); LINK: POCKET ANSWER ROOT< KEYS (OCT+ the first DRUM track's pattern too, DrumBrain's).
  * Included by ui.c */
 static int32_t accel(uint32_t role, int32_t s, int32_t range);   /* (ui_input.c) */
 static void tl_undo_take(track_t *t);                 /* (ui_tools.c) */
 
-enum { TB3_DENS, TB3_ACCT, TB3_SLID, TB3_OCTS, TB3_ROOT, TB3_SCL, TB3_BASE, TB3_MUT,
-       TB3_MODE, TB3_TEMP, TB3_ADENS, TB3_AACC, TB3_ASLD, TB3_ASCL, TB3_SEED, TB3_HIST, TB3_KEEP,
+enum { TB3_DENS, TB3_ACCT, TB3_SLID, TB3_OCTS, TB3_BASE, TB3_MUT,
+       TB3_MODE, TB3_TEMP, TB3_ADENS, TB3_AACC, TB3_ASLD, TB3_SEED, TB3_HIST, TB3_KEEP,
        TB3_STYLE, TB3_NOTES, TB3_RHYTHM, TB3_TIES, TB3_FORM, TB3_JOIN, TB3_BEST,
        TB3_FLAIR, TB3_TWIST, TB3_TBARS, TB3_MORPH, TB3_SLIP, TB3_PLEN, TB3_MTYPE, TB3_KEYS,
        TB3_POCKET, TB3_ANSWER, TB3_ROOTF, TB3_NK };
@@ -42,8 +42,6 @@ static const param_desc_t TB3_DESC[TB3_NK] = {   /* X0X's ranges and defaults (t
     {"ACCENT", F_INT, 0, 100, 40, 0, "%"},
     {"SLIDE", F_INT, 0, 100, 25, 0, "%"},
     {"OCTS", F_INT, 1, 3, 2, 0, 0},
-    {"ROOT", F_NOTE, 0, 11, 9, 0, 0},
-    {"SCALE", F_ENUM, 0, TB3_NSCALES - 1, 0, TB3_SCALE_NAMES, 0},
     {"OCTAVE", F_INT, 0, 4, 1, 0, 0},
     {"MUTATE", F_ENUM, 0, 16, 0, N_TB3_MUT, 0},
     {"MODE", F_ENUM, 0, 2, 0, N_TB3_MODE, 0},            /* (without AICD: TB-3PO, ACID, tb3_knob) */
@@ -51,7 +49,6 @@ static const param_desc_t TB3_DESC[TB3_NK] = {   /* X0X's ranges and defaults (t
     {"DENS", F_INT, 0, 100, AICD_DENS, 0, "%"},
     {"ACCENT", F_INT, 0, 100, AICD_ACC, 0, "%"},
     {"SLIDE", F_INT, 0, 100, AICD_SLD, 0, "%"},
-    {"SCALE", F_ENUM, 0, TB3_NSCALES, 0, TB3_ASCALE_NAMES, 0},
     {"SEED", F_INT, 0, 9999, 0, 0, 0},                  /* (0: a line without a number, X0X's seed BEEF too) */
     {"HIST", F_INT, 0, TB3_NHIST - 1, 0, 0, 0},
     {"KEEP", F_ENUM, 0, 2, 0, N_TB3_KEEP, 0},
@@ -87,8 +84,6 @@ static int32_t tb3_get(const tb3_cfg_t *g, uint32_t k)
     case TB3_ACCT: return g->accent;
     case TB3_SLID: return g->slide;
     case TB3_OCTS: return g->oct_range;
-    case TB3_ROOT: return g->root;
-    case TB3_SCL: return g->scale;
     case TB3_BASE: return g->base_oct;
     case TB3_MUT: return g->mutate_bars;
     case TB3_MODE: return g->mode;
@@ -116,8 +111,7 @@ static int32_t tb3_get(const tb3_cfg_t *g, uint32_t k)
     case TB3_KEYS: return g->keys;
     case TB3_POCKET: return g->pocket;
     case TB3_ANSWER: return g->answer;
-    case TB3_ROOTF: return g->rootfol;
-    default: return g->a_scale;
+    default: return g->rootfol;
     }
 }
 static void tb3_set(tb3_cfg_t *g, uint32_t k, int32_t v)
@@ -129,8 +123,6 @@ static void tb3_set(tb3_cfg_t *g, uint32_t k, int32_t v)
     case TB3_ACCT: g->accent = x; break;
     case TB3_SLID: g->slide = x; break;
     case TB3_OCTS: g->oct_range = x; break;
-    case TB3_ROOT: g->root = x; break;
-    case TB3_SCL: g->scale = x; break;
     case TB3_BASE: g->base_oct = x; break;
     case TB3_MUT: g->mutate_bars = x; break;
     case TB3_MODE: g->mode = x; break;
@@ -158,16 +150,18 @@ static void tb3_set(tb3_cfg_t *g, uint32_t k, int32_t v)
     case TB3_KEYS: g->keys = x; break;
     case TB3_POCKET: g->pocket = x; break;
     case TB3_ANSWER: g->answer = x; break;
-    case TB3_ROOTF: g->rootfol = x; break;
-    default: g->a_scale = x; break;
+    default: g->rootfol = x; break;
     }
 }
 
 /* the setting KNOB slot edits on page pg, in track tr's MODE (TB3_NK: none) */
 static uint32_t tb3_key(const page_t *pg, uint32_t slot, uint32_t tr)
 {
-    static const uint8_t AICD_K[8] = {TB3_ADENS, TB3_AACC, TB3_ASLD, TB3_TEMP, TB3_ROOT, TB3_ASCL, TB3_BASE, TB3_MUT};
-    uint32_t k = (pg->graph == GR_TB3SCL ? 4u : 0u) + (slot & 3u);
+    static const uint8_t AICD_K[4] = {TB3_ADENS, TB3_AACC, TB3_ASLD, TB3_TEMP};
+    if (pg->graph == GR_TB3MUT) {
+        static const uint8_t MUT_K[4] = {TB3_BASE, TB3_MUT, TB3_MTYPE, TB3_NK};
+        return MUT_K[slot & 3u];
+    }
     if (pg->graph == GR_TB3MOD) {
         static const uint8_t MOD_K[4] = {TB3_MODE, TB3_SEED, TB3_HIST, TB3_KEEP};
         return MOD_K[slot & 3u];
@@ -183,12 +177,12 @@ static uint32_t tb3_key(const page_t *pg, uint32_t slot, uint32_t tr)
         return TB3_FLAIR + (slot & 3u) - 1u;
     }
     if (pg->graph == GR_TB3PLY)
-        return TB3_MORPH + (slot & 3u);
+        return (slot & 3u) > 2u ? TB3_NK : TB3_MORPH + (slot & 3u);
     if (pg->graph == GR_TB3LNK) {                      /* tracks that listen */
         static const uint8_t LNK_K[4] = {TB3_POCKET, TB3_ANSWER, TB3_ROOTF, TB3_KEYS};
         return LNK_K[slot & 3u];
     }
-    return tb3_cfg[tr % NTRK].mode == TB3_AICD ? AICD_K[k] : k;
+    return tb3_cfg[tr % NTRK].mode == TB3_AICD ? AICD_K[slot & 3u] : TB3_DENS + (slot & 3u);
 }
 
 /* params.c page_desc on a TB-3PO page: KNOB slot's setting, its value in tb3_show */
@@ -206,7 +200,7 @@ static const param_desc_t *tb3_desc(const page_t *pg, uint32_t slot, int16_t **v
 
 /* the line into the track: while playing at the next bar (tb3_next, tb3_bar), else now, a step at a time with IRQs off
  * (TIMER5 serves USB audio), as DrumBrain's */
-static void tb3_emit(track_t *t, const tb3_step_t *line, int fresh)
+static void tb3_emit(track_t *t, const tb3_step_t *line, int fresh, int hand)   /* (hand: HIST, a line played by hand) */
 {
     uint32_t k = trk_index(t), i;
     tb3_step_t old[NSTEP];
@@ -215,6 +209,7 @@ static void tb3_emit(track_t *t, const tb3_step_t *line, int fresh)
         fm1_irq_off();
         memcpy(q->line, line, sizeof q->line);
         q->fresh = (uint8_t)fresh;
+        q->hand = (uint8_t)hand;
         q->k = tb3_knobs(&tb3_cfg[k]);
         q->state = TB3Q_READY;
         fm1_irq_on();
@@ -231,6 +226,7 @@ static void tb3_emit(track_t *t, const tb3_step_t *line, int fresh)
     }
     fm1_irq_off();
     tb3_anchor(k, t->step, fresh);
+    tb3_cfg[k].own = !hand;
     if (tb3_rt[k].pending && !chain_busy())
         tb3_live(t);                                   /* (MORPH POCKET SLIP still to come: at once, as a knob's) */
     fm1_irq_on();
@@ -267,6 +263,9 @@ static void tb3_begin(track_t *t, int gesture)
         fm1_irq_on();
         h->seed[h->head] = tb3_cfg[k].seed;
         h->no[h->head] = tb3_cfg[k].line;
+        h->root[h->head] = tb3_rt[k].kapp.root;        /* (the key the steps are in) */
+        h->scale[h->head] = tb3_rt[k].kapp.scale;
+        h->own[h->head] = tb3_cfg[k].own;
         h->head = (uint8_t)((h->head + 1u) % TB3_NHIST);
         h->n = (uint8_t)(h->n < TB3_NHIST ? h->n + 1u : TB3_NHIST);
         h->at = 0;
@@ -279,6 +278,7 @@ static void tb3_prep(track_t *t, int fresh, uint32_t *rng)
     uint32_t k = trk_index(t);
     tb3_step_t line[NSTEP], old[NSTEP];
     fm1_irq_off();
+    tb3_key_sync(k);
     if (fresh)
         tb3_rt[k].pending = 0;                         /* (the new line is drawn at the knobs) */
     else if (tb3_rt[k].pending)
@@ -293,7 +293,7 @@ static void tb3_prep(track_t *t, int fresh, uint32_t *rng)
         tb3_read(t->step, old);
     fm1_irq_on();
     tb3_line(t, old, line, fresh, rng);                /* (IRQs on: AICD's takes under a ms) */
-    tb3_emit(t, line, fresh);
+    tb3_emit(t, line, fresh, 0);
 }
 static void tb3_make(track_t *t, int fresh)
 {
@@ -337,7 +337,7 @@ static void tb3_b_make(uint32_t k)
 {
     tb3_cfg_t tmp, g;
     tb3_step_t b[NSTEP];
-    g = *tb3_gcfg(k, &tmp);                            /* (ROOT< following: B in that key too) */
+    g = *tb3_gcfg(k, &tmp);                            /* (the key: B in it too) */
     if (!g.seed_b)
         tb3_cfg[k].seed_b = g.seed_b = tb3_h(g.seed, 0, 'B') | 1u;   /* (a first MORPH: B from A's seed) */
     g.seed = g.seed_b;
@@ -377,38 +377,44 @@ static void tb3_ab(track_t *t, uint32_t fresh)
     tb3_cfg[k].line = 0;                               /* (B has no number: the header shows its seed; HIST keeps A's) */
     tb3_rt[k].pending = 0;
     fm1_irq_on();
-    tb3_emit(t, line, 1);
+    tb3_emit(t, line, 1, 0);
     ui_message("A <> B");
 }
 
-/* HIST: to entry `to` back (0: the line it left) */
+/* HIST: to entry `to` back (0: the line it left), in the key of now */
 static void tb3_hist_go(track_t *t, uint32_t to)
 {
-    uint32_t k = trk_index(t);
+    uint32_t k = trk_index(t), e = TB3_NHIST;
     tb3_hist_t *h = &tb3_hist[k];
-    const tb3_step_t *l;
+    tb3_knobs_t kn = tb3_knobs(&tb3_cfg[k]);
+    tb3_step_t l[NSTEP];
     if (!h->at) {
         fm1_irq_off();
         tb3_read(t->step, h->live);
         fm1_irq_on();
         h->live_seed = tb3_cfg[k].seed;
         h->live_no = tb3_cfg[k].line;
+        h->root[e] = tb3_rt[k].kapp.root;
+        h->scale[e] = tb3_rt[k].kapp.scale;
+        h->own[e] = tb3_cfg[k].own;
     }
     h->at = (uint8_t)to;
     if (to) {
-        uint32_t e = (h->head + TB3_NHIST - to) % TB3_NHIST;
-        l = h->line[e];
+        e = (h->head + TB3_NHIST - to) % TB3_NHIST;
+        memcpy(l, h->line[e], sizeof l);
         tb3_cfg[k].seed = h->seed[e];
         tb3_cfg[k].line = h->no[e];
     } else {
-        l = h->live;
+        memcpy(l, h->live, sizeof l);
         tb3_cfg[k].seed = h->live_seed;
         tb3_cfg[k].line = h->live_no;
     }
+    if (h->own[e])                                     /* (a line played by hand: as it was) */
+        tb3_rekey(l, h->root[e], tb3_was_scale(k, h->scale[e]), &kn);
     fm1_irq_off();
     tb3_rt[k].pending = 0;
     fm1_irq_on();
-    tb3_emit(t, l, 0);
+    tb3_emit(t, l, 0, !h->own[e]);
 }
 
 static void tb3_knob(uint32_t slot, int32_t steps)   /* (ui_input.c edit_param) */
@@ -473,8 +479,14 @@ static void tb3_knob(uint32_t slot, int32_t steps)   /* (ui_input.c edit_param) 
                                                          * OCT-'s (MODE: the live knobs from the steps) */
         tb3_rt[tr].stale = 1;
         if (k == TB3_MODE) {
+            tb3_rt_t *rt = &tb3_rt[tr];                /* (the key the line is in, and ROOT<'s, stay: SCL turned just
+                                                        * before still comes) */
+            uint8_t r = rt->kapp.root, s = rt->kapp.scale, f = rt->fol;
             fm1_irq_off();
             tb3_rebase(tr);
+            rt->fol = f;
+            rt->kapp.root = r;
+            rt->kapp.scale = tb3_was_scale(tr, s);
             fm1_irq_on();
         }
         return;
@@ -542,6 +554,22 @@ static void tb3_poll(void)
     }
     for (k = 0; k < NTRK; k++) {
         tb3_next_t *q = &tb3_next[k];
+        if (trk[k].eng_req % NENGINES != ENGI_303) {
+            tb3_rt[k].away = 1;
+        } else {
+            if (tb3_rt[k].away && tb3_cfg[k].own && tb3_rt[k].have) {   /* (back from another engine: steps changed there are
+                                                        * not TB-3PO's) */
+                tb3_step_t s[NSTEP];
+                tb3_read(trk[k].step, s);
+                tb3_cfg[k].own = tb3_lhash(s) == tb3_rt[k].wrote;
+            }
+            tb3_rt[k].away = 0;
+            if (!song.playing && !chain_busy()) {      /* (SCL's key now; playing: at the bar, tb3_bar) */
+                if (tb3_cfg[k].rootfol && tb3_rt[k].fol >= 12u)   /* (a project just loaded: ROOT<'s source as it stands) */
+                    tb3_rt[k].fol = (uint8_t)tb3_follow(&trk[k]);
+                tb3_key_sync(k);
+            }
+        }
         if (!song.playing || !tb3_cfg[k].twist || trk[k].eng_req % NENGINES != ENGI_303)
             tb3_tw[k] = 0;                             /* (TWIST: no offset left once stopped or off; seq_enter sets it) */
         if (tb3_rt[k].want) {                          /* AICD with JOIN: its auto MUTATE, for the bar after (tb3_pass) */

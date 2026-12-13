@@ -56,8 +56,8 @@ static const struct { const char *title, *hint; } HELP_PAGE[] = {
     {"TOOLS", "[K1]CLEAR[K2]INIT, CLEAN[OCT+]DO"},   /* (1.5.5, #190: KNOB 2 on, CLEAN INIT) */
     {"ARP", "[K1]MODE[KEYS]CHORD[ARP]ARP 2"},
     {"ARP 2", "[K3]HOLD[K4]ORDER[ARP]ARP"},   /* (1.8: as its card) */
-    {"GENERATE", "[K1-4]THE LINE[ARP]SCALE"},   /* TB-3PO, a 303 track's ARP (ui_tb3po.c) */
-    {"SCALE", "[K4]AUTO MUTATE[ARP]MODEL"},
+    {"GENERATE", "[K1-4]THE LINE[ARP]MUTATE"},   /* TB-3PO, a 303 track's ARP (ui_tb3po.c) */
+    {"MUTATE", "[K2]AUTO MUTATE[SCL]THE KEY"},
     {"MODEL", "[K2]SEED[K3]HISTORY[ARP]NEXT"},   /* (the lines by number, the last 8) */
     {"SHAPE", "[K1-4]THE NEXT LINE[ARP]NEXT"},    /* MODE ACID, AICD */
     {"FORM", "[K2]FLAIR[K3]TWIST[ARP]PLAY"},

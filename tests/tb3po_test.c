@@ -8,18 +8,19 @@
  *    chains of MUTATEs (the random stream carried on as X0X carries it).
  * 3. the line in the steps: written and read back; a MUTATE writes only the steps it changes, keeping the rest of each
  *    (VEL, CHANCE, RATCH, NUDGE, chords); a project's FM6 area round trip (pack / unpack, a bad block: the defaults).
- * 4. the UI: ARP on a 303 track opens GENERATE, then SCALE (the arp's pages on another engine); OCT+ a new line (its
+ * 4. the UI: ARP on a 303 track opens GENERATE, then MUTATE (the arp's pages on another engine); OCT+ a new line (its
  *    seed shown), OCT- a MUTATE, neither the octave; the knobs (NEW LINE's star, not MUTATE's); SAVE held undoes; in a
  *    song refused. The arp does nothing on a 303 track (its mode kept), back on another engine.
  * 5. the sequencer: auto MUTATE every N passes, before step 1 plays, as X0X's (the same steps); none at 0, in a song.
  *    5b (1.8.2): the live knobs: the knobs as they were the line as it is; DENS ACCENT SLIDE 0..100 none .. all, each
- *    value's steps the last's and more, the rest of the line kept; ROOT OCTAVE transpose, SCALE snaps, OCTS folds /
+ *    value's steps the last's and more, the rest of the line kept; the root, OCTAVE transpose, the scale snaps, OCTS folds /
  *    spreads; a new line's rests have notes; while playing at the next bar, in a song after it; a hand edit the anchor.
  * 6. a project: a 303 track's settings and seed saved and loaded, its FM6 patch the init one, other tracks' kept.
  * 7. MODE AICD (1.6.2): the model in flash against tools/gen_aicd.py's exact one (every node's edges, the odds within
  *    rounding); a draw's odds those; Aicd's lines (gate, accent, slide, the scale's share as its own sampler's, 20000
  *    lines); the biases and TEMP each their way; every step a model step; a MUTATE a run of a quarter of the line at
  *    most; the cost; the UI (MODEL, the knobs, OCT+ / OCT-), auto MUTATE, a project; the same lines (a hash).
+ * 15. the key (this fork): SCL's ROOT and SCL, for TB-3PO's own lines, undo and HIST across keys, an older project's.
  * 8. what the audit found (B1..B9): automation kept, no note 0, no stray slide, undo's seed, DENS's order, the editor told.
  * Built and run by tests/run_tests.sh (with tests/ref/x0x_tb3po_ref.c, -ffp-contract=off; argv[1] gen_aicd.py's
  * reference, build/host/aicd_ref.txt). */
@@ -38,10 +39,18 @@ void ref_defaults(uint8_t *cfg, uint32_t *seed);
 static uint32_t lcg = 0x2545F491u;
 static uint32_t rnd(uint32_t n) { lcg = lcg * 1664525u + 1013904223u; return (lcg >> 8) % n; }
 
+static const uint8_t X0X_SCL[6] = {2, 8, 7, 6, 3, 1};   /* X0X's MIN PHRY HARM MPEN DOR MAJ by SCL's index */
+/* track k's settings with its key, what its lines are drawn with */
+static const tb3_cfg_t *gc(uint32_t k)
+{
+    static tb3_cfg_t tmp;
+    return tb3_gcfg(k, &tmp);
+}
+static void key_set(uint32_t k, int32_t root, int32_t scale) { trk[k].p[P_ROOT] = (int16_t)root; trk[k].p[P_SCALE] = (int16_t)scale; }
 static void cfg_set(tb3_cfg_t *g, const uint8_t *c, uint32_t seed)
 {
     g->density = c[0]; g->accent = c[1]; g->slide = c[2]; g->oct_range = c[3];
-    g->root = c[4]; g->scale = c[5]; g->base_oct = c[6]; g->mutate_bars = c[7];
+    g->root = c[4]; g->scale = X0X_SCL[c[5]]; g->base_oct = c[6]; g->mutate_bars = c[7];
     g->seed = seed;
 }
 static void cfg_rand(uint8_t *c)                  /* random settings, the corners often */
@@ -57,12 +66,13 @@ static void cfg_rand(uint8_t *c)                  /* random settings, the corner
     c[7] = (uint8_t)rnd(17);
 }
 static uint32_t seed_rand(void) { return rnd(8) ? (lcg ^ (lcg << 13)) | 1u : 1u + rnd(4); }
-static int cfg_eq(const tb3_cfg_t *a, const tb3_cfg_t *b)   /* field by field (not memcmp: 1.6.2's fields pad it) */
+static int cfg_eq(const tb3_cfg_t *a, const tb3_cfg_t *b)   /* field by field (not memcmp: 1.6.2's fields pad it; not the key:
+                                                   * SCL's) */
 {
     return a->density == b->density && a->accent == b->accent && a->slide == b->slide && a->oct_range == b->oct_range &&
-           a->root == b->root && a->scale == b->scale && a->base_oct == b->base_oct && a->mutate_bars == b->mutate_bars &&
+           a->base_oct == b->base_oct && a->mutate_bars == b->mutate_bars &&
            a->seed == b->seed && a->mode == b->mode && a->temp == b->temp && a->a_dens == b->a_dens &&
-           a->a_acc == b->a_acc && a->a_sld == b->a_sld && a->a_scale == b->a_scale;
+           a->a_acc == b->a_acc && a->a_sld == b->a_sld;
 }
 static void aicd_rand(tb3_cfg_t *g)               /* random AICD settings (MODE either) */
 {
@@ -71,7 +81,7 @@ static void aicd_rand(tb3_cfg_t *g)               /* random AICD settings (MODE 
     g->a_dens = (uint8_t)rnd(101);
     g->a_acc = (uint8_t)rnd(101);
     g->a_sld = (uint8_t)rnd(101);
-    g->a_scale = (uint8_t)rnd(TB3_NSCALES + 1u);
+    g->a_scale = (uint8_t)rnd(TB3_NSCALES);
 }
 
 /* ---------------------------------------------------- 1. the pieces --- */
@@ -85,7 +95,7 @@ static int pieces(void)
           (uint32_t)(0.5f * 1073741824.0f) == TB3_THR_50;
     bad += check("tb3po: the thresholds: (float)d / 100.0f x 2^30 (d 0..100), 0.35f 0.25f 0.5f", ok);
     ok = 1;
-    for (len = 1; len <= 7u; len++)
+    for (len = 1; len <= 8u; len++)
         for (u = 0; u < (1u << 24); u++) {
             float f = (float)u / (float)0x1000000;   /* X0X rng_f, then roll_degree / roll_oct */
             int r = (int)(f * (float)len);
@@ -96,7 +106,15 @@ static int pieces(void)
                 ok = 0;
             }
         }
-    bad += check("tb3po: tb3_pick == (int)(u / 2^24 * len) as the float rounds, every u, len 1..7", ok);
+    bad += check("tb3po: tb3_pick == (int)(u / 2^24 * len) as the float rounds, every u, len 1..8", ok);
+    ok = NELEM(SCALE_MASK) == TB3_NSCALES && NELEM(N_SCALE) == TB3_NSCALES;
+    for (d = 0; d < TB3_NSCALES; d++) {
+        uint32_t m = 0, i;
+        for (i = 0; i < TB3_SCALES[d].len; i++)
+            m |= 1u << TB3_SCALES[d].deg[i];
+        ok &= m == SCALE_MASK[d ? d : TB3_MIN];
+    }
+    bad += check("tb3po: the scales are SCL's, by its index (CHR: MIN's)", ok);
     return bad;
 }
 
@@ -224,7 +242,7 @@ static int steps(void)
         cfg_set(&tb3_cfg[1], c, i ? lcg | 1u : 0xFFFFFFFFu);
         aicd_rand(&tb3_cfg[1]);
         if (!i)
-            tb3_cfg[1].temp = 200, tb3_cfg[1].a_dens = 0, tb3_cfg[1].a_acc = 100, tb3_cfg[1].a_scale = TB3_NSCALES;
+            tb3_cfg[1].temp = 200, tb3_cfg[1].a_dens = 0, tb3_cfg[1].a_acc = 100;
         tb3_cfg[1].mode &= AICD_ON;
         g = tb3_cfg[1];
         tb3_pack(1, pk);
@@ -251,7 +269,7 @@ static int steps(void)
 static int line_is(const track_t *t, const tb3_cfg_t *g)   /* the steps are g's fresh line (its MODE's) */
 {
     tb3_step_t b[NSTEP], s[NSTEP];
-    tb3_gen(g, b, (uint32_t)t->p[P_SLEN]);
+    tb3_gen(g == &tb3_cfg[trk_index(t)] ? gc(trk_index(t)) : g, b, (uint32_t)t->p[P_SLEN]);
     tb3_read(t->step, s);
     return !memcmp(b, s, sizeof b);
 }
@@ -269,7 +287,7 @@ static int ui_tb3(void)
     press(B_ARP);
     ok = !ui.home && cur_page()->graph == GR_TB3GEN && str_eq(cur_page()->title, "GENERATE");
     press(B_ARP);
-    ok &= cur_page()->graph == GR_TB3SCL;
+    ok &= cur_page()->graph == GR_TB3MUT && str_eq(cur_page()->title, "MUTATE");
     press(B_ARP);
     ok &= cur_page()->graph == GR_TB3MOD && str_eq(cur_page()->title, "MODEL");
     press(B_ARP);                                   /* (FORM, PLAY, LINK) */
@@ -285,7 +303,7 @@ static int ui_tb3(void)
     set_engine(ENGI_303);
     frame();
     ok &= cur_page()->graph == GR_TB3GEN;
-    bad += check("tb3po ui: ARP on a 303 track: GENERATE, SCALE, MODEL, GENERATE; another engine: ARP, ARP 2 (and back)",
+    bad += check("tb3po ui: ARP on a 303 track: GENERATE, MUTATE, MODEL, GENERATE; another engine: ARP, ARP 2 (and back)",
                  ok);
 
     ui_power_on();
@@ -314,17 +332,17 @@ static int ui_tb3(void)
         tb3_read(t->step, cur);
         ok &= tb3_cfg[0].density == 70u && !memcmp(cur, l0, sizeof cur);
         press(B_ARP);
-        turn(EN_K4, 2);
-        ok &= tb3_cfg[0].mutate_bars == 2u && cur_page()->graph == GR_TB3SCL;
+        turn(EN_K2, 2);
+        ok &= tb3_cfg[0].mutate_bars == 2u && cur_page()->graph == GR_TB3MUT;
         tb3_read(t->step, cur);
         ok &= !tb3_rt[0].stale && !memcmp(cur, l0, sizeof cur);
-        turn(EN_K1, 3);
+        turn(EN_K1, 1);
         tb3_read(t->step, cur);
-        ok &= tb3_cfg[0].root == 11u && !tb3_rt[0].stale;   /* (A + 3: ROOT 0..11 does not wrap, B) */
+        ok &= tb3_cfg[0].base_oct == 2u && !tb3_rt[0].stale;
         for (k = 0; k < NSTEP; k++)
-            ok &= cur[k].flags == l0[k].flags && cur[k].note == l0[k].note + 2u;
+            ok &= cur[k].flags == l0[k].flags && cur[k].note == l0[k].note + 12u;
     }
-    bad += check("tb3po ui: 1.8.2: DENS / ROOT act on the line (stopped: at once, back when turned back; no star), "
+    bad += check("tb3po ui: 1.8.2: DENS / OCTAVE act on the line (stopped: at once, back when turned back; no star), "
                  "MUTATE not", ok);
     {
         step_t line[NSTEP];
@@ -389,7 +407,7 @@ static int auto_mutate(void)
             if (b) {                                 /* (block 0: PLAY's step 1, passes from 0) */
                 wraps++;
                 if (wraps % 2u == 0u)
-                    tb3_mutate(&tb3_cfg[0], want, 4, &r);   /* X0X: every 2nd pass, before step 1 plays */
+                    tb3_mutate(gc(0), want, 4, &r);   /* X0X: every 2nd pass, before step 1 plays */
                 tb3_read(t->step, cur);
                 ok &= !memcmp(cur, want, sizeof cur);
             }
@@ -433,9 +451,9 @@ static uint32_t live_n(const tb3_step_t *b, uint32_t len, uint32_t f)   /* steps
     return n;
 }
 static int32_t live_off(const tb3_knobs_t *k, uint32_t note) { return (int32_t)note - 12 * (k->base + 1) - k->root; }
-static int live_in(uint32_t scale, int32_t off)   /* off (semitones from the root) in TB3_SCALES[scale - 1] */
+static int live_in(uint32_t scale, int32_t off)   /* off (semitones from the root) in TB3_SCALES[scale] */
 {
-    const tb3_scale_t *sc = &TB3_SCALES[scale - 1u];
+    const tb3_scale_t *sc = &TB3_SCALES[scale];
     int32_t w = ((off % 12) + 12) % 12, i;
     for (i = 0; i < sc->len; i++)
         if (sc->deg[i] == w)
@@ -511,14 +529,14 @@ static int live(void)
             okp &= b[i].flags == a[i].flags && (n < 0 || n > 127 || b[i].note == (uint32_t)n);
         }
         k = k0;                                      /* SCALE: every step on it, the common degrees kept */
-        k.scale = (uint8_t)(1u + rnd(TB3_NSCALES));
+        k.scale = (uint8_t)(1u + rnd(TB3_NSCALES - 1u));
         tb3_live_line(a, &k0, &k, g.seed, len, b);
         for (i = 0; i < NSTEP; i++) {
             int32_t o0 = live_off(&k0, a[i].note), o1 = live_off(&k, b[i].note);
             oksc &= b[i].flags == a[i].flags;
             if (k.scale != k0.scale && b[i].note > 0u && b[i].note < 127u)
                 oksc &= live_in(k.scale, o1) && (!live_in(k.scale, o0) || b[i].note == a[i].note) &&
-                        (o1 - o0 <= 3 && o0 - o1 <= 3);   /* (DARK, 1 b2 b5: its gaps are the widest) */
+                        (o1 - o0 <= 2 && o0 - o1 <= 2);   /* (the pentatonics' gaps are the widest) */
             if (!k.scale || k.scale == k0.scale)
                 oksc &= b[i].note == a[i].note;
         }
@@ -558,7 +576,7 @@ static int live(void)
                     int32_t o = live_off(&kg, a[i].note);
                     rests++;
                     roots += (uint32_t)(o == 0);
-                    ok &= live_in(1u + g.scale, o) && o >= 0 && o < 12 * g.oct_range;
+                    ok &= live_in(kg.scale, o) && o >= 0 && o < 12 * g.oct_range;
                 }
         }
         bad += check("tb3po live: a new line's rests: notes of their own (the scale, OCTS), not the root over and over",
@@ -585,7 +603,7 @@ static int live(void)
         for (b = 0; b < 40000u && t->seq_idx != 3u; b++)
             seq_tick(t, CTL);
         tb3_cfg[0].density = 20;
-        tb3_cfg[0].root = 2;
+        t->p[P_ROOT] = 2;
         tb3_rt[0].pending = 1;
         k1 = tb3_knobs(&tb3_cfg[0]);
         tb3_live_line(a, &k0, &k1, tb3_cfg[0].seed, 32, want);
@@ -624,7 +642,7 @@ static int live(void)
         t->step[5].n = 1;
         tb3_read(t->step, a);
         k0 = tb3_knobs(&tb3_cfg[0]);
-        tb3_cfg[0].root = 3;
+        t->p[P_ROOT] = 3;
         tb3_live(t);
         tb3_read(t->step, cur);
         ok = 1;
@@ -649,7 +667,7 @@ static int project(void)
     tb3_cfg[0].join = 1; tb3_cfg[0].best = 6; tb3_cfg[0].form = 2; tb3_cfg[0].flair = 33; tb3_cfg[0].twist = 44;
     tb3_cfg[0].tbars = 12; tb3_cfg[0].morph = 55; tb3_cfg[0].slip = 7; tb3_cfg[0].plen = 9; tb3_cfg[0].mtype = 2;
     tb3_cfg[0].pocket = 3; tb3_cfg[0].answer = 4; tb3_cfg[0].rootfol = 2; tb3_cfg[0].keys = 1;
-    tb3_cfg[0].pool = 0xABCu; tb3_cfg[0].line = 9876; tb3_cfg[0].seed_b = 0xCAFEF00Du;
+    tb3_cfg[0].own = 1; tb3_cfg[0].pool = 0xABCu; tb3_cfg[0].line = 9876; tb3_cfg[0].seed_b = 0xCAFEF00Du;
     g = tb3_cfg[0];
     tb3_cfg[1].density = 12;                        /* (track 2 not a 303: not saved, the defaults back) */
     fm6_patch[1][3] ^= 0x15;                        /* track 2's own FM6 patch */
@@ -895,7 +913,7 @@ static int aicd_lines(void)
             printf(" %u: %.2f %.2f %.2f;", PCT[k], s.gate, s1.acc, s2.sld);
         }
     }
-    c.a_scale = 1;                                  /* MIN */
+    c.a_scale = TB3_MIN;
     s = aicd_stats(&c, 3000, 16, &valid);
     ok &= s.inmin > s0.inmin + 0.12;
     printf(" SCALE MIN: %.3f in A minor\n", s.inmin);
@@ -1017,10 +1035,10 @@ static int aicd_ui(void)
     ok &= cur_page()->graph == GR_TB3GEN && tb3_cfg[0].a_dens == AICD_DENS + 5u && tb3_cfg[0].a_acc == AICD_ACC - 3u &&
           tb3_cfg[0].a_sld == AICD_SLD + 2u &&
           tb3_cfg[0].temp == 80u && tb3_cfg[0].density == 70u && tb3_cfg[0].accent == 40u && tb3_cfg[0].oct_range == 2u;
-    press(B_ARP);
-    turn(EN_K2, 2);
-    ok &= tb3_cfg[0].a_scale == 2u && tb3_cfg[0].scale == 0u;   /* PHRY (TB-3PO's SCALE as it was) */
-    bad += check("aicd ui: MODEL: MODE (KNOB 1); in AICD GENERATE DENS ACCENT SLIDE TEMP, SCALE from CHRO, their own", ok);
+    ok &= tb3_knobs(&tb3_cfg[0]).scale == 0u;       /* (SCL's CHR: none) */
+    t->p[P_SCALE] = 8;                              /* PHRY */
+    ok &= tb3_knobs(&tb3_cfg[0]).scale == 8u && gc(0)->a_scale == 8u;
+    bad += check("aicd ui: MODEL: MODE (KNOB 1); in AICD GENERATE DENS ACCENT SLIDE TEMP, their own; SCL's CHR no scale", ok);
     press(B_OCTUP);
     ok = line_is(t, &tb3_cfg[0]) && !strncmp(ui.msg, "NEW LINE ", 9) && !tb3_rt[0].stale;
     {
@@ -1063,7 +1081,7 @@ static int aicd_ui(void)
         if (t->seq_idx == 0u && last != 0u && b) {
             wraps++;
             if (wraps % 2u == 0u)
-                aicd_mutate(&tb3_cfg[0], want, 8, &r);
+                aicd_mutate(gc(0), want, 8, &r);
             tb3_read(t->step, cur);
             ok &= !memcmp(cur, want, sizeof cur);
         }
@@ -1080,7 +1098,7 @@ static int aicd_ui(void)
         c.a_dens = (uint8_t)(i * 5u % 101u);
         c.a_acc = (uint8_t)(i * 11u % 101u);
         c.a_sld = (uint8_t)(i * 13u % 101u);
-        c.a_scale = (uint8_t)(i % 7u);
+        c.a_scale = i % 7u ? X0X_SCL[i % 7u - 1u] : 0u;
         c.root = (uint8_t)(i % 12u);
         c.base_oct = (uint8_t)(i % 5u);
         aicd_generate(&c, l, 1u + i);
@@ -1327,7 +1345,7 @@ static int workflow(void)
         press(B_OCTUP);
         tb3_cfg[0].line = no;
         tb3_cfg[0].seed = tb3_new_seed(no);
-        tb3_gen(&tb3_cfg[0], want, 16);
+        tb3_gen(gc(0), want, 16);
         tb3_read(t->step, cur);
         ok &= memcmp(cur, a0, sizeof cur) != 0;
         for (i = 0; i < 16u; i++)
@@ -1602,11 +1620,10 @@ static int acid(void)
         ui_power_on();
         tb3_cfg[1] = acid_cfg(77);
         tb3_cfg[1].style = 3; tb3_cfg[1].notes = 2; tb3_cfg[1].rhythm = 5; tb3_cfg[1].ties = 11; tb3_cfg[1].form = 4;
-        tb3_cfg[1].scale = 9;
         tb3_pack(1, pk);
         tb3_defaults(&tb3_cfg[1], 0);
         ok = tb3_unpack(1, pk) && tb3_cfg[1].mode == TB3_ACID && tb3_cfg[1].style == 3u && tb3_cfg[1].notes == 2u &&
-             tb3_cfg[1].rhythm == 5u && tb3_cfg[1].ties == 11u && tb3_cfg[1].form == 4u && tb3_cfg[1].scale == 9u;
+             tb3_cfg[1].rhythm == 5u && tb3_cfg[1].ties == 11u && tb3_cfg[1].form == 4u;
         pk[19] = 1;
         ok &= tb3_unpack(1, pk) && tb3_cfg[1].mode == (AICD_ON ? TB3_AICD : TB3_TB3PO);
         bad += check("acid: a project keeps MODE ACID and its settings (a build without AICD: AICD's lines load as TB-3PO)", ok);
@@ -1909,7 +1926,9 @@ static int perf(void)
         tb3_read(t->step, b);
         for (i = 0; i < 12u; i++)
             ok &= a[i].note == b[i].note && (a[i].flags & TB3_GATE) == (b[i].flags & TB3_GATE) &&
-                  (a[i].flags & TB3_ACC) == (b[i].flags & TB3_ACC);
+                  ((a[i].flags & TB3_ACC) == (b[i].flags & TB3_ACC) ||
+                   (i == 11u && (a[i].flags & TB3_SLD) && !(b[i].flags & TB3_SLD)));   /* (its slide into a rest now:
+                                                             * tb3_slides leaves a plain note, AICD's ACC + SLD too) */
         for (; i < 16u; i++)
             ch += a[i].note != b[i].note || a[i].flags != b[i].flags;
         j += ch;
@@ -2092,20 +2111,22 @@ static int perf(void)
         perf_line(t, 16, 0x4242u);
         tb3_read(t->step, a);
         tb3_cfg[0].keys = 1;
-        tb3_cfg[0].root = 9;
-        k = 3;
+        t->p[P_SCALE] = 2;                              /* (C MIN as drawn; QNT SNAP would keep the key's B on Bb) */
+        t->p[P_QUANT] = QN_SNAP;
+        k = 6;
+        ok = kb_map(t, k) == 58u;
         fm1_in.notes = 1u << k;
         keyboard_block();
-        ok = tb3_cfg[0].root == kb_map(t, k) % 12u && kb_note[k] == KB_SILENT && !t->seq_n;
+        ok &= t->p[P_ROOT] == 11 && kb_note[k] == KB_SILENT && !t->seq_n;
         fm1_in.notes = 0;
         keyboard_block();
         tb3_poll();
         tb3_read(t->step, b);
         ok &= tb3_rt[0].pending == 0u;
         for (i = 0; i < NSTEP; i++)
-            ok &= (b[i].note + 120 - a[i].note - (tb3_cfg[0].root + 12 - 9)) % 12 == 0;
+            ok &= b[i].note + 1u == a[i].note;              /* (C2's line on B1) */
         tb3_cfg[0].keys = 2;
-        tb3_cfg[0].root = 0;
+        t->p[P_ROOT] = t->p[P_SCALE] = t->p[P_QUANT] = 0;
         tb3_cfg[0].pool = 0;
         tb3_cfg[0].mode = TB3_ACID;
         fm1_in.notes = 1u << 1;
@@ -2123,10 +2144,14 @@ static int perf(void)
         keyboard_block();
         {
             uint32_t m = tb3_cfg[0].pool;
-            tb3_cfg_t g = tb3_cfg[0];
+            tb3_cfg_t g = *gc(0);
             g.seed = 0x5151u;
             tb3_gen(&g, b, 32);
             ok &= !(acid_pcs(&g, b, 32) & ~m);
+            g.keys = 0;                             /* (KEYS off POOL: NOTES and the scale again) */
+            g.notes = 7;
+            tb3_gen(&g, b, 64);
+            ok &= pop12(acid_pcs(&g, b, 64)) > 1u;
         }
         bad += check("play: KEYS: ROOT moves the line, none sounds; POOL: the keys held are the note pool", ok);
     }
@@ -2293,7 +2318,7 @@ static int linked(void)
         for (i = 0; i < 16u; i++)
             c->step[i].time = ST_REST, c->step[i].n = 0;
         c->step[0].time = ST_NOTE, c->step[0].n = 2, c->step[0].note[0] = 64, c->step[0].note[1] = 55;   /* E, G under it */
-        tb3_cfg[0].root = 9;
+        t->p[P_ROOT] = 9;
         perf_line(t, 16, 0x8642u);
         tb3_read(t->step, a);
         tb3_cfg[0].rootfol = 4;
@@ -2304,7 +2329,7 @@ static int linked(void)
         ok = tb3_rt[0].fol == 7u && tb3_knobs(&tb3_cfg[0]).root == 7u;
         for (i = 0; i < 16u; i++)
             ok &= (b[i].note + 12u - a[i].note) % 12u == 10u && b[i].flags == a[i].flags;
-        ok &= tb3_cfg[0].root == 9u;               /* (runtime only: the project's ROOT stays) */
+        ok &= t->p[P_ROOT] == 9;                    /* (runtime only: SCL's ROOT stays) */
         tb3_cfg[0].rootfol = 4;
         c->step[0].note[1] = 59;                    /* (B under the E now: the lowest) */
         tb3_bar(t, 0);
@@ -2370,18 +2395,17 @@ static int review(void)
     for (i = 0; i < 16u; i++)
         c->step[i].time = ST_REST, c->step[i].n = 0;
     c->step[0].time = ST_NOTE, c->step[0].n = 1, c->step[0].note[0] = 64;
-    tb3_cfg[0].root = 9;
+    t->p[P_ROOT] = 9;
     tb3_cfg[0].rootfol = 4;
     tb3_rt[0].fol = 4;
     perf_line(t, 16, 0x1234u);
     tb3_poll();
     tb3_read(t->step, b);
     {
-        tb3_cfg_t g = tb3_cfg[0];
+        tb3_cfg_t g = *gc(0);
         uint32_t m = 0, r = 0, sc = 0;
-        g.root = 4;
         tb3_gen(&g, e, 16);
-        ok = tb3_cfg[0].root == 9u;
+        ok = t->p[P_ROOT] == 9 && g.root == 4u;
         for (i = 0; i < 16u; i++)
             ok &= !tb3_gated(&b[i]) || (b[i].note == e[i].note && b[i].flags == e[i].flags);
         for (i = 0; i < TB3_SCALES[g.scale].len; i++)
@@ -2520,9 +2544,328 @@ static int review(void)
     return bad;
 }
 
+/* 15. The key is SCL's: a line of TB-3PO's follows it, one played by hand does not; undo, HIST, a project */
+static int on_key(const tb3_step_t *b, uint32_t len, uint32_t root, uint32_t scale)   /* every note of b in that key */
+{
+    uint32_t i, ok = 1;
+    for (i = 0; i < len; i++)
+        ok &= !tb3_gated(&b[i]) || ((SCALE_MASK[scale] >> ((b[i].note + 120u - root) % 12u)) & 1u);
+    return (int)ok;
+}
+static void scl_test_line(track_t *t)               /* a line by hand: C4 E4 F#4 G4 on the beats */
+{
+    static const uint8_t N[4] = {60, 64, 66, 67};
+    uint32_t i;
+    track_defaults_steps(t);
+    for (i = 0; i < 4u; i++) {
+        t->step[4u * i].note[0] = N[i];
+        t->step[4u * i].n = 1;
+        t->step[4u * i].time = ST_NOTE;
+        t->step[4u * i].vel = 100;
+    }
+}
+static int scl_key(void)
+{
+    int bad = 0, ok;
+    uint32_t i, s, b, last, hit = 0;
+    track_t *t;
+    tb3_step_t a[NSTEP], c[NSTEP], d[NSTEP];
+    step_t hand[NSTEP];
+    static const uint8_t MODES[3] = {TB3_TB3PO, TB3_ACID, AICD_ON ? TB3_AICD : TB3_ACID};
+
+    ui_power_on();
+    t = TSEL;
+    set_engine(ENGI_303);
+    t->engine = ENGI_303;
+    eng_mem_claim(t);
+    t->p[P_SLEN] = 32;
+    press(B_ARP);
+    press(B_OCTUP);
+    tb3_read(t->step, a);
+    ok = tb3_cfg[0].own && on_key(a, 32, 0, 2) && tb3_knobs(&tb3_cfg[0]).root == 12u;
+    t->p[P_SCALE] = 2;                               /* CHR -> MIN: what it was */
+    frame();
+    tb3_read(t->step, c);
+    ok &= !memcmp(a, c, sizeof a);
+    t->p[P_ROOT] = 7;                                /* stopped: at once, G1 under C2 */
+    frame();
+    tb3_read(t->step, c);
+    for (i = 0; i < 32u; i++)
+        ok &= c[i].note + 5u == a[i].note && c[i].flags == a[i].flags;
+    t->p[P_SCALE] = 1;
+    frame();
+    tb3_read(t->step, c);
+    ok &= on_key(c, 32, 7, 1) && memcmp(a, c, sizeof a);
+    key_set(0, 0, 0);
+    frame();
+    tb3_read(t->step, c);
+    ok &= !memcmp(a, c, sizeof a) && !tb3_rt[0].stale;
+    bad += check("scl key: a line follows SCL's ROOT and SCL (stopped: at once), back to them: the line back; CHR is MIN", ok);
+
+    song.playing = 1;                                /* playing: at the next bar */
+    seq_start();
+    for (b = 0; b < 40000u && t->seq_idx != 3u; b++)
+        seq_tick(t, CTL);
+    key_set(0, 9, 8);
+    frame();
+    ok = 1;
+    for (b = 0, last = t->seq_idx; b < 40000u && !hit; b++) {
+        seq_tick(t, CTL);
+        tb3_read(t->step, c);
+        if (t->seq_idx != last && t->seq_idx == 16u)
+            hit = 1, ok &= on_key(c, 32, 9, 8) && memcmp(a, c, sizeof a);
+        else
+            ok &= !memcmp(a, c, sizeof a);
+        last = t->seq_idx;
+    }
+    chain.running = 1;                               /* a song: after it */
+    key_set(0, 0, 0);
+    for (b = 0; b < 3000u; b++)
+        seq_tick(t, CTL);
+    frame();
+    tb3_read(t->step, d);
+    ok &= !memcmp(c, d, sizeof c) && tb3_cfg[0].own;
+    chain.running = 0;
+    song.playing = 0;
+    frame();
+    tb3_read(t->step, d);
+    ok &= !memcmp(a, d, sizeof a) && hit;
+    bad += check("scl key: while playing at the next bar, in a song after it", ok);
+
+    ok = 1;                                          /* QNT SEQ: what is written is what plays */
+    for (i = 0; i < 3u; i++)
+        for (s = 0; s < TB3_NSCALES; s++) {
+            uint32_t r = 0, j;
+            tb3_cfg[0].mode = MODES[i];
+            key_set(0, (int32_t)(s * 5u % 12u), (int32_t)s);
+            tb3_cfg[0].seed = 0x1000u + s;
+            if (MODES[i] == TB3_AICD)
+                continue;                            /* (its scale: aicd_strict) */
+            tb3_apply(t, 1, &r);
+            for (j = 0; j < 8u; j++) {
+                tb3_read(t->step, c);
+                for (b = 0; b < 32u; b++)
+                    ok &= !tb3_gated(&c[b]) || scale_snap(t, c[b].note) == c[b].note;
+                tb3_apply(t, 0, &r);
+            }
+        }
+    bad += check("scl key: TB-3PO's and ACID's lines and MUTATEs on the scale in all 16 (QNT SEQ changes no note)", ok);
+
+    ui_power_on();                                   /* by hand */
+    t = TSEL;
+    set_engine(ENGI_303);
+    t->p[P_SLEN] = 16;
+    scl_test_line(t);
+    memcpy(hand, t->step, sizeof hand);
+    press(B_ARP);
+    frame();
+    key_set(0, 3, 1);
+    frame();
+    ok = !memcmp(hand, t->step, sizeof hand) && !tb3_cfg[0].own;
+    press(B_OCTUP);                                  /* an OCT+ over it, undone: by hand again */
+    ok &= tb3_cfg[0].own;
+    hold(B_SAVE);
+    key_set(0, 5, 2);
+    frame();
+    ok &= !memcmp(hand, t->step, sizeof hand) && !tb3_cfg[0].own;
+    hold(B_SAVE);                                    /* redone: in the key of now */
+    frame();
+    tb3_read(t->step, c);
+    ok &= tb3_cfg[0].own && on_key(c, 16, 5, 2);
+    hold(B_SAVE);
+    frame();
+    ok &= !memcmp(hand, t->step, sizeof hand);
+    tb3_cfg[0].density = 90;                         /* a live knob makes it TB-3PO's, as it is, whatever the key was */
+    key_set(0, 9, 2);
+    tb3_rt[0].pending = 1;
+    frame();
+    tb3_read(t->step, c);
+    for (i = 0; i < 16u; i += 4u)
+        ok &= c[i].note == hand[i].note[0];
+    ok &= tb3_cfg[0].own;
+    bad += check("scl key: a line played by hand stays as it is, OCT+ over it undone too; a live knob takes it over as it is", ok);
+
+    ui_power_on();                                   /* whose the steps are */
+    t = TSEL;
+    set_engine(ENGI_303);
+    t->p[P_SLEN] = 16;
+    press(B_ARP);
+    press(B_OCTUP);
+    load_begin(t, UNDO_PAT);                         /* AUTOMATION's CLEAR */
+    motion_clear(t);
+    load_end(t);
+    ok = tb3_cfg[0].own;
+    turn(EN_K1, -100);                               /* DENS 0: no note, still its line */
+    frame();
+    ok &= seq_is_empty(t) && tb3_cfg[0].own;
+    key_set(0, 2, 2);
+    frame();
+    turn(EN_K1, 100);
+    frame();
+    tb3_read(t->step, c);
+    ok &= on_key(c, 16, 2, 2) && !seq_is_empty(t);
+    pat_load(t, 0);
+    ok &= !tb3_cfg[0].own;
+    hold(B_SAVE);
+    ok &= tb3_cfg[0].own;
+    track_defaults_steps(t);
+    ok &= !tb3_cfg[0].own;
+    press(B_OCTUP);                                  /* on another engine: edited there, not its line any more */
+    set_engine(0);
+    frame();
+    set_engine(ENGI_303);
+    frame();
+    ok &= tb3_cfg[0].own;
+    set_engine(0);
+    frame();
+    t->step[2].note[0] = 61, t->step[2].n = 1, t->step[2].time = ST_NOTE;
+    set_engine(ENGI_303);
+    frame();
+    ok &= !tb3_cfg[0].own;
+    bad += check("scl key: CLEAR, a phrase and edits on another engine end it; cleared automation and DENS 0 do not", ok);
+
+    ui_power_on();                                   /* undo and HIST across a key change */
+    t = TSEL;
+    set_engine(ENGI_303);
+    t->p[P_SLEN] = 16;
+    press(B_ARP);
+    press(B_OCTUP);
+    tb3_read(t->step, a);
+    press(B_OCTUP);
+    key_set(0, 7, 2);
+    frame();
+    hold(B_SAVE);
+    frame();
+    tb3_read(t->step, c);
+    ok = 1;
+    for (i = 0; i < 16u; i++)
+        ok &= c[i].note + 5u == a[i].note && c[i].flags == a[i].flags;
+    press(B_OCTUP);                                  /* HIST 1: the line of G; HIST 2, 3 older ones */
+    key_set(0, 0, 2);
+    frame();
+    press(B_ARP);
+    press(B_ARP);
+    turn(EN_K3, 1);
+    frame();
+    tb3_read(t->step, d);
+    ok &= !memcmp(a, d, 16u * sizeof *a) && tb3_hist[0].at == 1u;
+    key_set(0, 7, 2);
+    turn(EN_K3, 1);
+    turn(EN_K3, -1);
+    frame();
+    tb3_read(t->step, d);
+    ok &= !memcmp(c, d, 16u * sizeof *c);
+    bad += check("scl key: undo and HIST after a key change: the line in the key of now", ok);
+
+    ui_power_on();                                   /* HIST: a line played by hand under an OCT+ */
+    t = TSEL;
+    set_engine(ENGI_303);
+    t->p[P_SLEN] = 16;
+    scl_test_line(t);
+    memcpy(hand, t->step, sizeof hand);
+    press(B_ARP);
+    press(B_OCTUP);
+    key_set(0, 7, 2);
+    frame();
+    press(B_ARP);
+    press(B_ARP);
+    turn(EN_K3, 1);
+    key_set(0, 3, 1);
+    frame();
+    tb3_read(t->step, c);
+    tb3_read(hand, d);
+    ok = !memcmp(c, d, sizeof c) && !tb3_cfg[0].own;
+    turn(EN_K3, -1);
+    frame();
+    tb3_read(t->step, c);
+    ok &= on_key(c, 16, 3, 1) && tb3_cfg[0].own;
+    bad += check("scl key: HIST brings a line played by hand back as it was, still not TB-3PO's", ok);
+
+    ui_power_on();                                   /* MODE right after SCL, before the bar */
+    t = TSEL;
+    set_engine(ENGI_303);
+    t->p[P_SLEN] = 16;
+    t->p[P_SCALE] = 2;
+    press(B_ARP);
+    press(B_OCTUP);
+    tb3_read(t->step, a);
+    press(B_ARP);
+    press(B_ARP);
+    song.playing = 1;
+    t->p[P_ROOT] = 5;
+    turn(EN_K1, 1);
+    song.playing = 0;
+    frame();
+    tb3_read(t->step, c);
+    ok = tb3_cfg[0].mode != TB3_TB3PO;
+    for (i = 0; i < 16u; i++)
+        ok &= c[i].note + 7u == a[i].note;
+    bad += check("scl key: MODE turned just after SCL's ROOT: the line still comes to it", ok);
+
+    {   /* a project with ROOT<: the steps are in the source's key, not moved twice */
+        track_t *o = &trk[3];
+        uint8_t pk[FM6_PACKED];
+        ui_power_on();
+        song.sel = 0;
+        t = &trk[0];
+        set_engine_of(t, ENGI_303);
+        set_engine_of(o, 0);
+        o->p[P_SLEN] = 16;
+        for (i = 0; i < 16u; i++)
+            o->step[i].time = ST_REST, o->step[i].n = 0;
+        o->step[0].time = ST_NOTE, o->step[0].n = 1, o->step[0].note[0] = 55;   /* G */
+        tb3_cfg[0].rootfol = 4;
+        perf_line(t, 16, 0x8642u);
+        t->seq_idx = 0;
+        tb3_bar(t, 0);
+        tb3_read(t->step, a);
+        tb3_pack(0, pk);
+        ok = tb3_rt[0].kapp.root == 7u && tb3_unpack(0, pk);
+        tb3_poll();
+        tb3_read(t->step, c);
+        ok &= !memcmp(a, c, sizeof a);
+        tb3_bar(t, 0);
+        tb3_read(t->step, c);
+        ok &= !memcmp(a, c, sizeof a);
+        bad += check("scl key: a project with ROOT<: its line not moved again by loading it", ok);
+    }
+
+    {   /* a project: own, and one from before: its key into SCL */
+        uint8_t pk[FM6_PACKED];
+        ui_power_on();
+        t = TSEL;
+        set_engine(ENGI_303);
+        perf_line(t, 16, 0x7777u);
+        tb3_pack(0, pk);
+        ok = pk[55] == 2u && !pk[9] && !pk[10] && !pk[25];
+        tb3_cfg[0].own = 0;
+        ok &= tb3_unpack(0, pk) && tb3_cfg[0].own && !trk[0].p[P_SCALE];
+        pk[55] = 1;
+        ok &= tb3_unpack(0, pk) && !tb3_cfg[0].own;
+        pk[57] = pk[58] = 0;
+        pk[55] = 0, pk[9] = 9, pk[10] = 0;           /* A MIN */
+        tb3_read(t->step, a);
+        ok &= tb3_unpack(0, pk) && tb3_cfg[0].own && t->p[P_ROOT] == 9 && t->p[P_SCALE] == 2 && tb3_cfg[0].base_oct == 1u;
+        frame();
+        tb3_read(t->step, c);
+        ok &= !memcmp(a, c, sizeof a);               /* (its steps as they were saved) */
+        key_set(0, 0, 0);
+        pk[9] = 2, pk[10] = 8;                       /* D LOCR: its root an octave up now, OCTAVE one down */
+        ok &= tb3_unpack(0, pk) && t->p[P_ROOT] == 2 && t->p[P_SCALE] == 10 && tb3_cfg[0].base_oct == 0u;
+        key_set(0, 5, 0);                            /* (a key set in SCL: that one) */
+        ok &= tb3_unpack(0, pk) && t->p[P_ROOT] == 5 && !t->p[P_SCALE] && tb3_cfg[0].own;
+        key_set(0, 0, 0);
+        memset(pk + 13, 0, 5);                       /* (never a line: the seed as at power-on) */
+        pk[13] = 0xEF & 127, pk[14] = (0xBEEF >> 7) & 127, pk[15] = 0xBEEF >> 14, pk[53] = pk[54] = 0;
+        ok &= tb3_unpack(0, pk) && !t->p[P_ROOT] && !t->p[P_SCALE] && !tb3_cfg[0].own;
+        bad += check("scl key: a project keeps whose the steps are; an older one's ROOT and SCALE go into SCL", ok);
+    }
+    return bad;
+}
+
 int main(int argc, char **argv)
 {
-    int bad = pieces() + same_lines() + steps() + ui_tb3() + auto_mutate() + live() + project() + fixes() + workflow() + acid() + aicd_shape() + perf() + linked() + review();
+    int bad = scl_key() + pieces() + same_lines() + steps() + ui_tb3() + auto_mutate() + live() + project() + fixes() + workflow() + acid() + aicd_shape() + perf() + linked() + review();
 #if AICD_ON
     bad += aicd_model(argc > 1 ? argv[1] : 0) + aicd_draws() + aicd_lines() + aicd_mut() + aicd_ui();
 #else

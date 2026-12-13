@@ -160,8 +160,8 @@ static const icon_map_t ICON_MAP[] = {
     {"DRAW", ICON_WAVE}, {"MULT", ICON_RATIO}, {"LEVL", ICON_LEVEL}, {"OVTN", ICON_FOLD}, {"COMB", ICON_SLICE},
     {"MASK", ICON_GATE}, {"ON", ICON_GATE},
     {"DTYP", ICON_DRIVE},                                                   /* 303 (CUT RES ENV DCY ACC WAVE DRV: above) */
-    {"ACCENT", ICON_ACCENT}, {"SLIDE", ICON_SLIDE}, {"OCTS", ICON_OCTAVE}, {"SCALE", ICON_SCALE},   /* TB-3PO (DENS */
-    {"OCTAVE", ICON_OCTAVE}, {"MUTATE", ICON_PROB},                                                 /* ROOT: above) */
+    {"ACCENT", ICON_ACCENT}, {"SLIDE", ICON_SLIDE}, {"OCTS", ICON_OCTAVE},                          /* TB-3PO (DENS: above) */
+    {"OCTAVE", ICON_OCTAVE}, {"MUTATE", ICON_PROB},
     /* fixed columns drawn by ui_draw.c (STEP page, preset browser) */
     {"NOTE", ICON_PITCH}, {"STEP", ICON_STEPS}, {"FLAG", ICON_ACCENT}, {"ACC", ICON_ACCENT}, {"LANE", ICON_DRUM}, {"HIT", ICON_GATE}, {"SLD", ICON_SLIDE},
     {"TRACK", ICON_MIX},                  /* TRACKS page (LEVEL, LEN, PAN: above) */

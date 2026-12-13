@@ -46,6 +46,7 @@ static void tl_undo_take(track_t *t)
     undo.from = pat_from[i];
     undo.from_h = pat_from_h[i];
     undo.patn = pat_last[i];
+    undo_key_take(i);
     motion_snapshot_track(t, &undo.motion_backup);
 }
 
@@ -570,6 +571,7 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
     case TL_CLEAR:
         for (i = 0; i < len; i++)
             step_clear(&t->step[i]);
+        tb3_cfg[trk_index(t)].own = 0;                  /* (what comes next is not TB-3PO's: SCL leaves it) */
         msg = "SEQUENCE CLEARED";
         break;
     case TL_REV: tl_reverse(t, len); msg = "REVERSED"; break;

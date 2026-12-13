@@ -1284,14 +1284,14 @@ static void setup(int s)
     case S_S1V_PRESETS: eng(ENGI_S1V); apply_preset_to(TSEL, 3); go_title("PRESETS"); break;
 #endif
     case S_EDIT_303: eng(ENGI_303); go_title("EDIT 2"); ui.hot_col = 3; ui.hot_t = 30; break;   /* the 303: ACC .. DTYP */
-    /* ARP on a 303 track (ui_tb3po.c): GENERATE with X0X's default line (seed BEEF, A minor); SCALE in C Phrygian,
-     * MUTATE every 4; LEN 32 playing, the knobs changed since (NEW LINE's star), a knob just turned; HELP's hint.
+    /* ARP on a 303 track (ui_tb3po.c): GENERATE with X0X's default line (seed BEEF, C minor); MUTATE in C# PHRY (SCL's),
+     * every 4; LEN 32 playing, the knobs changed since (NEW LINE's star), a knob just turned; HELP's hint.
      * 1.6.2: MODEL in AICD (Aicd's line, seed BEEF); GENERATE in AICD (DENS 100 %, ACCENT 20 %, TEMP 150 %, SCALE MIN) */
     case S_TB3_GEN: case S_TB3_SCL: case S_TB3_STALE: case S_TB3_HELP: case S_TB3_MODEL: case S_TB3_AICD: case S_TB3_SHAPE: case S_TB3_FORM: case S_TB3_ASHAPE: case S_TB3_PLAY: case S_TB3_LINK: {
         uint32_t r = 0;
         eng(ENGI_303);
         tb3_reset();
-        if (s == S_TB3_SCL) { tb3_cfg[song.sel].root = 0; tb3_cfg[song.sel].scale = 1; tb3_cfg[song.sel].mutate_bars = 4; }
+        if (s == S_TB3_SCL) { TSEL->p[P_ROOT] = 1; TSEL->p[P_SCALE] = 8; tb3_cfg[song.sel].mutate_bars = 4; }
         if (s == S_TB3_STALE) TSEL->p[P_SLEN] = 32;
         if (s == S_TB3_MODEL || s == S_TB3_AICD) tb3_cfg[song.sel].mode = AICD_ON;
         if (s == S_TB3_SHAPE || s == S_TB3_FORM) tb3_cfg[song.sel].mode = TB3_ACID;
@@ -1300,11 +1300,11 @@ static void setup(int s)
         if (s == S_TB3_PLAY) { tb3_cfg[song.sel].morph = 40; tb3_cfg[song.sel].slip = 3; tb3_cfg[song.sel].plen = 5; tb3_cfg[song.sel].mtype = 1; }
         if (s == S_TB3_AICD) {
             tb3_cfg[song.sel].a_dens = 100; tb3_cfg[song.sel].a_acc = 20; tb3_cfg[song.sel].temp = 150;
-            tb3_cfg[song.sel].a_scale = 1;
+            TSEL->p[P_ROOT] = 9; TSEL->p[P_SCALE] = 2;
         }
         tb3_apply(TSEL, 1, &r);
         if (s == S_TB3_HELP) ui_prefs2 |= PREF_HELP >> 16;
-        go_title(s == S_TB3_SCL ? "SCALE" : s == S_TB3_MODEL ? "MODEL" : s == S_TB3_PLAY ? "PLAY" : s == S_TB3_LINK ? "LINK" : s == S_TB3_SHAPE || s == S_TB3_ASHAPE ? "SHAPE" : s == S_TB3_FORM ? "FORM" : "GENERATE");
+        go_title(s == S_TB3_SCL ? "MUTATE" : s == S_TB3_MODEL ? "MODEL" : s == S_TB3_PLAY ? "PLAY" : s == S_TB3_LINK ? "LINK" : s == S_TB3_SHAPE || s == S_TB3_ASHAPE ? "SHAPE" : s == S_TB3_FORM ? "FORM" : "GENERATE");
         if (s == S_TB3_STALE) {
             tb3_rt[song.sel].stale = 1; tb3_cfg[song.sel].density = 100; ui.hot_col = 0; ui.hot_t = 30;
             song.playing = 1; TSEL->seq_idx = 21;

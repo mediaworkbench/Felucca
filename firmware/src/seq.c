@@ -818,7 +818,8 @@ static __attribute__((noinline)) void kb_lat(uint32_t k)
  * key loop (tests/target_budget.py) */
 static __attribute__((noinline)) uint8_t tb3_keys_hit(uint32_t k, uint32_t cur)
 {
-    uint32_t n = kb_map(&trk[kb_trk[k] % NTRK], k);
+    uint32_t n = tb3_cfg[kb_trk[k] % NTRK].keys == 1u ? 53u + k : kb_map(&trk[kb_trk[k] % NTRK], k);   /* (ROOT: the key's
+                                                      * name, F3 = F, as SCL's layer: QNT would keep it on the scale) */
     if (n != KB_SILENT)
         tb3_key_in(kb_trk[k] % NTRK, n, !(cur & ~(1u << k)));
     return KB_SILENT;

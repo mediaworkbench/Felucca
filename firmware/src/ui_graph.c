@@ -259,8 +259,8 @@ static void graph_roll(const track_t *t, uint16_t c)
 }
 /* ARP on a 303 track (TB-3PO, ui_tb3po.c): the whole line (LEN steps across the panel, the beats' lines), its notes as
  * bars from the lowest to the highest of them (an octave at least), an ACC one taller in TEXT, a SLD drawn into the
- * next note, a TIE the bar on; the step playing; over it the key and scale the next line is in (1.6.2: "AICD" before
- * them in that MODE, its SCALE) and the line's seed */
+ * next note, a TIE the bar on; the step playing; over it the key the next line is in (tb3_keyof; "AICD" / "ACID" before it
+ * in that MODE) and the line's seed */
 #define TB3_X0 10                                   /* the line: x 10 .. 230, y 24 .. 114 */
 #define TB3_W 220
 #define TB3_Y0 24
@@ -269,6 +269,7 @@ static void graph_tb3(const track_t *t, uint16_t c)
 {
     static const char HEX[] = "0123456789ABCDEF";
     const tb3_cfg_t *g = &tb3_cfg[trk_index(t)];
+    const tb3_knobs_t kn = tb3_knobs(g);
     const step_t *s = t->step;
     uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), i, j, lo = 127, hi = 0, prev = 0xFFu;
     int32_t span;
@@ -277,10 +278,9 @@ static void graph_tb3(const track_t *t, uint16_t c)
     b[0] = 0;
     if (g->mode)
         str_cpy(b, g->mode == TB3_AICD ? "AICD " : "ACID ", sizeof b);
-    str_cpy(b + str_len(b), N_NOTE[tb3_knobs(g).root % 12u], 4);   /* (ROOT< following: the root it follows) */
+    str_cpy(b + str_len(b), N_NOTE[kn.root % 12u], 4);   /* (ROOT< following: the root it follows) */
     str_cpy(b + str_len(b), " ", 2);
-    str_cpy(b + str_len(b), g->mode == TB3_AICD ? TB3_ASCALE_NAMES[g->a_scale % (TB3_NSCALES + 1u)]
-                                                : TB3_SCALE_NAMES[g->scale % TB3_NSCALES], 6);
+    str_cpy(b + str_len(b), N_SCALE[kn.scale % TB3_NSCALES], 6);
     cv_text(TB3_X0, 4, &AF_S, b, T_MID);
     if (g->line) {                                    /* "LINE 4711": dial it again on MODEL's SEED */
         uint32_t v = g->line, d = v >= 1000u ? 4u : v >= 100u ? 3u : v >= 10u ? 2u : 1u;
@@ -1337,7 +1337,8 @@ static uint32_t graph_signature(void)
                                                                                          * settings, the step playing */
         const tb3_cfg_t *g = &tb3_cfg[trk_index(t)];
         h ^= steps_hash(t) + (song.playing ? t->seq_idx + 1u : 0u) * 31u + g->seed * 2654435761u + tb3_auto_n * 7919u;
-        h = (h ^ (g->root + 12u * g->scale + 97u * g->a_scale + 1009u * g->mode)) * 16777619u;
+        const tb3_knobs_t kn = tb3_knobs(g);
+        h = (h ^ (kn.root + 24u * kn.scale + 1009u * g->mode)) * 16777619u;
     }
     if (pg->graph == GR_DB1 || pg->graph == GR_DB2) {   /* DrumBrain: the pattern, its style and seed, the step playing */
         const db_cfg_t *g = &db_cfg[trk_index(t)];
@@ -2479,7 +2480,7 @@ static void draw_graph(void)
             graph_s1v(t, pg->graph, c);              /* (S1VAV's wave, its masks) */
             break;
         case GR_TB3GEN:
-        case GR_TB3SCL:
+        case GR_TB3MUT:
         case GR_TB3MOD:
         case GR_TB3SHP:
         case GR_TB3FRM:

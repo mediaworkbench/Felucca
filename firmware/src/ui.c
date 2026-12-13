@@ -445,7 +445,7 @@ static int page_visible(uint32_t i)
     if (PAGES[i].graph == GR_TB3FRM || PAGES[i].graph == GR_TB3PLY || PAGES[i].graph == GR_TB3LNK)
         return TSEL->eng_req % NENGINES == ENGI_303;  /* (a 303 track's, any MODE) */
     if (PAGES[i].fam == FAM_ARP)                      /* ARP: TB-3PO's pages on a 303 track, the arp's on another */
-        return (PAGES[i].graph == GR_TB3GEN || PAGES[i].graph == GR_TB3SCL || PAGES[i].graph == GR_TB3MOD) ==
+        return (PAGES[i].graph == GR_TB3GEN || PAGES[i].graph == GR_TB3MUT || PAGES[i].graph == GR_TB3MOD) ==
                    (TSEL->eng_req % NENGINES == ENGI_303);
 #if S1V_ON
     if (s1v_graph(PAGES[i].graph) || (PAGES[i].id[0] == P_S1V_SUBT && PAGES[i].id[1] == P_S1V_RNGE))   /* OSC 2 (P_LN7: no */
@@ -916,6 +916,7 @@ static struct {
     uint32_t tb3_seed, tb3_seed_b;   /* UNDO_TB3: the line's seed, line B's (MORPH), its number, NEW LINE's star (undo_swap) */
     uint16_t tb3_line;
     uint8_t tb3_stale;
+    uint8_t tb3_own, tb3_root, tb3_scale;   /* UNDO_PAT: whether the steps were TB-3PO's, the key they were in (undo_key_take) */
 } undo __attribute__((section(".pool")));   /* (main loop only: off the audio code's .bss) */
 static uint8_t undo_depth;       /* loads nest (an engine jump loads its first preset): the outer one counts;
                                   * felucca_init / project_load raise it to take no copy at all */
@@ -1011,6 +1012,12 @@ static void mom_back(const track_t *t)            /* a sound load into t (0: a p
         }
     mom.n = (uint8_t)k;
 }
+static void undo_key_take(uint32_t i)               /* .. into the copy of track i's steps */
+{
+    undo.tb3_own = tb3_cfg[i].own;
+    undo.tb3_root = tb3_rt[i].kapp.root;
+    undo.tb3_scale = tb3_rt[i].kapp.scale;
+}
 static void load_begin(track_t *t, uint32_t what)
 {
     uint32_t i = trk_index(t);
@@ -1041,6 +1048,7 @@ static void load_begin(track_t *t, uint32_t what)
     undo.from = pat_from[i];
     undo.from_h = pat_from_h[i];
     undo.patn = pat_last[i];
+    undo_key_take(i);
     motion_snapshot_track(t, &undo.motion_backup);
     load_motion_hold(t, what);
 }
@@ -1178,6 +1186,17 @@ static void undo_swap(void)
             t->step[i] = undo.step[i];
             undo.step[i] = s;
         }
+        {   /* TB-3PO: these steps' own (an OCT+ over a line played by hand: not its again) and their key: in another than
+             * SCL's now, they come to it as any line of its (tb3_key_sync) */
+            uint32_t tr = trk_index(t);
+            uint8_t ow = tb3_cfg[tr].own, ro = tb3_rt[tr].kapp.root, sc = tb3_rt[tr].kapp.scale;
+            tb3_cfg[tr].own = undo.tb3_own;
+            tb3_rt[tr].kapp.root = undo.tb3_root;
+            tb3_rt[tr].kapp.scale = tb3_was_scale(tr, undo.tb3_scale);
+            undo.tb3_own = ow;
+            undo.tb3_root = ro;
+            undo.tb3_scale = sc;
+        }
     }
     fm1_irq_on();
     if (undo.what & UNDO_SOUND) {                 /* FM6: the track's patch as it was (edited, a project's, a
@@ -1268,6 +1287,7 @@ static void track_defaults_steps(track_t *t)
     motion_reset(t);
     for (i = 0; i < NSTEP; i++)
         step_clear(&t->step[i]);
+    tb3_cfg[trk_index(t)].own = 0;
 }
 
 /* SAVE > PHRASES: the factory patterns (PATTERNS[], "01".."13"), then the used user presets that hold
@@ -1298,6 +1318,7 @@ static void pat_load(track_t *t, uint32_t n)
         load_pat16(t, PATTERNS[n].note, PATTERNS[n].flags);
     else
         up_pat_load(t, up_pat_nth(n - NPATTERNS));
+    tb3_cfg[trk_index(t)].own = 0;                  /* (on a 303 track: not TB-3PO's line, SCL's key leaves it) */
     pat_sig[trk_index(t)] = steps_sig(t);
     pat_last[trk_index(t)] = (uint8_t)(n + 1u);
     pat_from[trk_index(t)] = 0;                     /* (a phrase: no PROJECT slot) */
@@ -1832,7 +1853,7 @@ static void track_select(uint32_t i)
 #include "ui_slice.c"                             /* EDIT > SLICES: SLICE's slices by hand (an action page too) */
 #include "ui_events.c"                            /* SEQ > AUTOMATION: locks, events, CHANCE, RATCH as a list (an action page) */
 #include "midi_learn.c"                           /* MIDI LEARN (1.5): GLO + D4, a knob, a CC */
-#include "ui_tb3po.c"                             /* ARP on a 303 track: TB-3PO's GENERATE and SCALE (tb3po.c) */
+#include "ui_tb3po.c"                             /* ARP on a 303 track: TB-3PO's pages (tb3po.c) */
 #include "ui_dbrain.c"                            /* ARP on a DRUM track: DrumBrain's BRAIN pages (dbrain.c) */
 
 /* ---------------------------------------------------- action pages --- */

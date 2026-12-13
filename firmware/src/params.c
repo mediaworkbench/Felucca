@@ -464,7 +464,7 @@ enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK };   /* SC_TRK: the TRACK
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
        GR_SLCR, GR_MOD, GR_PATS, GR_SONG, GR_TOOLS, GR_CHORD, GR_SLICES, GR_EVENTS,
        GR_FMOP, GR_FMOP2, GR_FMENV, GR_INS,
-       GR_TB3GEN, GR_TB3SCL, GR_TB3MOD, GR_TB3SHP, GR_TB3FRM, GR_TB3PLY, GR_TB3LNK, GR_DB1, GR_DB2,
+       GR_TB3GEN, GR_TB3MUT, GR_TB3MOD, GR_TB3SHP, GR_TB3FRM, GR_TB3PLY, GR_TB3LNK, GR_DB1, GR_DB2,
        GR_S1DRAW, GR_S1CHOP, GR_S1STEP };   /* (GR_STEPS: SEQ TOOLS' knobs; GR_FMOP..: FM6's operator pages, ui_fm6op.c; GR_TB3..:
                                   * TB-3PO's, ui_tb3po.c; GR_S1..: S1VAV's, ui_s1v.c) */
 
@@ -533,11 +533,11 @@ static const page_t PAGES[] = {
     /* ARP on a 303 track (ui.c page_visible, in place of ARP and ARP 2): TB-3PO, the line generator (ui_tb3po.c: its
      * settings, not the track's parameters) */
     {"GENERATE", FAM_ARP, SC_TRACK, GR_TB3GEN, {0xFF, 0xFF, 0xFF, 0xFF}},   /* DENS ACCENT SLIDE OCTS */
-    {"SCALE", FAM_ARP, SC_TRACK, GR_TB3SCL, {0xFF, 0xFF, 0xFF, 0xFF}},      /* ROOT SCALE OCTAVE MUTATE */
+    {"MUTATE", FAM_ARP, SC_TRACK, GR_TB3MUT, {0xFF, 0xFF, 0xFF, 0xFF}},     /* OCTAVE MUTATE M.TYPE (the key: SCL's) */
     {"MODEL", FAM_ARP, SC_TRACK, GR_TB3MOD, {0xFF, 0xFF, 0xFF, 0xFF}},      /* MODE SEED HIST KEEP (MODE: TB-3PO, AICD, ACID) */
     {"SHAPE", FAM_ARP, SC_TRACK, GR_TB3SHP, {0xFF, 0xFF, 0xFF, 0xFF}},      /* ACID: STYLE NOTES RHYTHM TIES; AICD: JOIN BEST */
     {"FORM", FAM_ARP, SC_TRACK, GR_TB3FRM, {0xFF, 0xFF, 0xFF, 0xFF}},       /* FORM (ACID) FLAIR TWIST T.BARS */
-    {"PLAY", FAM_ARP, SC_TRACK, GR_TB3PLY, {0xFF, 0xFF, 0xFF, 0xFF}},       /* MORPH SLIP P.LEN M.TYPE */
+    {"PLAY", FAM_ARP, SC_TRACK, GR_TB3PLY, {0xFF, 0xFF, 0xFF, 0xFF}},       /* MORPH SLIP P.LEN */
     {"LINK", FAM_ARP, SC_TRACK, GR_TB3LNK, {0xFF, 0xFF, 0xFF, 0xFF}},       /* POCKET ANSWER ROOT< KEYS */
     /* ARP on a DRUM track, after ARP and ARP 2 (ui.c page_visible): DrumBrain, the pattern generator (ui_dbrain.c: its
      * settings, not the track's parameters) */
