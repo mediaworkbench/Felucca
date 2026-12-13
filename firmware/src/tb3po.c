@@ -1584,7 +1584,7 @@ static void tb3_answer(const track_t *t, const tb3_cfg_t *g, tb3_step_t *b, uint
     tb3_step_t ob[NSTEP];
     if (!m)
         return;
-    for (o = 0; o < NTRK && (o == k || trk[o].eng_req % NENGINES != ENGI_303); o++)
+    for (o = 0; o < NTRK && (o == k || eng_idx(trk[o].eng_req) != ENGI_303); o++)
         ;
     if (o >= NTRK)
         return;
@@ -1779,7 +1779,7 @@ static __attribute__((noinline)) void tb3_pass(track_t *t, uint32_t top)
         tb3_auto_n++;
         return;
     }
-    if (m && !chain.running && t->eng_req % NENGINES == ENGI_303 && tb3_rt[k].passes % m == 0u) {
+    if (m && !chain.running && eng_idx(t->eng_req) == ENGI_303 && tb3_rt[k].passes % m == 0u) {
         if (AICD_ON && tb3_cfg[k].mode == TB3_AICD && tb3_cfg[k].join && !tb3_cfg[k].mtype) {   /* (up to 4 draws: not in
                                                                                                 * the ISR; a bar on) */
             tb3_rt[k].want = 1;

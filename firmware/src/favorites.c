@@ -4,22 +4,24 @@
 /* Stable engine/preset references; fixed capacity independent of optional engines. Engines 0..13 in factory[engine];
  * rows 14 and 15 hold other settings (MIDI LEARN's map, MENU's: midi_learn.c, ui.c), so engines 14 and 15 have theirs in
  * ext (the settings' PER5, settings_persist.c: zero in every older setting = none starred); ext[0][31], past DCO's
- * presets, holds this fork's MENU settings (ui.c fork_prefs) */
+ * presets, holds this fork's MENU settings (ui.c fork_prefs). Engine 16 (S1VAV) has the upper half of 15's row,
+ * ext[1][16..31], so PER5 stays as it is: 128 presets each */
 #define FAV_EXT 2u
+#define FAV_ENGINES (14u + FAV_EXT + 1u)   /* the engines that have a row here */
 typedef struct {
     uint8_t factory[16][32]; /* engine 0..13, preset 0..255 (rows 14, 15: see above) */
     uint32_t user, filter;
     uint8_t ext[FAV_EXT][32]; /* engine 14 + i */
 } favorites_t;
 static favorites_t favorites __attribute__((section(".pool")));
-_Static_assert(NENGINES <= 14u + FAV_EXT, "favorites: a row per engine");
+_Static_assert(NENGINES <= FAV_ENGINES, "favorites: a row per engine");
 static uint8_t *favorite_row(uint32_t engine)   /* (engine < NENGINES) */
 {
-    return engine < 14u ? favorites.factory[engine] : favorites.ext[engine - 14u];
+    return engine < 14u ? favorites.factory[engine] : engine < 16u ? favorites.ext[engine - 14u] : &favorites.ext[1][16];
 }
 static uint8_t *fav_bit(uint32_t engine, uint32_t preset, uint8_t *mask)   /* the byte and bit of a factory preset */
 {
-    if (engine < NENGINES && preset < 256u) {
+    if (engine < NENGINES && preset < (engine < 15u ? 256u : 128u)) {   /* (15 and 16 share a row) */
         *mask = (uint8_t)(1u << (preset % 8u));
         return &favorite_row(engine)[preset / 8u];
     }

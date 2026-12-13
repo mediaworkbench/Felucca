@@ -1099,6 +1099,8 @@ static void edit_param(uint32_t slot, int32_t steps)
         db_knob(slot, steps);
         return;
     }
+    if (s1v_graph(pg->graph) && s1v_knob(slot, steps))   /* S1VAV: the cursor, the wave, the masks (ui_s1v.c) */
+        return;
     if (pg->graph == GR_MOD && slot == 0u) {             /* MOD: KNOB 1 the slot, 2..4 its SRC DST AMT */
         mod_ui_slot = (uint8_t)clamp((int32_t)mod_ui_slot + (steps > 0 ? 1 : -1), 0, 3);
         return;

@@ -48,8 +48,8 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 #if FELUCCA_SLICE
 #include "eng_slice.c"
 #endif
-#if !FELUCCA_SLICE || !T303_ON || !FELUCCA_SAMPLE || !FELUCCA_LOFI || !FELUCCA_VOICE
-/* an engine number this build reserves (13 without SLICE, FELUCCA_SLICE=0; 15 without the 303; this fork's 3 LOFI,
+#if !FELUCCA_SLICE || !T303_ON || !S1V_ON || !FELUCCA_SAMPLE || !FELUCCA_LOFI || !FELUCCA_VOICE
+/* an engine number this build reserves (13 without SLICE, FELUCCA_SLICE=0; 15 without the 303; 16 without S1VAV; this fork's 3 LOFI,
  * 4 SAMPLE, 5 VOICE with their switches 0): never selectable,
  * never stored (eng_stored_ok), silent */
 static void gone_note_on(struct track *t, voice_t *v) { (void)t; (void)v; }
@@ -74,6 +74,13 @@ static const engine_t ENG_GONE = {
 static int t303_shed(void) { return 0; }   /* (audio.c's overload guard) */
 static void t303_calm(void) {}
 #define t303_xcost(t) 0u
+#endif
+#if S1V_ON
+#include "eng_s1v.c"            /* S1VAV: S1Vave's voice, DRAW and CHOP (s1v_dsp.c) */
+#else
+static const param_desc_t *s1v_desc(uint32_t id) { (void)id; return 0; }   /* (params.c) */
+static int s1v_static(uint32_t id) { (void)id; return 0; }                 /* (motion.c, ui_events.c) */
+static void s1v_track_loaded(track_t *t, uint32_t pi) { (void)t; (void)pi; }
 #endif
 #if FELUCCA_ADPCM
 #include "eng_adpcm.c"           /* ADPCM: BRR waves and an FIR echo, its DSP ported from snes_spc (adpcm_dsp.c, LGPL-2.1+) */
@@ -120,6 +127,11 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_303,                    /* 15 (ENGI_303) */
 #else
     &ENG_GONE,                   /* 15: reserved (FELUCCA_303=0, FELUCCA_FM4) */
+#endif
+#if S1V_ON
+    &ENG_S1V,                    /* 16 (ENGI_S1V) */
+#else
+    &ENG_GONE,                   /* 16: reserved (FELUCCA_S1V=0, FELUCCA_FM4) */
 #endif
 };
 _Static_assert(NELEM(ENGINES) == NENGINES, "ENGINES[]: one per engine number");
@@ -197,21 +209,25 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #endif
     10,                          /* DRUM */
 #if !FELUCCA_FM4
-    ENGI_DCO,                    /* DCO, then 303: last, so every other engine keeps its key on the EDIT layer */
+    ENGI_DCO,                    /* DCO, then 303, S1VAV: last, so every other engine keeps its key on the EDIT layer */
 #endif
 #if T303_ON
     ENGI_303,
+#endif
+#if S1V_ON
+    ENGI_S1V,
 #endif
 };
 _Static_assert(NELEM(ENGINE_ORDER) == NENG_SHOWN, "ENGINE_ORDER: every engine one can pick");
 
 /* the engines one can pick (engine 1 only with FELUCCA_FM4, 13 only with FELUCCA_SLICE, 14 not with FELUCCA_FM4, 15
- * with T303_ON; 3, 4, 5 with FELUCCA_LOFI, FELUCCA_SAMPLE, FELUCCA_VOICE), in ENGINE_ORDER: eng_ok(e), the n-th of them eng_vis(n), e's place among them eng_rank(e), the next /
+ * with T303_ON, 16 with S1V_ON; 3, 4, 5 with FELUCCA_LOFI, FELUCCA_SAMPLE, FELUCCA_VOICE), in ENGINE_ORDER: eng_ok(e), the n-th of them eng_vis(n), e's place among them eng_rank(e), the next /
  * previous one eng_step(e, dir) (wraps) */
 static int eng_ok(uint32_t e)
 {
     return e < NENGINES && (FELUCCA_FM4 || e != ENGI_DIGITAL) && (FELUCCA_SLICE || e != ENGI_SLICE) &&
-           (!FELUCCA_FM4 || e != ENGI_DCO) && (T303_ON || e != ENGI_303) && (FELUCCA_LOFI || e != ENGI_LOFI) &&
+           (!FELUCCA_FM4 || e != ENGI_DCO) && (T303_ON || e != ENGI_303) && (S1V_ON || e != ENGI_S1V) &&
+           (FELUCCA_LOFI || e != ENGI_LOFI) &&
            (FELUCCA_SAMPLE || e != ENGI_SAMPLE) && (FELUCCA_VOICE || e != ENGI_VOICE);
 }
 /* an engine number a project may hold: one this build plays, or DIGITAL (its sounds load as FM6, fm4_track) */

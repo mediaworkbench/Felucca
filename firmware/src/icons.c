@@ -156,6 +156,9 @@ static const icon_map_t ICON_MAP[] = {
     {"MLVL", ICON_MOD}, {"MRAT", ICON_RATIO}, {"MEG", ICON_DECAY}, {"VMOD", ICON_ACCENT}, {"DTUN", ICON_DETUNE},
     {"SLOT", ICON_LOAD},                                                    /* FM6 (ALG, FB: above) */
     {"KEY", ICON_KEYTRACK}, {"HPF", ICON_CUTOFF}, {"RANGE", ICON_OCTAVE},   /* DCO (WAVE PW SUB NOIS CUT RES: above) */
+    {"PLS", ICON_PULSE}, {"SAW", ICON_WAVE}, {"SUBT", ICON_SUB}, {"RNGE", ICON_OCTAVE}, {"NTYP", ICON_NOISE},   /* S1VAV */
+    {"DRAW", ICON_WAVE}, {"MULT", ICON_RATIO}, {"LEVL", ICON_LEVEL}, {"OVTN", ICON_FOLD}, {"COMB", ICON_SLICE},
+    {"MASK", ICON_GATE}, {"ON", ICON_GATE},
     {"DTYP", ICON_DRIVE},                                                   /* 303 (CUT RES ENV DCY ACC WAVE DRV: above) */
     {"ACCENT", ICON_ACCENT}, {"SLIDE", ICON_SLIDE}, {"OCTS", ICON_OCTAVE}, {"SCALE", ICON_SCALE},   /* TB-3PO (DENS */
     {"OCTAVE", ICON_OCTAVE}, {"MUTATE", ICON_PROB},                                                 /* ROOT: above) */
@@ -260,6 +263,7 @@ static uint32_t engine_icon(const char *name)
         {"FM6", ICON_MOD},                    /* (symbol_modular: six operators patched; a glyph of its own wanted) */
         {"DCO", ICON_PULSE},                  /* (the Juno's pulse and PWM) */
         {"303", ICON_SLIDE},                  /* (the acid line's slides) */
+        {"S1VAV", ICON_STEPS},                 /* (the wave drawn in 16 steps) */
     };
     uint32_t i;
     for (i = 0; i < sizeof M / sizeof M[0]; i++)

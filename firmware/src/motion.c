@@ -43,6 +43,11 @@ static int motion_param(uint32_t id)
                                         * levels, SPREAD (#148: continuous, as PAN), 1.5's INSERT (TYPE too: a lock
                                         * switches it for a step, fx.c track_insert fades over), E0..E7) */
 }
+/* .. on track t: of the ids S1VAV borrows only the ones that are its movements (eng_s1v.c s1v_static) */
+static int motion_id_ok(const track_t *t, uint32_t id)
+{
+    return motion_param(id) && !(t->eng_req == ENGI_S1V && s1v_static(id));
+}
 static int motion_valid(const motion_store_t *m)
 {
     uint32_t i, j;
@@ -168,7 +173,7 @@ static int motion_put(track_t *t, uint32_t step, uint32_t id, int16_t value, uin
 {
     uint32_t k = trk_index(t), i, f;
     const param_desc_t *d;
-    if (k >= NTRK || step >= NSTEP || !motion_param(id)) return 1;
+    if (k >= NTRK || step >= NSTEP || !motion_id_ok(t, id)) return 1;
     d = param_desc_of(eng_idx(t->eng_req), id);
     if (value < d->min || value > d->max || value < -64 || value > 127) return 1;
     value = (int16_t)param_fit(d, value);                    /* (a retired KIT: the kit it plays) */
@@ -219,7 +224,7 @@ static uint32_t motion_clear_locks(track_t *t, uint32_t step)
 static int motion_capture(track_t *t, uint32_t id, int16_t value)
 {
     uint32_t k = trk_index(t), idx, len, period, f;
-    if (!motion_param(id)) return 0;
+    if (!motion_id_ok(t, id)) return 0;
     if (!rec_on(t) || t != TSEL) {
         /* A live edit becomes a new base, even when an earlier motion value is
          * currently sounding. Subsequent recorded events can still override it. */

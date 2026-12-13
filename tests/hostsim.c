@@ -89,10 +89,19 @@ static void host_tracks_init(void)                /* as felucca_init: defaults, 
 /* the factory preset as ui.c apply_preset_to sets it (sound, sends; not the steps, not the track's own:
  * the mix, ARP, SCL, the pattern parameters, the SLICER);
  * the engine as the UI asks for it (eng_req: the audio side switches; host_preset: at once) */
+static void host_s1v(track_t *t, uint32_t was, uint32_t pi)   /* onto S1VAV or off it: the ids it borrows and its */
+{                                                             /* presets' LFO to their defaults, as the UI's load */
+    uint32_t i;
+    if (was % NENGINES == ENGI_S1V || t->eng_req == ENGI_S1V)
+        for (i = 0; i < P_E0; i++)
+            if (s1v_desc(i) || i == P_LRATE || i == P_LWAVE || i == P_LD_PIT || i == P_LD_FLT || i == P_LD_SHP || i == P_ED_SHP)
+                t->p[i] = param_desc_of(t->eng_req, i)->def;
+    s1v_track_loaded(t, pi);
+}
 static void host_preset_values(track_t *t, uint32_t e, uint32_t pi, const preset_t *p)
 {
     static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
-    uint32_t i;
+    uint32_t i, was = t->eng_req;
     t->eng_req = (uint8_t)e;
     t->preset = (uint8_t)pi;
     for (i = 0; i < 8u; i++)
@@ -107,6 +116,7 @@ static void host_preset_values(track_t *t, uint32_t e, uint32_t pi, const preset
         t->p[P_DIST + i] = (int16_t)(p->fx[i] ? p->fx[i] - 1 : FX_DEF[i]);
     fm6_track_loaded(t);                          /* FM6: the preset's patch (ui.c apply_preset_to) */
     dco_track_loaded(t, pi);                      /* DCO: the preset's LFO and RANGE (ui.c apply_preset_to) */
+    host_s1v(t, was, pi);                         /* S1VAV: its LFO, wave, masks .. */
 }
 static void host_preset_req(track_t *t, uint32_t e, uint32_t pi)
 {

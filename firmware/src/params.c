@@ -81,8 +81,8 @@ static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-",
                                              FELUCCA_LOFI ? "LOFI" : "-", FELUCCA_SAMPLE ? "SAMPLE" : "-",
                                              FELUCCA_VOICE ? "VOICE" : "-", "TRIO", "WHEEL", "GRAIN", "PHYS",
                                              "DRUM", "NOISE", "FM6", FELUCCA_SLICE ? "SLICE" : "-",
-                                             FELUCCA_FM4 ? "-" : "DCO", T303_ON ? "303" : "-"};   /* (engines.c ENGINES[]:
-                                                                             * 13, 14, 15 reserved) */
+                                             FELUCCA_FM4 ? "-" : "DCO", T303_ON ? "303" : "-",
+                                             S1V_ON ? "S1VAV" : "-"};   /* (engines.c ENGINES[]: 13 .. 16 reserved) */
 _Static_assert(sizeof N_ENGNAME / sizeof N_ENGNAME[0] == NENGINES, "N_ENGNAME: a name per engine number");
 
 static const char *const N_SLOT[] = {"A", "B", "C", "D", 0};   /* G_SLOT 1..4 (F_INT: the names split its range) */
@@ -243,6 +243,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
         return d ? d : &e->edit[id - P_E0];
     }
+    if (t->eng_req == ENGI_S1V && s1v_desc(id))       /* S1VAV: the ids it borrows (eng_s1v.c) */
+        return s1v_desc(id);
     if (id >= P_IA && id <= P_IC)                     /* the INSERT's values as its TYPE names them */
         return ins_desc(t->p[P_ITYPE], id - P_IA);
     if (t->p[P_ESYNC] && (id == P_ATK || id == P_DEC || id == P_REL))   /* ENV SYNC: note values (1.5, #175) */
@@ -254,7 +256,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
  * only; range and default are the same): what the editor protocol, user presets and projects use */
 static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
-    return id >= P_E0 ? &ENGINES[e]->edit[id - P_E0] : &TP[id];
+    const param_desc_t *d = e == ENGI_S1V ? s1v_desc(id) : 0;   /* S1VAV's borrowed ids: its own range and default */
+    return id >= P_E0 ? &ENGINES[e]->edit[id - P_E0] : d ? d : &TP[id];
 }
 
 /* a retired F_ENUM value kept as an alias, so stored values stay valid: SAMPLE SET and GRAIN SRC 1, once
@@ -461,8 +464,9 @@ enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK };   /* SC_TRK: the TRACK
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
        GR_SLCR, GR_MOD, GR_PATS, GR_SONG, GR_TOOLS, GR_CHORD, GR_SLICES, GR_EVENTS,
        GR_FMOP, GR_FMOP2, GR_FMENV, GR_INS,
-       GR_TB3GEN, GR_TB3SCL, GR_TB3MOD, GR_TB3SHP, GR_TB3FRM, GR_TB3PLY, GR_TB3LNK, GR_DB1, GR_DB2 };   /* (GR_STEPS: SEQ TOOLS' knobs; GR_FMOP..: FM6's operator pages, ui_fm6op.c; GR_TB3..:
-                                  * TB-3PO's, ui_tb3po.c) */
+       GR_TB3GEN, GR_TB3SCL, GR_TB3MOD, GR_TB3SHP, GR_TB3FRM, GR_TB3PLY, GR_TB3LNK, GR_DB1, GR_DB2,
+       GR_S1DRAW, GR_S1CHOP, GR_S1STEP };   /* (GR_STEPS: SEQ TOOLS' knobs; GR_FMOP..: FM6's operator pages, ui_fm6op.c; GR_TB3..:
+                                  * TB-3PO's, ui_tb3po.c; GR_S1..: S1VAV's, ui_s1v.c) */
 
 typedef struct {
     const char *title;
@@ -493,6 +497,13 @@ static const page_t PAGES[] = {
     {"FILTER", FAM_EDIT, SC_TRACK, GR_NONE, {P_FTYPE, P_E4, P_E5, P_E7}},   /* ANALOG only (1.5, #104): TYPE CUT RES KTR */
     {"RANGE", FAM_EDIT, SC_TRACK, GR_NONE, {P_DRNG, P_E0, P_E2, P_E3}},   /* DCO only: RANGE WAVE SUB NOIS (eng_dco.c;
                                                                              * KNOB 1 16 8 4: P_DRNG's RANGE, dco_desc) */
+#if S1V_ON
+    /* S1VAV only (eng_s1v.c's borrowed ids; ui_s1v.c): */
+    {"OSC 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_S1V_SUBT, P_S1V_RNGE, P_S1V_NTYP, 0xFF}},
+    {"DRAW", FAM_EDIT, SC_TRACK, GR_S1DRAW, {P_S1V_DRAW, P_S1V_MULT, 0xFF, 0xFF}},   /* .. STEP LEVL */
+    {"CHOP", FAM_EDIT, SC_TRACK, GR_S1CHOP, {P_S1V_OVTN, P_S1V_COMB, 0xFF, 0xFF}},   /* .. SRC MASK */
+    {"CHOP STEP", FAM_EDIT, SC_TRACK, GR_S1STEP, {0xFF, 0xFF, 0xFF, 0xFF}},          /* SRC STEP ON SHIFT */
+#endif
     {"LANES", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, P_LN3}},   /* DRUM only: the lane levels */
     {"LANES 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN4, P_LN5, P_LN6, P_LN7}},
     {"SLICES", FAM_EDIT, SC_TRACK, GR_SLICES, {0xFF, 0xFF, 0xFF, 0xFF}},   /* SLICE only: the slices by hand (ui_slice.c) */
@@ -553,6 +564,8 @@ static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..3) KNOB 2.
 
 static const param_desc_t *tb3_desc(const page_t *pg, uint32_t slot, int16_t **vp);   /* (ui_tb3po.c) */
 static const param_desc_t *db_desc(const page_t *pg, uint32_t slot, int16_t **vp);    /* (ui_dbrain.c) */
+static int s1v_graph(uint32_t g);                                                     /* (ui_s1v.c) */
+static const param_desc_t *s1v_page_desc(const page_t *pg, uint32_t slot, int16_t **vp);
 
 /* DCO's P_DRNG holds two switches, RANGE 16' 8' 4' and the VCA ENV / GATE / ADSR (eng_dco.c: range + 3 x the VCA's): on
  * the device two knobs, RANGE's KNOB 1 and the VCA page's (ENV), each its half, its value in dco_show (ui_input.c
@@ -585,6 +598,13 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return tb3_desc(pg, slot, valp);
     if (pg->graph == GR_DB1 || pg->graph == GR_DB2)   /* DrumBrain: its settings (ui_dbrain.c) */
         return db_desc(pg, slot, valp);
+    if (s1v_graph(pg->graph)) {                       /* S1VAV: the cursor, a step of the wave, a mask (ui_s1v.c) */
+        const param_desc_t *d;
+        *valp = 0;
+        d = s1v_page_desc(pg, slot, valp);
+        if (d || id == 0xFFu)
+            return d;
+    }
     if (id == 0xFFu) {
         *valp = 0;
         return 0;
@@ -599,7 +619,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     }
     if (pg->graph == GR_MOD)                          /* SRC DST AMT of the slot shown */
         id += 3u * mod_ui_slot;
-    if (id == P_DRNG)                                 /* DCO's RANGE / VCA: a half each */
+    if (id == P_DRNG && TSEL->eng_req % NENGINES == ENGI_DCO)   /* DCO's RANGE / VCA: a half each */
         return dco_desc(pg, valp);
     *valp = &TSEL->p[id];
     return track_desc(TSEL, id);

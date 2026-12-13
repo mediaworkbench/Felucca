@@ -18,7 +18,7 @@ static uint32_t cat_of_engine(uint32_t e) { return e == 10u || e == 13u ? CAT_DR
  * L LEAD, P PAD, U PLUCK, K KEYS, D DRUM, F FX, O OTHER); a preset past its string (DIGITAL's, FELUCCA_FM4 builds
  * only; SAMPLE's retired PERC, past SMP_NPRESETS): its engine's (cat_of_engine). tests/ui_test.c checks every string
  * against its engine's preset count. A preset's category is a hint for browsing: nothing else reads it */
-static const char *const PRESET_CAT[16] = {
+static const char *const PRESET_CAT[NENGINES] = {
     "LPBPBKLBULLP",              /* 0 ANALOG: SAW LEAD, SOFT PAD, SQR BASS, PWM STR, ACID, SINE KEY, RAVE, SUB BASS,
                                   * PLUCK, BRASS, WIND, STRINGS */
     "",                          /* 1 DIGITAL (retired) */
@@ -43,6 +43,8 @@ static const char *const PRESET_CAT[16] = {
     "PLBKKPPLPUUPUFLKPPUP"       /* 14 DCO: the first 20 (STRINGS .. ETHEREAL), then 50 more (BRASS SWEL ..    */
     "LLLLLLLLLLLLLLLPPPPPPKKKKKKKKKKKKKKBBBUUUUUUUUUUUU",   /* GLASSY WAH): as tools/fm106_presets.py prints it */
     "BBBBBBBL",                  /* 15 303: ACID, CLASSIC, SQUELCH, SQR BASS, RUBBER, DIST ACID, DEEP, SCREAM */
+    "KKKKKBBBBBBUUULPPPPP",      /* 16 S1VAV: COPPER .. DUSK KEYS, SAW DRIFT .. BUZZ BASS, SPLINTER .. DROP PLUCK, SINGING,
+                                  * WARM BED .. SMOKE PAD (as tools/s1vave_presets.py prints it) */
 };
 static uint32_t preset_cat(uint32_t e, uint32_t k)    /* factory preset k of engine e */
 {

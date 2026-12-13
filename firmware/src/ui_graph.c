@@ -12,6 +12,7 @@
 #define GOY 11                                       /* graphs drawn on a 100 px scale sit at y 11..111 */
 /* the height ADSR and LFO are drawn on: 100 px, or (MENU > LARGE's strip: draw_graph) the strip's ~ 56 */
 static int32_t graph_ht = 100;
+#include "ui_s1v.c"                                  /* EDIT > DRAW, CHOP, CHOP STEP: S1VAV's wave and masks */
 #include "ui_fm6op.c"                                /* EDIT > OPERATOR, OP ENV, OPERATOR 2: FM6's operators (their charts below) */
 
 /* Matches voice.c: attack is linear, decay and release are exponential
@@ -1342,6 +1343,8 @@ static uint32_t graph_signature(void)
         const db_cfg_t *g = &db_cfg[trk_index(t)];
         h ^= steps_hash(t) + (song.playing ? t->seq_idx + 1u : 0u) * 31u + g->seed * 2654435761u + g->style * 1009u;
     }
+    if (s1v_graph(pg->graph))                        /* S1VAV: the wave, the masks, the cursor */
+        h ^= s1v_sig(t);
     if (pg->graph == GR_SLCR && t->p[P_SLCR])        /* the SLICER's step playing */
         h ^= (sl[song.sel].idx + 1u) * 2654435761u;
     if (pg->graph == GR_SLOTS) {                     /* (a checksum over each slot) */
@@ -1395,7 +1398,7 @@ static const char *eng_abbr(const char *name)
                                        {"SAMPLE", "SMPL"}, {"VOICE", "VOCL"}, {"TRIO", "TRIO"}, {"WHEEL", "WHEL"},
                                        {"GRAIN", "GRAN"}, {"PHYS", "PHYS"}, {"DRUM", "DRUM"},
                                        {"NOISE", "NOIS"}, {"FM6", "FM6"}, {"SLICE", "SLCE"},
-                                       {"ADPCM", "ADPC"}};
+                                       {"ADPCM", "ADPC"}, {"S1VAV", "S1VA"}};
     uint32_t i;
     for (i = 0; i < sizeof A / sizeof A[0]; i++)
         if (str_eq(name, A[i][0]))
@@ -2469,6 +2472,11 @@ static void draw_graph(void)
             break;
         case GR_FMENV:
             if (fop_ok()) graph_fm6env(t, c);
+            break;
+        case GR_S1DRAW:
+        case GR_S1CHOP:
+        case GR_S1STEP:
+            graph_s1v(t, pg->graph, c);              /* (S1VAV's wave, its masks) */
             break;
         case GR_TB3GEN:
         case GR_TB3SCL:

@@ -447,6 +447,10 @@ static int page_visible(uint32_t i)
     if (PAGES[i].fam == FAM_ARP)                      /* ARP: TB-3PO's pages on a 303 track, the arp's on another */
         return (PAGES[i].graph == GR_TB3GEN || PAGES[i].graph == GR_TB3SCL || PAGES[i].graph == GR_TB3MOD) ==
                    (TSEL->eng_req % NENGINES == ENGI_303);
+#if S1V_ON
+    if (s1v_graph(PAGES[i].graph) || (PAGES[i].id[0] == P_S1V_SUBT && PAGES[i].id[1] == P_S1V_RNGE))   /* OSC 2 (P_LN7: no */
+        return TSEL->eng_req % NENGINES == ENGI_S1V;  /* LANES page starts there), DRAW, CHOP, CHOP STEP: S1VAV's */
+#endif
     if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_LN0 && PAGES[i].id[0] <= P_LN7)
         return TSEL->eng_req % NENGINES == ENGI_DRUM;
     if (PAGES[i].id[0] == P_FTYPE)                    /* FILTER (1.5, #104): ANALOG's */
@@ -533,7 +537,7 @@ static int lock_page_ok(uint32_t i)
     if (i >= NPAGES || (PAGES[i].scope != SC_TRACK && PAGES[i].scope != SC_ENGINE) || PAGES[i].graph == GR_MOD)
         return 0;
     for (k = 0; k < 4u; k++)
-        if (PAGES[i].id[k] != 0xFFu && motion_param(PAGES[i].id[k]))
+        if (PAGES[i].id[k] != 0xFFu && motion_id_ok(TSEL, PAGES[i].id[k]))
             return 1;
     return 0;
 }
@@ -541,7 +545,7 @@ static uint32_t lock_id(uint32_t k)
 {
     uint32_t id = ui.plk_src && lock_page_ok(ui.plk_src - 1u) ? PAGES[ui.plk_src - 1u].id[k & 3u]
                                                                : ENGINES[TSEL->eng_req % NENGINES]->knob[k & 3u];
-    return id < P_COUNT && motion_param(id) ? id : 0xFFu;
+    return id < P_COUNT && motion_id_ok(TSEL, id) ? id : 0xFFu;
 }
 
 static void ev_enter(void);
@@ -1427,7 +1431,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     t->preset = (uint8_t)pi;
     for (i = 0; i < P_E0; i++)                        /* the rest of the sound to its defaults: a preset */
         if (!param_kept(i))                           /* sounds the same after any edit */
-            t->p[i] = TP[i].def;
+            t->p[i] = param_desc_of(t->eng_req % NENGINES, i)->def;
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = (int16_t)e->presets[pi].e[i];
     t->p[P_ATK] = e->presets[pi].env[0];
@@ -1444,6 +1448,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     }
     fm6_track_loaded(t);                              /* FM6: the preset's patch (its SLOT) */
     dco_track_loaded(t, pi);                          /* DCO: the preset's LFO and RANGE */
+    s1v_track_loaded(t, pi);                          /* S1VAV: its LFO, wave, masks .. */
     load_end(t);
 }
 
@@ -1497,7 +1502,7 @@ static void clean_engine_of(track_t *t)
     fm1_irq_off();
     for (i = 0; i < P_E0; i++)
         if (!param_kept(i))
-            t->p[i] = TP[i].def;
+            t->p[i] = param_desc_of(ei, i)->def;
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = e->edit[i].def;
     if (ei == ENGI_DRUM && e->npresets) {

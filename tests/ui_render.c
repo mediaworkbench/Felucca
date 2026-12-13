@@ -804,7 +804,11 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_DETAIL_COND, S_DETAIL_FILL, S_AUTO_COND, S_GLO_FILL, S_SEQ_EUCLID, S_SEQ_EUCLID_DRUM, S_SEQ_EUCLID_64,
        S_MENU_SELECT, S_PROJECT_ERASE, S_CONFIRM_ERASE_PROJ, S_TOOLS_CLEAN, S_CONFIRM_CLEAN,
        S_MENU_MIDI_TRACK, S_MENU_MIDI_TCH_UNUSED, S_MENU_MIDI_AUTO, S_HOME_TRACKS_MIDI, S_MIXER_MIDI, S_EDIT_PHASE_FOLD,
-       S_EDIT_303, S_TB3_GEN, S_TB3_SCL, S_TB3_STALE, S_TB3_HELP, S_TB3_MODEL, S_TB3_AICD, S_TB3_SHAPE, S_TB3_FORM, S_TB3_ASHAPE, S_TB3_PLAY, S_TB3_LINK, S_CONFIRM_INIT, S_DCO_RANGE, S_DCO_VCA, S_DCO_VCA_ENV, S_DB_BRAIN, S_DB_LANES, S_STEP_REC, S_LIVE_REC, S_COUNT };
+       S_EDIT_303, S_TB3_GEN, S_TB3_SCL, S_TB3_STALE, S_TB3_HELP, S_TB3_MODEL, S_TB3_AICD, S_TB3_SHAPE, S_TB3_FORM, S_TB3_ASHAPE, S_TB3_PLAY, S_TB3_LINK, S_CONFIRM_INIT, S_DCO_RANGE, S_DCO_VCA, S_DCO_VCA_ENV, S_DB_BRAIN, S_DB_LANES, S_STEP_REC, S_LIVE_REC,
+#if S1V_ON
+       S_S1V_OSC2, S_S1V_DRAW_OFF, S_S1V_DRAW, S_S1V_SLOP, S_S1V_CHOP, S_S1V_STEP, S_S1V_LAYER, S_S1V_PRESETS,
+#endif
+       S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "phrases", "project", "tools", "song_empty", "song", "step", "auto_steps", "auto_add_chance", "automation", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_from_home", "mixer_pan", "env", "env_dest", "lfo", "mod", "fx", "slicer", "dly", "scl", "chord", "chord_wide", "chord_off", "chord_kit", "arp",
@@ -837,7 +841,11 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "menu_select", "project_erase", "confirm_erase_project", "tools_clean", "confirm_clean",
     "menu_midi_track", "menu_midi_channels_unused", "menu_midi_auto_select", "home_tracks_midi", "mixer_midi", "edit_phase_fold",
     "edit_303", "tb3po_generate", "tb3po_scale", "tb3po_stale_playing", "tb3po_help", "tb3po_model_aicd",
-    "tb3po_aicd_generate", "tb3po_acid_shape", "tb3po_acid_form", "tb3po_aicd_shape", "tb3po_play", "tb3po_link", "confirm_init", "dco_range", "dco_vca", "dco_vca_env", "dbrain_brain", "dbrain_lanes", "step_rec", "live_rec"};
+    "tb3po_aicd_generate", "tb3po_acid_shape", "tb3po_acid_form", "tb3po_aicd_shape", "tb3po_play", "tb3po_link", "confirm_init", "dco_range", "dco_vca", "dco_vca_env", "dbrain_brain", "dbrain_lanes", "step_rec", "live_rec",
+#if S1V_ON
+    "s1v_osc2", "s1v_draw_off", "s1v_draw_step", "s1v_draw_slop", "s1v_chop", "s1v_chop_step", "s1v_edit_layer", "s1v_presets",
+#endif
+    };
 
 /* the STEP page's piano roll (ui_graph.c graph_roll) on track 1, stopped unless said: an empty pattern; ACID in
  * A minor; POLY chords (Am7 F C G, tied); a line with ties, slides and accents in C major; LEN 32 on its second
@@ -1261,6 +1269,20 @@ static void setup(int s)
     case S_EDIT_GRAIN: eng(8); go_title("EDIT 2"); break;
     case S_EDIT_PHYS: eng(9); go_title("EDIT 1"); break;
     case S_EDIT_PHASE_FOLD: eng(2); TSEL->p[P_E7] = 80; go_title("EDIT 2"); ui.hot_col = 3; ui.hot_t = 30; break;   /* 1.5.5 FOLD (#104) */
+#if S1V_ON
+    /* S1VAV (ui_s1v.c): OSC 2; DRAW with CLEAN INIT's triangle off, PIXEL ORGN's wave as STEP and SLOP; CHOP with CHOP
+     * KEYS' masks, CHOP STEP's cursor; its cell of the EDIT layer; PRESETS */
+    case S_S1V_OSC2: case S_S1V_DRAW_OFF: case S_S1V_DRAW: case S_S1V_SLOP: case S_S1V_CHOP: case S_S1V_STEP:
+        eng(ENGI_S1V);
+        apply_preset_to(TSEL, s == S_S1V_DRAW || s == S_S1V_SLOP ? 3 : 2);
+        s1v_cur = s == S_S1V_DRAW ? 9 : 4; s1v_src = s == S_S1V_STEP;
+        if (s == S_S1V_DRAW) TSEL->p[P_S1V_DRAW] = S1V_DRAW_STEP;
+        go_title(s == S_S1V_OSC2 ? "OSC 2" : s == S_S1V_CHOP ? "CHOP" : s == S_S1V_STEP ? "CHOP STEP" : "DRAW");
+        ui.hot_col = 3; ui.hot_t = 30;
+        break;
+    case S_S1V_LAYER: eng(ENGI_S1V); go_home(); ui.layer = LAYER_EDIT; break;
+    case S_S1V_PRESETS: eng(ENGI_S1V); apply_preset_to(TSEL, 3); go_title("PRESETS"); break;
+#endif
     case S_EDIT_303: eng(ENGI_303); go_title("EDIT 2"); ui.hot_col = 3; ui.hot_t = 30; break;   /* the 303: ACC .. DTYP */
     /* ARP on a 303 track (ui_tb3po.c): GENERATE with X0X's default line (seed BEEF, A minor); SCALE in C Phrygian,
      * MUTATE every 4; LEN 32 playing, the knobs changed since (NEW LINE's star), a knob just turned; HELP's hint.

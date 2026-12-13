@@ -189,6 +189,11 @@
 #                   and RANGE and the SUB, no DC, bounded at the corners, a resonance ringing by itself, no noise below RES 120,
 #                   the HPF's four positions, KEY tracking, a click-free retrigger, the 4-voice cap, UNISON's phases, ALLOC POLY2, the same state the
 #                   same samples, the cost per voice; demos in build/dco_demo/.
+# S1VAV (tests/s1v_test.c): S1Vave's voice (src/eng_s1v.c, src/s1v_dsp.c): pitch at every RNGE and of the three SUBs, no DC and
+#                   no thump from lopsided waves and masks, bounded at the corners, DRAW OFF / OVTN 0 / full masks change
+#                   no sample, CHOP without jumps in level, the masks' 48 bits in seven values, the ids it borrows, a
+#                   click-free retrigger, the 4-voice cap, the same state the same samples, the presets' level against
+#                   DCO's, the cost per voice; demos in build/s1v_demo/. Its pages: tests/ui_test.c test_s1v.
 # 303 (tests/t303_test.c): X0X's Open303 (src/eng_303.c, src/x0x/: X0X's files, their hashes): the engine's block sample
 #                   for sample X0X's bass303 (notes, accents, MONO's SLIDE steps, LEGATO's overlapping keys, releases, a
 #                   cold start), pitch and the bend, an accent, bounded at the corners, the voice's end and the core's
@@ -548,6 +553,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     mkdir -p build/dco_demo
     run "DCO: pitch, RANGE, SUB, DC, bounds, self-oscillation, HPF, KEY, retrigger, voices, UNISON, determinism, cost, demos" \
         "$OUT/dco_test" build/dco_demo
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/s1v_test" tests/s1v_test.c -lm
+    mkdir -p build/s1v_demo
+    run "S1VAV: pitch, RNGE, SUBT, DC, bounds, resonance, DRAW and CHOP neutral, masks, borrowed ids, retrigger, voices, determinism, level, cost, demos" \
+        "$OUT/s1v_test" build/s1v_demo
     $CC -O2 -w -ffp-contract=off -Ibuild/gen -Ifirmware/src -o "$OUT/t303_test" tests/t303_test.c -lm
     mkdir -p build/t303_demo
     run "303: X0X's bass303 sample for sample (slides, accents), pitch, bend, bounds, voice end, lite, level, determinism, A.SAW / A.SQR (ATEK303), demos" \
@@ -569,6 +578,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "DrumBrain, a FELUCCA_DBRAIN=0 build: no BRAIN pages" "$OUT/dbrain_test_off"
     $CC -w -DFELUCCA_303=0 -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_no303" tests/ui_test.c -lm
     run "UI, a FELUCCA_303=0 build: engine 15 reserved, the EDIT layer's keys as before the 303" "$OUT/ui_test_no303"
+    $CC -w -DFELUCCA_S1V=0 -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_nos1v" tests/ui_test.c -lm
+    run "UI, a FELUCCA_S1V=0 build: engine 16 reserved, the EDIT layer's keys as before S1VAV" "$OUT/ui_test_nos1v"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fm6_test" tests/fm6_test.c -lm
     mkdir -p build/fm6_demo
     run "FM6: algorithms, envelopes, retrigger, DC, clipping, macros, patch formats, voices, cost, demos" "$OUT/fm6_test" build/fm6_demo

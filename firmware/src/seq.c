@@ -176,7 +176,7 @@ static uint32_t kb_map(const track_t *t, uint32_t k)
 /* ------------------------------------------------------------- arp --- */
 /* the track's ARP mode (P_AMODE): none on a 303 track, whose ARP is TB-3PO (eng_303.c, tb3po.c; the stored mode stays,
  * a switch to another engine plays it again) */
-static int32_t arp_mode(const track_t *t) { return t->eng_req % NENGINES == ENGI_303 ? 0 : t->p[P_AMODE]; }
+static int32_t arp_mode(const track_t *t) { return eng_idx(t->eng_req) == ENGI_303 ? 0 : t->p[P_AMODE]; }
 
 static void arp_add(track_t *t, uint32_t note)
 {
@@ -862,7 +862,7 @@ static void keyboard_block(void)
                 kb_note[k] = KB_SILENT;
             else if (song.grid == 1u)             /* the DRUM grid: a lane key plays its lane, the rest are the UI's */
                 kb_note[k] = grid_key_note(k);
-            else if (tb3_cfg[kb_trk[k] % NTRK].keys && trk[kb_trk[k] % NTRK].eng_req % NENGINES == ENGI_303)
+            else if (tb3_cfg[kb_trk[k] % NTRK].keys && eng_idx(trk[kb_trk[k] % NTRK].eng_req) == ENGI_303)
                 kb_note[k] = tb3_keys_hit(k, cur);   /* KEYS: they set TB-3PO's ROOT / note pool, none sounds */
             else
                 kb_note[k] = (uint8_t)kb_map(&trk[kb_trk[k]], k);
@@ -1244,7 +1244,7 @@ static __attribute__((noinline)) void seq_enter(track_t *t, uint32_t top, uint32
 {
     if (!t->seq_idx)
         t->cond_loop = (uint8_t)(top || t->cond_loop + 1u >= COND_LOOPS ? 0u : t->cond_loop + 1u);
-    if (t->eng_req % NENGINES == ENGI_303) {
+    if (eng_idx(t->eng_req) == ENGI_303) {
         if (!(t->seq_idx & 15u))
             tb3_bar(t, top);                        /* TB-3PO: auto MUTATE before step 1, the live knobs at a bar */
         tb3_twist(t, top);                          /* (TWIST's cutoff, this step's) */

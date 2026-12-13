@@ -57,7 +57,11 @@ static int ev_id_ok(const track_t *t, uint32_t id)
     const param_desc_t *d;
     if (ev_sid(id))
         return 1;
-    if (id >= P_COUNT || !motion_param(id) || id == P_DRNG ||
+    if (id >= P_COUNT || !motion_id_ok(t, id))
+        return 0;
+    if (t->eng_req == ENGI_S1V && s1v_desc(id))             /* S1VAV's MULT OVTN COMB */
+        return 1;
+    if (id == P_DRNG ||
         (id >= P_FM1_ATK && id <= P_FM4_LEVEL && !(id <= P_FM1_REL && t->eng_req % NENGINES == ENGI_DCO)))   /* (DCO: the
                                                                                          * VCA ADSR's four, eng_dco.c) */
         return 0;

@@ -4128,18 +4128,23 @@ static int test_quick_layers(void)
     key_up(white(eng_rank(2))); frame();
     key_down(white(1)); key_up(white(1)); frame();
     ok &= TSEL->eng_req == ENGI_FM6;                    /* (G3: FM6, second in ENGINE_ORDER) */
+#if S1V_ON
     key_down(white(NENG_SHOWN - 1u)); key_up(white(NENG_SHOWN - 1u)); frame();
-    ok &= TSEL->eng_req == (T303_ON ? ENGI_303 : FELUCCA_FM4 ? ENGI_DRUM : ENGI_DCO);   /* (the last key: 303;
+    ok &= TSEL->eng_req == ENGI_S1V;                    /* (the last key: S1VAV) */
+#endif
+#define LY_303 (NENG_SHOWN - 1u - S1V_ON)               /* (before it: 303) */
+    key_down(white(LY_303)); key_up(white(LY_303)); frame();
+    ok &= TSEL->eng_req == (T303_ON ? ENGI_303 : FELUCCA_FM4 ? ENGI_DRUM : ENGI_DCO);   /* (303;
                                                          * FELUCCA_FM4 has neither 303 nor DCO: DRUM) */
-    key_down(white(NENG_SHOWN - 1u - T303_ON)); key_up(white(NENG_SHOWN - 1u - T303_ON)); frame();
+    key_down(white(LY_303 - T303_ON)); key_up(white(LY_303 - T303_ON)); frame();
     ok &= TSEL->eng_req == (FELUCCA_FM4 ? ENGI_DRUM : ENGI_DCO);   /* (DCO before it) */
-    key_down(white(NENG_SHOWN - 1u - T303_ON - !FELUCCA_FM4)); key_up(white(NENG_SHOWN - 1u - T303_ON - !FELUCCA_FM4));
+    key_down(white(LY_303 - T303_ON - !FELUCCA_FM4)); key_up(white(LY_303 - T303_ON - !FELUCCA_FM4));
     frame();
     ok &= TSEL->eng_req == ENGI_DRUM;                   /* (DRUM before them) */
     ok &= !memcmp(TSEL->step, before.step, sizeof before.step) && TSEL->p[P_SLEN] == before.p[P_SLEN] &&
           TSEL->p[P_SLCR] == SL_STUT;
     btn_up(B_EDIT); frame();
-    bad += check("EDIT + white key n: the n-th engine shown (FM6 2nd, DRUM, DCO, 303 last), while playing; steps, LEN, SLICER stay",
+    bad += check("EDIT + white key n: the n-th engine shown (FM6 2nd, DRUM, DCO, 303, S1VAV last), while playing; steps, LEN, SLICER stay",
                  ok);
     hold(B_SAVE);
     bad += check("  SAVE held: UNDO back to before the layer's loads, the steps untouched",
@@ -5141,7 +5146,7 @@ static int test_fm4_retired(void)
         if (e < NENGINES)
             seen |= 1u << e;
     }
-    bad += check("PRESETS: the list holds every engine's presets but DIGITAL's", seen == all && NENG_SHOWN == NENGINES - 1u - !T303_ON -
+    bad += check("PRESETS: the list holds every engine's presets but DIGITAL's", seen == all && NENG_SHOWN == NENGINES - 1u - !T303_ON - !S1V_ON -
                  !FELUCCA_SLICE - !FELUCCA_SAMPLE - !FELUCCA_LOFI - !FELUCCA_VOICE);   /* (this fork's switches: core.h) */
     go_page(GR_BROWSE);
     set_engine_of(TSEL, 0);
@@ -5151,7 +5156,7 @@ static int test_fm4_retired(void)
     }
     bad += check("PRESETS KNOB 2: the engines in order, DIGITAL skipped, back to the first",
                  seen == all && TSEL->eng_req == 0u && eng_step(0, 1) == ENGI_FM6 && eng_step(ENGI_FM6, 1) == 2u &&
-                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == (T303_ON ? ENGI_303 : ENGI_DCO));
+                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == (S1V_ON ? ENGI_S1V : T303_ON ? ENGI_303 : ENGI_DCO));
     {   /* the display order (engines.c ENGINE_ORDER): every engine one can pick once; the PRESETS list follows it */
         static const char *const ORDER[] = {"ANALOG", "FM6", "PHASE",
 #if FELUCCA_LOFI                                /* (this fork leaves LOFI, SAMPLE, VOICE, SLICE out by default: core.h) */
@@ -5167,9 +5172,16 @@ static int test_fm4_retired(void)
 #if FELUCCA_SLICE
                                             "SLICE",
 #endif
-                                            "DRUM", "DCO", "303"};
+                                            "DRUM", "DCO",
+#if T303_ON
+                                            "303",
+#endif
+#if S1V_ON
+                                            "S1VAV",
+#endif
+                                            };
         uint32_t last = 0xFFu, r = 0, n = 0;
-        ok = NENG_SHOWN == NELEM(ORDER) - !T303_ON;      /* (FELUCCA_303=0: no 303, engine 15 reserved) */
+        ok = NENG_SHOWN == NELEM(ORDER);
         for (i = 0; ok && i < NENG_SHOWN; i++)
             ok &= str_eq(ENGINES[eng_vis(i)]->name, ORDER[i]) && eng_rank(eng_vis(i)) == i && eng_ok(eng_vis(i));
         preset_all_pos(&total);
@@ -5182,7 +5194,7 @@ static int test_fm4_retired(void)
             last = e;
             r++;
         }
-        bad += check("engines shown ANALOG FM6 PHASE ... NOISE SLICE DRUM DCO 303 (ENGINE_ORDER); PRESETS lists them so",
+        bad += check("engines shown ANALOG FM6 PHASE ... NOISE SLICE DRUM DCO 303 S1VAV (ENGINE_ORDER); PRESETS lists them so",
                      ok && r == NENG_SHOWN);
     }
     /* a user preset stored with engine 1: kept as it is, it loads as FM6 with the converted patch */
@@ -10152,6 +10164,138 @@ static int test_dco_vca(void)
     return bad;
 }
 
+/* S1VAV's pages (ui_s1v.c), the ids it borrows through a preset, CLEAN INIT, a project, a user preset and a change of
+ * engine, and as motion (eng_s1v.c) */
+#if S1V_ON
+static uint32_t s1v_differ(const int16_t *a, const int16_t *b)   /* the borrowed ids that differ */
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < P_E0; i++)
+        n += s1v_desc(i) && a[i] != b[i];
+    return n;
+}
+#endif
+static int test_s1v(void)
+{
+    int bad = 0;
+#if S1V_ON
+    static const char *const PG[] = {"EDIT 1", "EDIT 2", "OSC 2", "DRAW", "CHOP", "CHOP STEP", "VOICE", "VOICE 2",
+                                     "VOICE 3", "EDIT 1"};
+    track_t before;
+    int ok;
+    uint32_t i, e, m, k;
+    ui_power_on();
+    set_engine(ENGI_S1V);
+    bad += check("S1VAV: EDIT steps EDIT 1, EDIT 2, OSC 2, DRAW, CHOP, CHOP STEP, VOICE ..", engine_cycle(PG, NELEM(PG)));
+    for (ok = 1, e = 0; e < NENGINES; e++)                /* its pages on it alone, the others' rules as they were */
+        if (eng_ok(e) && e != ENGI_S1V) {
+            set_engine(e);
+            for (i = 0; i < NPAGES; i++)
+                if (str_eq(PAGES[i].title, "OSC 2") || s1v_graph(PAGES[i].graph))
+                    ok &= !page_visible(i);
+        }
+    set_engine(ENGI_S1V);
+    for (i = 0; i < NPAGES; i++)
+        if (str_eq(PAGES[i].title, "LANES") || str_eq(PAGES[i].title, "RANGE") || str_eq(PAGES[i].title, "FILTER") ||
+            str_eq(PAGES[i].title, "VCA") || str_eq(PAGES[i].title, "VCA ENV") || str_eq(PAGES[i].title, "OPERATOR"))
+            ok &= !page_visible(i);
+    bad += check("S1VAV: its pages on no other engine, DCO's ANALOG's DRUM's FM6's not on it", ok);
+
+    clean_engine();
+    for (ok = 1, i = 0; i < P_E0; i++)
+        if (s1v_desc(i))
+            ok &= TSEL->p[i] == s1v_desc(i)->def;
+    ok &= TSEL->p[P_S1V_RNGE] == 3 && TSEL->p[P_S1V_COMB] == 1 && TSEL->p[P_S1V_OVTN] == 0 && TSEL->p[P_S1V_DRAW] == 0 &&
+          s1v_mask(TSEL->p, 0) == 0x5555u && s1v_mask(TSEL->p, 1) == 0x5555u && s1v_mask(TSEL->p, 2) == 0x5555u;
+    bad += check("S1VAV: CLEAN INIT: its own defaults, 8', no DRAW, OVTN 0, the odd slices", ok);
+
+    s1v_cur = s1v_src = 0;
+    go_title("OSC 2");
+    turn(EN_K1, -1); ok = TSEL->p[P_S1V_SUBT] == 1;
+    turn(EN_K2, 1); ok &= TSEL->p[P_S1V_RNGE] == 4;
+    turn(EN_K2, 5); ok &= TSEL->p[P_S1V_RNGE] == 5;
+    turn(EN_K3, 1); ok &= TSEL->p[P_S1V_NTYP] == 1;
+    bad += check("S1VAV: OSC 2: SUBT RNGE NTYP", ok);
+    go_title("DRAW");
+    turn(EN_K1, 2); ok = TSEL->p[P_S1V_DRAW] == S1V_DRAW_SLOP;
+    turn(EN_K2, 2); ok &= TSEL->p[P_S1V_MULT] == 3;
+    turn(EN_K3, 4); ok &= s1v_cur == 4u;
+    before = *TSEL;
+    turn(EN_K4, 3); turn(EN_K4, 2); ok &= TSEL->p[P_S1V_WAVE + 4] == 69 && s1v_differ(TSEL->p, before.p) == 1u;
+    hold(B_SAVE); ok &= TSEL->p[P_S1V_WAVE + 4] == 64;    /* one undo for the gesture */
+    hold(B_SAVE); ok &= TSEL->p[P_S1V_WAVE + 4] == 69;
+    turn(EN_K3, 40); ok &= s1v_cur == 15u;
+    turn(EN_K3, -40); ok &= s1v_cur == 0u;
+    bad += check("S1VAV: DRAW: its knobs, STEP and LEVL on the wave, a gesture one undo", ok);
+    go_title("CHOP");
+    turn(EN_K1, 9); ok = TSEL->p[P_S1V_OVTN] == 9;
+    turn(EN_K2, 2); ok &= TSEL->p[P_S1V_COMB] == 3;
+    turn(EN_K3, 1); ok &= s1v_src == 1u;
+    turn(EN_K4, 1); ok &= s1v_mask(TSEL->p, 1) == 0xAAAAu && s1v_mask(TSEL->p, 0) == 0x5555u && s1v_mask(TSEL->p, 2) == 0x5555u;
+    turn(EN_K4, -2); ok &= s1v_mask(TSEL->p, 1) == 0xFFFFu;
+    go_title("CHOP STEP");
+    turn(EN_K2, 2); ok &= s1v_cur == 2u;
+    turn(EN_K3, -1); ok &= s1v_mask(TSEL->p, 1) == 0xFFFBu;
+    turn(EN_K3, -1); ok &= s1v_mask(TSEL->p, 1) == 0xFFFBu;   /* (off is off) */
+    turn(EN_K4, 1); ok &= s1v_mask(TSEL->p, 1) == 0xFFF7u;
+    turn(EN_K4, -4); ok &= s1v_mask(TSEL->p, 1) == 0x7FFFu;
+    turn(EN_K1, 1); ok &= s1v_src == 2u && s1v_mask(TSEL->p, 2) == 0x5555u;
+    bad += check("S1VAV: CHOP and CHOP STEP: OVTN COMB SRC MASK, a slice on and off, SHIFT round", ok);
+    go_title("CHOP");
+    turn(EN_K3, -1);
+    m = s1v_mask(TSEL->p, 1);
+    turn(EN_K4, 1); ok = s1v_mask(TSEL->p, 1) == m;       /* OWN: not turned into */
+    turn(EN_K4, -1); ok &= s1v_mask(TSEL->p, 1) == S1V_MASKS[S1V_NMASK - 1u];
+    bad += check("S1VAV: MASK from a mask made by hand: right nothing, left the last pattern", ok);
+
+    /* motion and locks: MULT OVTN COMB, never the settings */
+    for (ok = 1, i = 0; i < P_E0; i++)
+        if (s1v_desc(i)) {
+            int mv = i == P_S1V_MULT || i == P_S1V_OVTN || i == P_S1V_COMB;
+            ok &= ev_id_ok(TSEL, i) == mv && (motion_put(TSEL, 0, i, (int16_t)s1v_desc(i)->min, 0) == 0) == mv;
+        }
+    ok &= motion_count(TSEL) == 3u;
+    set_engine(ENGI_DRUM);
+    ok &= motion_count(TSEL) == 0u;                       /* (the engine's own ids: gone with it) */
+    bad += check("S1VAV: MULT OVTN COMB alone record and show as AUTOMATION, and go with the engine", ok);
+
+    /* stored: a project, a user preset; and off the engine nothing is left of it */
+    ui_power_on();
+    set_engine(ENGI_S1V);
+    apply_preset(13);                                     /* (masks, OVTN 127, COMB 32, a drawn wave) */
+    TSEL->p[P_S1V_WAVE + 3] = 5; TSEL->p[P_S1V_SUBT] = 0; TSEL->p[P_S1V_NTYP] = 1;
+    s1v_mask_put(TSEL->p, 2, 0x8001);
+    before = *TSEL;
+    project_save(1);
+    up_store(4, "S1");
+    set_engine(ENGI_DRUM);
+    for (ok = 1, i = 0; i < 8u; i++)
+        ok &= TSEL->p[P_LN0 + i] == TP[P_LN0 + i].def;
+    set_engine(0u);
+    ok &= TSEL->p[P_FTYPE] == TP[P_FTYPE].def && TSEL->p[P_DRNG] == TP[P_DRNG].def && TSEL->p[P_FM1_SUS] == TP[P_FM1_SUS].def;
+    bad += check("S1VAV -> DRUM, ANALOG: the ids it borrowed back at their own defaults", ok);
+    project_load(1); frame();
+    bad += check("S1VAV: a project keeps the wave, the masks and the rest", TSEL->eng_req == ENGI_S1V && TSEL->preset == 13u &&
+                 !s1v_differ(TSEL->p, before.p) && s1v_mask(TSEL->p, 2) == 0x8001u);
+    set_engine(0u);
+    up_load(4); frame();
+    bad += check("S1VAV: a user preset keeps them too", TSEL->eng_req == ENGI_S1V && !s1v_differ(TSEL->p, before.p));
+    for (ok = 1, i = 0; i < NENGINES; i++)                /* the favourites: 16's half of 15's row (favorites.c) */
+        for (k = 0; k < ENGINES[i]->npresets; k++)
+            favorite_set(i, k, 0);
+    favorite_set(ENGI_S1V, 0, 1); favorite_set(ENGI_S1V, 19, 1);
+    for (i = 0; i < NENGINES; i++)
+        for (k = 0; k < 256u; k++)
+            ok &= favorite_has(i, k) == (i == ENGI_S1V && (k == 0u || k == 19u)) || (i == ENGI_DCO && k >= 248u) || i > 16u;
+    favorite_set(ENGI_S1V, 0, 0); favorite_set(ENGI_S1V, 19, 0);
+    bad += check("S1VAV: its favourites are its own, no other engine's", ok);
+    ui_power_on();
+#else
+    printf("ui: S1VAV: not in this build (engine 16 reserved)                                      skip\n");
+#endif
+    return bad;
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -10241,6 +10385,7 @@ int main(void)
     bad += test_help();
     bad += test_no_flash();
     bad += test_dco_vca();
+    bad += test_s1v();
     bad += test_ux18();
 #if FELUCCA_FM4
     bad += test_fm_charts();                        /* (DIGITAL's charts: built with FELUCCA_FM4=1 only) */

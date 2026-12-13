@@ -1025,8 +1025,8 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
 static uint16_t part_cost[NTRK];                        /* the last block's, per part */
 static const uint16_t ENG_VCOST[NENGINES] = {163, FELUCCA_FM4 ? 181 : 0, 162, FELUCCA_LOFI ? 67 : 0,
                                              FELUCCA_SAMPLE ? 70 : 0, FELUCCA_VOICE ? 174 : 0, 144, 143, 189, 309, 113, 134,
-                                             181, FELUCCA_SLICE ? 129 : 0, 290, T303_ON ? 240 : 0};   /* (.., SLICE, DCO,
-                                                                                                  * 303) */
+                                             181, FELUCCA_SLICE ? 129 : 0, 290, T303_ON ? 240 : 0,
+                                             S1V_ON ? 300 : 0};   /* (.., SLICE, DCO, 303, S1VAV) */
 #endif
 
 #if FELUCCA_UAC_STEMS
@@ -1080,7 +1080,7 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
     T_SPREAD(t) = t->p[P_SPRD] > 0 && (trk_vmode(t) == V_POLY || trk_vmode(t) == V_UNISON);   /* (SPREAD, mix_spread) */
 #if FELUCCA_CPU2
     nr = track_render(t, b, n);
-    part_cost[(uint32_t)(t - trk) % NTRK] = (uint16_t)(nr * (ENG_VCOST[t->engine % NENGINES] + t303_xcost(t)) + (nr || t->tail ? 60u : 0u));
+    part_cost[(uint32_t)(t - trk) % NTRK] = (uint16_t)(nr * (ENG_VCOST[eng_idx(t->engine)] + t303_xcost(t)) + (nr || t->tail ? 60u : 0u));
     if (nr)
 #else
     if (track_render(t, b, n))
@@ -1219,7 +1219,7 @@ static uint32_t mix_split(void)
     uint32_t m, i, best = 0, all = 0, lo, pin = 0;
     for (i = 0; i < NPART; i++) {
         all += part_cost[i];
-        if (trk[i].engine % NENGINES == ENGI_303 || trk[i].eng_req % NENGINES == ENGI_303)
+        if (eng_idx(trk[i].engine) == ENGI_303 || eng_idx(trk[i].eng_req) == ENGI_303)
             pin |= 1u << i;
     }
     lo = all;

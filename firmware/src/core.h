@@ -54,14 +54,19 @@ static int16_t tb3_tw[NTRK];     /* TWIST (tb3po.c tb3_twist): each 303 track's 
 #if FELUCCA_ADPCM
 #error "FELUCCA_ADPCM: no engine number in this fork (upstream's ADPCM 14 is DCO here, 303 15)"
 #endif
-#define NENGINES 16              /* the engine numbers (engines.c ENGINES[]: append-only): SLICE 13 (FELUCCA_SLICE=0: a
-                                  * reserved slot, so DCO keeps its number), DCO 14, 303 15 */
+#ifndef FELUCCA_S1V
+#define FELUCCA_S1V 1            /* the S1VAV engine (eng_s1v.c, S1Vave's voice), engine 16; FELUCCA_S1V=0: a reserved slot */
+#endif
+#define NENGINES 17              /* the engine numbers (engines.c ENGINES[]: append-only): SLICE 13 (FELUCCA_SLICE=0: a
+                                  * reserved slot, so DCO keeps its number), DCO 14, 303 15, S1VAV 16 */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
 #define ENGI_LOFI 3u             /* reserved with FELUCCA_LOFI=0, as SLICE */
 #define ENGI_VOICE 5u            /* reserved with FELUCCA_VOICE=0, as SLICE (ENGI_SAMPLE 4: below) */
 #define ENGI_SLICE 13u           /* reserved with FELUCCA_SLICE=0: never selectable, never stored (eng_stored_ok) */
 #define ENGI_303 15u             /* reserved with FELUCCA_303=0 (and FELUCCA_FM4), as SLICE */
 #define T303_ON (FELUCCA_303 && !FELUCCA_FM4)   /* the 303 can be picked */
+#define ENGI_S1V 16u             /* reserved with FELUCCA_S1V=0 (and FELUCCA_FM4), as SLICE */
+#define S1V_ON (FELUCCA_S1V && !FELUCCA_FM4)    /* S1VAV can be picked */
 #ifndef FELUCCA_ATEK303
 #define FELUCCA_ATEK303 1        /* the 303's WAVE A.SAW, A.SQR: ATEK303's voice (atek303.c); 0: X0X's SAW, SQR only */
 #endif
@@ -81,10 +86,13 @@ static int16_t tb3_tw[NTRK];     /* TWIST (tb3po.c tb3_twist): each 303 track's 
                                   * ~9 KB of flash; 0: DRUM's own kits only, the engine as it was */
 #endif
 /* the engines one can pick: PRESETS, the EDIT layer, the editor, in the display order of engines.c ENGINE_ORDER. DCO
- * (14) and 303 (15) not with FELUCCA_FM4 (a test build of the retired DIGITAL: the EDIT layer's keys hold 15 engines at
+ * (14), 303 (15) and S1VAV (16) not with FELUCCA_FM4 (a test build of the retired DIGITAL: the EDIT layer's keys hold 15 engines at
  * most, ui_layer.c) */
-#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - !FELUCCA_SLICE - FELUCCA_FM4 - !T303_ON - !FELUCCA_SAMPLE - !FELUCCA_LOFI - \
-                    !FELUCCA_VOICE)
+#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - !FELUCCA_SLICE - FELUCCA_FM4 - !T303_ON - !S1V_ON - !FELUCCA_SAMPLE - \
+                    !FELUCCA_LOFI - !FELUCCA_VOICE)
+#if NENG_SHOWN > 15
+#error "more than 15 engines: the EDIT layer has no key for INIT (FELUCCA_S1V=0 with SAMPLE, LOFI, VOICE and SLICE all on)"
+#endif
 #define UP_SLOTS 32u             /* user presets (upreset.c) */
 
 /* ------------------------------------------------------- parameters --- */
