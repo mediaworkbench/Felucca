@@ -1224,17 +1224,20 @@ static void tb3_keep(uint32_t keep, const tb3_step_t *old, tb3_step_t *b, uint32
  *  NOTES: the pool, the root, the scale's fifth, then its degrees in the seed's order (KEYS POOL: g->pool, if set, instead). Each next
  *   note by its interval to the last, as often as in Aicd's corpus (acid_pick: repeats 23 %, octaves 17 %, the rest
  *   ACID_IV), pulled to the root on steps 1, 9 and the beats; TB-3PO's are nearly memoryless (repeats 7 %, octaves 7 %).
- *  RHYTHM: DENS % of the steps, those a 16-step table (ACID_CELL) weighs most, a little jitter; MODEL: AICD's gates, accents
- *   and slides under the pool's notes. TIES: a note after a note held on, never on step 1.
+ *  RHYTHM: the steps a 16-step table (ACID_CELL) weighs most, a little jitter; how many, each rhythm's own (ACID_CN at DENS
+ *   70 %, in proportion from there to none and all), so SPARSE is sparse and OFFBEAT off the beat as it comes; MODEL:
+ *   AICD's gates, accents and slides under the pool's notes. TIES: a note after a note held on, never on step 1.
  *  ACCENT / SLIDE: exactly the knob's share of the notes; accents on strong steps and in runs (ACC + SLD allowed), slides
  *   where the line moves towards the root or by a small step.
  *  FORM: the line as four parts of LEN / 4 (16 steps at LEN 64): AAAB AABA ABAC, CALL (ABAB, B A's rhythm with an answer);
- *   an A again changes n / 8 notes, the last 2..4 steps are a turnaround. X0X's and Aicd's lines do not change.
+ *   an A again changes n / 8 notes (one at least from parts of 4 on), the last 2..4 steps are a turnaround. Parts under 8
+ *   steps (LEN under 32) repeat the melody only: one rhythm over the whole line, or 3-3-2 would be x--x a beat. X0X's
+ *   and Aicd's lines do not change.
  * A MUTATE re-rolls ~AMOUNT % of the steps as TB-3PO's, inside the pool and with the pull (auto MUTATE: in the audio ISR).
  * Any MODE: PLAY (MORPH SLIP P.LEN M.TYPE: tb3_live_x, tb3_auto_type), FORM's FLAIR TWIST (tb3_flair, tb3_twist), LINK:
  * POCKET (the first DRUM track's kick, tb3_pocket), ANSWER (the first other 303 track, tb3_answer, new lines), ROOT<
  * (a track's lowest note at each bar, tb3_follow), KEYS (tb3_key_in). */
-enum { AR_AUTO, AR_16TH, AR_OFFB, AR_332, AR_SPARSE, AR_ROLL, AR_MODEL };
+enum { AR_AUTO, AR_16TH, AR_OFFB, AR_332, AR_SPARSE, AR_ROLL, AR_MODEL, AR_ALL };   /* (AR_ALL: acid_form's, every step a note) */
 #define ACID_NRHYTHM (6u + (uint32_t)AICD_ON)
 #define ACID_NSTYLE 6u
 #define ACID_NFORM 5u
@@ -1246,6 +1249,8 @@ static const uint8_t ACID_CELL[5][16] = {
     {9, 0, 2, 1, 4, 0, 1, 2, 7, 0, 2, 1, 3, 1, 2, 3},  /* SPARSE */
     {5, 7, 8, 7, 5, 7, 8, 7, 5, 7, 8, 7, 6, 8, 9, 9},  /* ROLL */
 };
+static const uint8_t ACID_CN[5] = {11, 6, 7, 5, 11};   /* .. their notes in 16 steps at DENS 70 % */
+static const uint8_t ACID_CS[5] = {110, 62, 68, 38, 113};   /* .. their rows' sums */
 typedef struct { uint8_t notes, rhythm, ties, rep, oct; } acid_style_t;
 static const acid_style_t ACID_STYLE[ACID_NSTYLE] = {  /* what AUTO means: notes (0: 3..5), rhythm, TIES %, repeats %, octaves % */
     {0, AR_AUTO, 8, 23, 17},                           /* AUTO: the corpus's */
@@ -1385,14 +1390,27 @@ static void acid_flags(const tb3_cfg_t *g, tb3_step_t *b, uint32_t n, uint32_t *
     }
     acid_top(b, key, n, (g->slide * notes + 50u) / 100u, TB3_SLD);
 }
-/* one part, n steps: the gates, ties, notes, accents and slides (b: NSTEP long) */
-static void acid_cell(const tb3_cfg_t *g, const acid_t *c, tb3_step_t *b, uint32_t n, uint32_t *r)
+static uint32_t acid_row(const acid_t *c) { return (c->rhythm ? c->rhythm - 1u : 0u) % 5u; }
+/* the odds (%) of a note on step i of the rhythm, for a step drawn on its own (a MUTATE, the turnaround): together the
+ * rhythm's count, so neither washes it out; MODEL has no table: DENS */
+static uint32_t acid_odds(const acid_t *c, uint32_t i, uint32_t dens)
+{
+    uint32_t k = acid_row(c), p;
+    if (c->rhythm == AR_MODEL)
+        return dens;
+    p = ACID_CELL[k][i & 15u] * 100u * ACID_CN[k] / ACID_CS[k];
+    p = p > 100u ? 100u : p;
+    return dens <= 70u ? p * dens / 70u : p + (100u - p) * (dens - 70u) / 30u;
+}
+/* the gates and ties of n steps; 1: MODEL's, its accents and slides with them */
+static uint32_t acid_gates(const tb3_cfg_t *g, const acid_t *c, tb3_step_t *b, uint32_t n, uint32_t *r)
 {
     uint16_t key[NSTEP];
     uint32_t i, model = 0;
-    int32_t prev = 0;
     for (i = 0; i < NSTEP; i++)
-        b[i].flags = TB3_REST, b[i].note = acid_note(g, 0);
+        b[i].flags = c->rhythm == AR_ALL && i < n ? TB3_NOTE : TB3_REST, b[i].note = acid_note(g, 0);
+    if (c->rhythm == AR_ALL)
+        return 0;
 #if AICD_ON
     if (c->rhythm == AR_MODEL) {
         tb3_cfg_t m = *g;
@@ -1409,21 +1427,28 @@ static void acid_cell(const tb3_cfg_t *g, const acid_t *c, tb3_step_t *b, uint32
     }
 #endif
     if (!model) {
-        const uint8_t *w = ACID_CELL[(c->rhythm ? c->rhythm - 1u : 0u) % 5u];
+        const uint8_t *w = ACID_CELL[acid_row(c)];
         for (i = 0; i < n; i++)
             key[i] = (uint16_t)(1u + w[i & 15u] * 16u + tb3_u(r) % 32u);
-        acid_top(b, key, n, (g->density * n + 50u) / 100u, 0);
+        acid_top(b, key, n, tb3_share(ACID_CN[acid_row(c)], 16, n, 70, g->density), 0);
     }
     for (i = 1; i < n; i++)
         if ((b[i].flags & TB3_GATE) == TB3_NOTE && (i & 15u) && tb3_gated(&b[i - 1u]) &&
             ((b[i - 1u].flags & TB3_GATE) != TB3_TIE || !(tb3_u(r) & 3u)) && tb3_u(r) % 100u < c->ties)
             b[i].flags = TB3_TIE;
+    return model;
+}
+/* one part, n steps: the gates, ties, notes, accents and slides (b: NSTEP long) */
+static void acid_cell(const tb3_cfg_t *g, const acid_t *c, tb3_step_t *b, uint32_t n, uint32_t *r)
+{
+    uint32_t i, model = acid_gates(g, c, b, n, r);
+    int32_t prev = 0;
     for (i = 0; i < n; i++) {
         if ((b[i].flags & TB3_GATE) == TB3_NOTE)
             prev = acid_pick(c, prev, i, r);
         b[i].note = acid_note(g, prev);
     }
-    if (!model)
+    if (!model && c->rhythm != AR_ALL)
         acid_flags(g, b, n, r);
 }
 /* what a line must be, whatever was done to it: a TIE after a note and plain, on its note; a slide into a note */
@@ -1468,9 +1493,12 @@ static void acid_form(const tb3_cfg_t *g, const acid_t *c, tb3_step_t *b, uint32
     tb3_step_t part[3][NSTEP];
     const uint8_t *f = ACID_FORM[(g->form - 1u) % (ACID_NFORM - 1u)];
     int32_t base = acid_base(g);
-    uint32_t i, j, s, turn, seen = 0;
+    uint32_t i, j, s, turn, seen = 0, whole = n < 8u, model = 0;   /* (whole: one rhythm over the line) */
+    acid_t cp = *c;
+    if (whole)
+        cp.rhythm = AR_ALL;
     for (i = 0; i < 3u; i++)
-        acid_cell(g, c, part[i], n, r);
+        acid_cell(g, &cp, part[i], n, r);
     if (g->form == 4u) {                             /* CALL: B is A with its second half answered, on the root */
         memcpy(part[1], part[0], sizeof part[1]);
         for (i = n / 2u; i < n; i++) {
@@ -1478,7 +1506,7 @@ static void acid_form(const tb3_cfg_t *g, const acid_t *c, tb3_step_t *b, uint32
                 part[1][i].note = acid_note(g, acid_pick(c, (int32_t)part[1][i].note - base, i, r));
             }
         }
-        for (i = n; i-- > n / 2u;)
+        for (i = n; !whole && i-- > n / 2u;)
             if ((part[1][i].flags & TB3_GATE) == TB3_NOTE) {
                 part[1][i].note = acid_note(g, c->pool[0]);
                 break;
@@ -1486,26 +1514,46 @@ static void acid_form(const tb3_cfg_t *g, const acid_t *c, tb3_step_t *b, uint32
     }
     for (i = 0; i < len; i++)
         b[i] = part[f[(i / n) & 3u]][i % n];
+    if (whole) {
+        model = acid_gates(g, c, part[2], len, r);
+        for (i = 0; i < len; i++)
+            b[i].flags = part[2][i].flags;
+        for (s = 0; g->form == 4u && s * n < len; s++)   /* (CALL: each answer's last note that sounds the root) */
+            for (i = n; (s & 1u) && i-- > n / 2u;)
+                if (s * n + i < len && (b[s * n + i].flags & TB3_GATE) == TB3_NOTE) {
+                    b[s * n + i].note = acid_note(g, c->pool[0]);
+                    break;
+                }
+    }
     for (s = 0; s * n < len; s++) {
-        uint32_t l = f[s & 3u];
-        if ((seen >> l) & 1u)
-            for (j = n / 8u; j; j--) {
-                uint32_t x = s * n + tb3_u(r) % n;
-                if (x < len && (b[x].flags & TB3_GATE) == TB3_NOTE)
-                    b[x].note = acid_note(g, acid_pick(c, (int32_t)b[x].note - base, x, r));
+        uint32_t l = f[s & 3u], on = 0;
+        uint8_t at[NSTEP];
+        for (i = s * n; i < s * n + n && i < len; i++)
+            if ((b[i].flags & TB3_GATE) == TB3_NOTE)
+                at[on++] = (uint8_t)i;
+        if (((seen >> l) & 1u) && on)
+            for (j = n >= 8u ? n / 8u : n / 4u; j; j--) {
+                uint32_t x = at[tb3_u(r) % on], was = b[x].note;
+                for (i = 0; i < 4u && b[x].note == was; i++)   /* (another note, if the pool has one) */
+                    b[x].note = acid_note(g, acid_pick(c, (int32_t)was - base, x, r));
             }
         seen |= 1u << l;
     }
     turn = 2u + tb3_u(r) % 3u;
     turn = turn > n / 2u ? n / 2u : turn;
     for (i = len - turn; i < len; i++) {
-        if (tb3_u(r) % 100u < g->density) {
+        if (whole) {                                 /* (its rhythm stays the line's) */
+            if ((b[i].flags & TB3_GATE) == TB3_NOTE)
+                b[i].note = acid_note(g, acid_pick(c, (int32_t)b[(i + len - 1u) % len].note - base, i, r));
+        } else if (tb3_u(r) % 100u < acid_odds(c, i % n, g->density)) {
             b[i].flags = TB3_NOTE;
             b[i].note = acid_note(g, acid_pick(c, (int32_t)b[(i + len - 1u) % len].note - base, i, r));
         } else {
             b[i].flags = TB3_REST;
         }
     }
+    if (whole && !model)
+        acid_flags(g, b, len, r);
 }
 static void acid_generate(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len)
 {
@@ -1540,9 +1588,10 @@ static void acid_generate(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len)
 static void acid_mutate(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len, uint32_t *rng)
 {
     acid_t c;
-    uint32_t r = *rng ? *rng : g->seed ? g->seed : 1u, i, f;
+    uint32_t r = *rng ? *rng : g->seed ? g->seed : 1u, i, f, n;
     int32_t base = acid_base(g), prev = 0;
     len = tb3_clampi((int32_t)len, 1, NSTEP);
+    n = g->form && len >= 32u ? len / 4u : len;      /* (the rhythm's start again: acid_form's parts) */
     acid_ctx(g, &c);
     for (i = len; i--;)                              /* (the first step's last note: the line's end) */
         if (tb3_gated(&b[i])) {
@@ -1552,7 +1601,7 @@ static void acid_mutate(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len, uint32_
     for (i = 0; i < len; i++) {
         if (tb3_u(&r) % 100u < tb3_amt(g)) {
             if (tb3_u(&r) & 1u) {                    /* the step */
-                if (tb3_u(&r) % 100u >= g->density) {
+                if (tb3_u(&r) % 100u >= acid_odds(&c, i % n, g->density)) {
                     b[i].flags = TB3_REST;
                 } else {
                     f = TB3_NOTE;

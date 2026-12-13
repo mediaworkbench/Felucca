@@ -22,6 +22,7 @@
  *    most; the cost; the UI (MODEL, the knobs, OCT+ / OCT-), auto MUTATE, a project; the same lines (a hash).
  * 15. the key (this fork): SCL's ROOT and SCL, for TB-3PO's own lines, undo and HIST across keys, an older project's.
  * 16. MUTATE's AMOUNT (25: as before), KEEP on a MUTATE, the ISR's share of AICD's.
+ * 17. ACID's RHYTHMs (each its own count and place, through MUTATEs), FORM from LEN 8 on.
  * 8. what the audit found (B1..B9): automation kept, no note 0, no stray slide, undo's seed, DENS's order, the editor told.
  * Built and run by tests/run_tests.sh (with tests/ref/x0x_tb3po_ref.c, -ffp-contract=off; argv[1] gen_aicd.py's
  * reference, build/host/aicd_ref.txt). */
@@ -3012,9 +3013,102 @@ static int amount(void)
     return bad;
 }
 
+/* 17. ACID's rhythms: each its own count and place, through MUTATEs too; FORM from LEN 8 on */
+static int rhythms(void)
+{
+    static const uint8_t N70[5] = {11, 6, 7, 5, 11};
+    static const uint16_t ON[5] = {0x1111, 0x4444, 0x4949, 0x0101, 0xCCCC};   /* each one's strongest steps */
+    int bad = 0, ok = 1, okm = 1;
+    uint32_t rh, i, j, seed, d;
+    tb3_cfg_t g;
+    tb3_step_t a[NSTEP], b[NSTEP];
+    for (rh = 1; rh <= 5u; rh++) {
+        uint32_t n = 0, str = 0, all = 0, m = 0, mstr = 0, sum = 0;
+        for (i = 0; i < 16u; i++)
+            sum += ACID_CELL[rh - 1u][i];
+        ok &= sum == ACID_CS[rh - 1u] && ACID_CN[rh - 1u] == N70[rh - 1u];
+        for (seed = 1; seed < 400u; seed++) {
+            uint32_t r = 0;
+            g = acid_cfg(seed * 2654435761u | 1u);
+            g.rhythm = (uint8_t)rh;
+            g.ties = 1;
+            for (d = 0; d < 3u; d++) {               /* (70 % last: the line the rest looks at) */
+                static const uint8_t DN[3] = {0, 100, 70};
+                g.density = DN[d];
+                tb3_gen(&g, b, 16);
+                ok &= live_n(b, 16, 0) == (d == 0u ? 1u : d == 1u ? 16u : N70[rh - 1u]);
+            }
+            for (i = 0; i < 16u; i++)
+                if (tb3_gated(&b[i]))
+                    all++, str += (ON[rh - 1u] >> i) & 1u;
+            for (j = 0; j < 32u; j++)
+                tb3_mut(&g, b, 16, &r);
+            for (i = 0; i < 16u; i++)
+                if (tb3_gated(&b[i]))
+                    m++, mstr += (ON[rh - 1u] >> i) & 1u;
+            n++;
+        }
+        printf("rhythm %s: %u.%u notes of 16, on its own steps %u %%; after 32 MUTATEs %u.%u, %u %%\n", N_TB3_RHYTHM[rh], all / n,
+               all * 10u / n % 10u, 100u * str / all, m / n, m * 10u / n % 10u, 100u * mstr / m);
+        okm &= m * 10u >= n * (N70[rh - 1u] * 10u - 12u) && m * 10u <= n * (N70[rh - 1u] * 10u + 12u);
+        if (rh >= 2u && rh <= 3u)
+            ok &= 100u * str / all >= 60u, okm &= 100u * mstr / m >= 50u;
+    }
+    bad += check("rhythm: each its own count at DENS 70 % (SPARSE 5, OFFBEAT 6, 3-3-2 7 of 16), 0 one note, 100 all", ok);
+    bad += check("rhythm: 32 MUTATEs keep its count and its place", okm);
+
+    ok = 1;                                          /* FORM at every LEN: valid, the A again; under 32 the rhythm whole */
+    {
+        static const uint8_t LN[6] = {8, 12, 16, 32, 48, 64};
+        uint32_t on = 0, n = 0, l, f, rep = 0, rt = 0, chg = 0, cn = 0, root = 0, rn = 0;
+        for (l = 0; l < 6u; l++)
+            for (f = 1; f < ACID_NFORM; f++)
+                for (seed = 1; seed < 200u; seed++) {
+                    uint32_t len = LN[l], q = len / 4u, c = 0;
+                    g = acid_cfg(seed * 40503u | 1u);
+                    g.form = (uint8_t)f;
+                    g.rhythm = AR_332;
+                    g.ties = 1;
+                    tb3_gen(&g, a, len);
+                    tb3_gen(&g, b, len);
+                    ok &= !memcmp(a, b, sizeof a) && acid_valid(a, len);
+                    if (len == 16u)
+                        for (i = 0; i < 16u; i++)
+                            if (tb3_gated(&a[i]))
+                                n++, on += (0x4949u >> i) & 1u;
+                    if (len >= 16u && f == 1u) {       /* AAAB: the second A */
+                        for (i = 0; i < q; i++) {
+                            int both = tb3_gated(&a[i]) && tb3_gated(&a[q + i]);
+                            rt += (uint32_t)both;
+                            rep += (uint32_t)(both && a[i].note == a[q + i].note);
+                        }
+                    }
+                    if (len == 16u && f == 4u) {     /* CALL: its first answer's last note that sounds */
+                        for (i = 8; i-- > 6u;)
+                            if (tb3_gated(&a[i])) {
+                                rn++;
+                                root += (a[i].note + 120u - g.root) % 12u == 0u;
+                                break;
+                            }
+                    }
+                    if (len == 64u && f == 1u) {
+                        for (i = 0; i < q; i++)
+                            c += a[i].note != a[q + i].note && tb3_gated(&a[i]);
+                        chg += c >= 1u && c <= 2u;
+                        cn++;
+                    }
+                }
+        printf("form: LEN 16 3-3-2 on its steps %u %%; AAAB's A again: %u %% of its notes; at LEN 64 1..2 notes new in %u %%; CALL's answer ends on the root %u %%\n",
+               100u * on / n, 100u * rep / rt, 100u * chg / cn, 100u * root / rn);
+        ok &= 100u * on / n >= 60u && 100u * rep / rt >= 70u && 100u * chg / cn >= 90u && 100u * root / rn == 100u;
+    }
+    bad += check("form: LEN 8..64 valid and repeatable; LEN 16 keeps 3-3-2, repeats its melody; CALL answers on the root", ok);
+    return bad;
+}
+
 int main(int argc, char **argv)
 {
-    int bad = amount() + scl_key() + pieces() + same_lines() + steps() + ui_tb3() + auto_mutate() + live() + project() + fixes() + workflow() + acid() + aicd_shape() + perf() + linked() + review();
+    int bad = rhythms() + amount() + scl_key() + pieces() + same_lines() + steps() + ui_tb3() + auto_mutate() + live() + project() + fixes() + workflow() + acid() + aicd_shape() + perf() + linked() + review();
 #if AICD_ON
     bad += aicd_model(argc > 1 ? argv[1] : 0) + aicd_draws() + aicd_lines() + aicd_mut() + aicd_ui();
 #else
