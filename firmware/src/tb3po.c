@@ -22,6 +22,7 @@
  * While playing OCT+ / OCT- / SEED / HIST land at the next bar (tb3_next, tb3_commit); a line has a number (SEED, 1..9999).
  * 1.8.2: DENS ACCENT SLIDE OCTS OCTAVE and the key act on the line as it plays, at its next bar (tb3_live, tb3_bar),
  * TEMP / MODE the next line's only; a new line's rests keep notes of their own (tb3_rest_notes: X0X's notes as they are).
+ * This fork: LEN turned up repeats the line into the new steps, not silence (tb3_len); a line edited since stays as it is.
  * This fork: FLAIR too (tb3_reflair: its ratchets and pickups off the line at 0, not only on the next new line).
  *
  * MODE AICD (1.6.2, FELUCCA_AICD): the line from Aicd's model instead (Michael Ganss, github.com/mganss/Aicd, MIT:
@@ -96,6 +97,9 @@ typedef struct {                 /* a track's TB-3PO state that is not stored */
     tb3_knobs_t k0, kapp;        /* the knobs anchor was written with / those last applied */
     uint32_t wrote;              /* tb3_lhash of the steps as TB-3PO last wrote them (else: edited, a new anchor) */
     uint8_t away;                /* the track was on another engine (tb3_poll) */
+    uint8_t llen, lfill, lseen;  /* LEN (tb3_len): the steps that are the line, those up to which it was repeated, LEN as it
+                                  * was looked at last (0: look again); llen 0: not known, LEN */
+    uint8_t bl;                  /* .. line B's llen */
     uint8_t fl;                  /* the FLAIR the steps' ratchets and pickups are at (tb3_reflair) */
     tb3_step_t anchor[NSTEP];    /* the line the live knobs start from (OCT+, OCT-, auto MUTATE, a hand edit) */
 } tb3_rt_t;
@@ -106,6 +110,7 @@ enum { TB3Q_NONE, TB3Q_READY, TB3Q_DONE };
 typedef struct {
     uint8_t state, fresh;        /* fresh: every step written (OCT+, SEED), else only those that differ */
     uint8_t hand;                /* a line played by hand again (HIST): not TB-3PO's own */
+    uint8_t len, fill;           /* its llen, lfill */
     tb3_knobs_t k;               /* the knobs it was made at */
     tb3_step_t line[NSTEP];
 } tb3_next_t;
@@ -117,6 +122,7 @@ typedef struct {
     uint16_t no[TB3_NHIST], live_no;
     uint8_t root[TB3_NHIST + 1u], scale[TB3_NHIST + 1u], own[TB3_NHIST + 1u];   /* each one's key (tb3_rekey), whose it is;
                                   * [TB3_NHIST]: live's */
+    uint8_t len[TB3_NHIST + 1u], fill[TB3_NHIST + 1u];   /* (tb3_rt_t llen, lfill) */
     uint8_t n, head, at;         /* how many, where the next goes, HIST (0: now) */
 } tb3_hist_t;
 static tb3_hist_t tb3_hist[NTRK] __attribute__((section(".pool")));
@@ -1146,12 +1152,84 @@ static void tb3_k0(uint32_t k, const tb3_knobs_t *kn, int fresh)
         rt->k0.slip = rt->k0.plen = 0;
     rt->pending = (uint8_t)(kn->morph || kn->pocket || rt->k0.slip != kn->slip || rt->k0.plen != kn->plen);
 }
+static void tb3_flair(const tb3_cfg_t *g, step_t *s, const tb3_step_t *b, uint32_t i, uint32_t len);
+/* LEN, this fork. Line b, ll steps long and repeated up to lf, repeated up to len. Not (0) if it is longer already, or steps
+ * past lf have notes: a part of it a shorter LEN hides */
+static int tb3_grow(tb3_step_t *b, uint32_t ll, uint32_t lf, uint32_t len)
+{
+    uint32_t i;
+    if (len <= ll || !ll)
+        return 0;
+    for (i = lf; i < NSTEP; i++)
+        if (tb3_gated(&b[i]))
+            return 0;
+    for (i = ll; i < len; i++)
+        b[i] = b[i - ll];
+    return 1;
+}
+/* track t's steps b as a line: its length, how far it is repeated (edited since TB-3PO wrote it: all of LEN is the line) */
+static void tb3_span(const track_t *t, const tb3_step_t *b, uint8_t *ll, uint8_t *lf)
+{
+    const tb3_rt_t *rt = &tb3_rt[trk_index(t)];
+    int ok = rt->have && rt->llen && tb3_lhash(b) == rt->wrote;
+    *ll = ok ? rt->llen : (uint8_t)clamp(t->p[P_SLEN], 1, NSTEP);
+    *lf = ok ? rt->lfill : *ll;
+}
+/* LEN turned (tb3_bar, tb3_poll; not in a song, whose LEN is a slot's): the line TB-3PO wrote, its anchor and line B repeated
+ * into the new steps, those an earlier LEN filled again too (a MUTATE since). Its steps as they are written by a new line:
+ * FLAIR's own there. IRQs off or the audio ISR */
+static void tb3_len(track_t *t)
+{
+    uint32_t k = trk_index(t), len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), i;
+    tb3_rt_t *rt = &tb3_rt[k];
+    tb3_step_t c[NSTEP], b[NSTEP];
+    if (rt->lseen == len && (rt->have || !tb3_cfg[k].own || tb3_cfg[k].morph))
+        return;
+    if (rt->bok)
+        (void)tb3_grow(tb3_b[k], rt->bl, NSTEP, len);
+    if (!tb3_cfg[k].own || (!rt->have && tb3_cfg[k].morph)) {   /* (MORPH's steps are no line A: tb3_live's) */
+        rt->lseen = (uint8_t)len;
+        return;
+    }
+    tb3_read(t->step, c);
+    if (!rt->have) {                                 /* (a load, MODE, an undo: as tb3_live takes them) */
+        memcpy(rt->anchor, c, sizeof c);
+        rt->wrote = tb3_lhash(c);
+        rt->k0 = rt->kapp;
+        rt->have = 1;
+        if (!rt->llen)
+            rt->llen = rt->lfill = (uint8_t)len;
+    } else if (tb3_lhash(c) != rt->wrote) {          /* edited: what played is the line */
+        rt->llen = rt->lfill = rt->lseen ? rt->lseen : (uint8_t)len;
+        rt->lseen = (uint8_t)len;
+        return;
+    }
+    rt->lseen = (uint8_t)len;
+    memcpy(b, c, sizeof b);
+    if (!tb3_grow(b, rt->llen, rt->lfill, len))
+        return;
+    for (i = rt->llen; i < len; i++)
+        if (b[i].note != c[i].note || b[i].flags != c[i].flags) {
+            tb3_put(&t->step[i], &b[i], 1);
+            tb3_flair(&tb3_cfg[k], &t->step[i], b, i, len);
+        }
+    for (i = rt->llen; i < len; i++)
+        rt->anchor[i] = rt->anchor[i - rt->llen];
+    rt->lfill = (uint8_t)(len > rt->lfill ? len : rt->lfill);
+    tb3_read(t->step, c);
+    rt->wrote = tb3_lhash(c);
+    tb3_auto_n++;                                    /* (the screen, the editor) */
+}
 /* the line track k's steps hold (just written) is the anchor, at the knobs now (OCT+ / OCT- / auto MUTATE drew it) */
 static void tb3_anchor(uint32_t k, const step_t *s, int fresh)
 {
     tb3_rt_t *rt = &tb3_rt[k % NTRK];
     tb3_knobs_t kn = tb3_knobs(&tb3_cfg[k % NTRK]);
+    uint8_t len = (uint8_t)clamp(trk[k % NTRK].p[P_SLEN], 1, NSTEP);
     tb3_read(s, rt->anchor);
+    rt->llen = fresh || rt->llen < len ? len : rt->llen;   /* (a MUTATE under a shorter LEN: the steps it hides are still its) */
+    rt->lfill = fresh || rt->lfill < rt->llen ? rt->llen : rt->lfill;
+    rt->lseen = len;
     rt->wrote = tb3_lhash(rt->anchor);
     rt->have = 1;
     rt->varied = 0;
@@ -1187,6 +1265,8 @@ static void tb3_live(track_t *t)
     tb3_fill_rests(tb3_gcfg(k, &tmp), t->step);
     tb3_read(t->step, cur);
     if (!rt->have || tb3_lhash(cur) != rt->wrote) {  /* edited (or loaded): those steps the anchor */
+        if (rt->have || !rt->llen)
+            rt->llen = rt->lfill = (uint8_t)clamp(t->p[P_SLEN], 1, NSTEP);
         memcpy(rt->anchor, cur, sizeof cur);
         rt->k0 = rt->kapp;
         rt->k0.morph = 0;
@@ -1804,6 +1884,7 @@ static void tb3_reflair(const tb3_cfg_t *g, step_t *s, uint32_t len)
 static void tb3_apply(track_t *t, int fresh, uint32_t *rng)
 {
     tb3_step_t b[NSTEP], old[NSTEP];
+    tb3_len(t);
     tb3_key_sync(trk_index(t));
     if (!fresh && tb3_rt[trk_index(t)].pending)
         tb3_live(t);                                 /* (a MUTATE from the line the knobs say) */
@@ -1839,6 +1920,10 @@ static void tb3_commit(track_t *t)
     tb3_anchor(k, t->step, q->fresh);
     tb3_cfg[k].own = !q->hand;
     tb3_k0(k, &q->k, q->fresh);
+    tb3_rt[k].llen = q->len;
+    tb3_rt[k].lfill = q->fill;
+    tb3_rt[k].lseen = 0;                             /* (LEN turned since it was drawn) */
+    tb3_len(t);
     tb3_rt[k].pending |= p;
     q->state = TB3Q_DONE;
     tb3_auto_n++;
@@ -1954,8 +2039,10 @@ static uint32_t tb3_follow(const track_t *t)
  * live knob turned since (not in a song: it waits) */
 static __attribute__((noinline)) void tb3_bar(track_t *t, uint32_t top)
 {
-    if (!chain.running)
+    if (!chain.running) {
+        tb3_len(t);
         tb3_key_sync(trk_index(t));
+    }
     if (!t->seq_idx)
         tb3_pass(t, top);
     if (tb3_cfg[trk_index(t)].rootfol && !chain.running) {   /* ROOT<: its source's coming bar, its lowest note */
@@ -2080,6 +2167,7 @@ static int tb3_unpack(uint32_t k, const uint8_t *pk)
     uint32_t i, seed = 0;
     tb3_hist[k % NTRK].n = tb3_hist[k % NTRK].at = tb3_hist[k % NTRK].head = 0;   /* (another project: not its lines) */
     tb3_rt[k % NTRK].rng = tb3_rt[k % NTRK].passes = tb3_rt[k % NTRK].stale = 0;
+    tb3_rt[k % NTRK].llen = tb3_rt[k % NTRK].lfill = tb3_rt[k % NTRK].lseen = 0;
     tb3_rt[k % NTRK].tw_pos = 0;
     tb3_tw[k % NTRK] = 0;
     if (pk[0] != 'T' || pk[1] != 'B' || pk[2] != '3' || pk[3] != 'P' || pk[4] != TB3_PK_VER) {
@@ -2159,6 +2247,7 @@ static void tb3_reset(void)                           /* power-on: every track X
         tb3_defaults(&tb3_cfg[k], 0);
         tb3_hist[k].n = tb3_hist[k].at = tb3_hist[k].head = 0;
         tb3_rt[k].rng = tb3_rt[k].passes = tb3_rt[k].stale = 0;
+        tb3_rt[k].llen = tb3_rt[k].lfill = tb3_rt[k].lseen = 0;
         tb3_rt[k].tw_pos = 0;
         tb3_tw[k] = 0;
         tb3_rebase(k);

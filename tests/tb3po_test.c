@@ -23,6 +23,7 @@
  * 15. the key (this fork): SCL's ROOT and SCL, for TB-3PO's own lines, undo and HIST across keys, an older project's.
  * 16. MUTATE's AMOUNT (25: as before), KEEP on a MUTATE, the ISR's share of AICD's.
  * 17. ACID's RHYTHMs (each its own count and place, through MUTATEs), FORM from LEN 8 on.
+ * 18. LEN turned up: the line again in the new steps (tb3_len), an edited one left alone.
  * 8. what the audit found (B1..B9): automation kept, no note 0, no stray slide, undo's seed, DENS's order, the editor told.
  * Built and run by tests/run_tests.sh (with tests/ref/x0x_tb3po_ref.c, -ffp-contract=off; argv[1] gen_aicd.py's
  * reference, build/host/aicd_ref.txt). */
@@ -3112,9 +3113,255 @@ static int rhythms(void)
     return bad;
 }
 
+/* 18. LEN turned up: the line again in the new steps; what is not TB-3PO's line stays as it is */
+static track_t *len_track(uint32_t mode, int32_t len)
+{
+    track_t *t;
+    ui_power_on();
+    t = TSEL;
+    set_engine(ENGI_303);
+    t->engine = ENGI_303;
+    eng_mem_claim(t);
+    tb3_cfg[0].mode = (uint8_t)mode;
+    t->p[P_SLEN] = (int16_t)len;
+    press(B_ARP);
+    press(B_OCTUP);
+    frame();
+    return t;
+}
+static void len_set(track_t *t, int32_t len)
+{
+    t->p[P_SLEN] = (int16_t)len;
+    frame();
+}
+static int rep_ok(const track_t *t, uint32_t p, uint32_t len)   /* a line of p steps, again and again up to len, rests after */
+{
+    tb3_step_t b[NSTEP];
+    uint32_t i, n = 0;
+    int ok = 1;
+    tb3_read(t->step, b);
+    for (i = 0; i < NSTEP; i++) {
+        n += i < p && tb3_gated(&b[i]);
+        ok &= i < p || (i < len ? b[i].note == b[i - p].note && b[i].flags == b[i - p].flags : !tb3_gated(&b[i]));
+    }
+    return ok && n;
+}
+static int len_fill(void)
+{
+    static const uint8_t MODES[3] = {TB3_TB3PO, TB3_ACID, AICD_ON ? TB3_AICD : TB3_ACID};
+    int bad = 0, ok = 1, l;
+    uint32_t i, m, b;
+    track_t *t;
+    tb3_step_t a[NSTEP], c[NSTEP], d[NSTEP];
+    step_t st[NSTEP], raw[NSTEP];
+
+    for (m = 0; m < 3u; m++) {
+        t = len_track(MODES[m], 16);
+        tb3_read(t->step, a);
+        ok &= rep_ok(t, 16, 16);
+        len_set(t, 32);
+        tb3_read(t->step, c);
+        ok &= rep_ok(t, 16, 32) && !memcmp(a, c, 16u * sizeof *a) && tb3_lhash(c) == tb3_rt[0].wrote && tb3_cfg[0].own;
+        len_set(t, 64);
+        ok &= rep_ok(t, 16, 64);
+        memcpy(st, t->step, sizeof st);
+        len_set(t, 16);
+        ok &= !memcmp(st, t->step, sizeof st);       /* (shorter: nothing lost) */
+        len_set(t, 64);
+        ok &= !memcmp(st, t->step, sizeof st);
+        tb3_read(t->step, c);
+        turn(EN_K1, -20);                            /* a live knob and back: the filled line */
+        frame();
+        tb3_read(t->step, d);
+        ok &= memcmp(c, d, sizeof c) != 0;
+        turn(EN_K1, 20);
+        frame();
+        if (tb3_knobs(&tb3_cfg[0]).dens == tb3_rt[0].k0.dens) {
+            tb3_read(t->step, d);
+            ok &= !memcmp(c, d, sizeof c);
+        }
+        t = len_track(MODES[m], 16);                 /* a step at a time, as the knob goes; an odd LEN */
+        for (l = 17; l <= 45; l++)
+            len_set(t, l);
+        ok &= rep_ok(t, 16, 45);
+        t = len_track(MODES[m], 12);
+        len_set(t, 32);
+        ok &= rep_ok(t, 12, 32);
+    }
+    bad += check("len: LEN up repeats the line (16 to 32, 64, a step at a time, 12), down and up again, DENS and back", ok);
+
+    t = len_track(TB3_TB3PO, 16);                    /* a MUTATE in between */
+    tb3_cfg[0].mamt = 100;
+    len_set(t, 32);
+    len_set(t, 16);
+    tb3_read(t->step, a);
+    press(B_OCTDN);
+    frame();
+    tb3_read(t->step, c);
+    ok = memcmp(a, c, 16u * sizeof *a) != 0;
+    len_set(t, 32);
+    ok &= rep_ok(t, 16, 32);
+    press(B_OCTDN);                                  /* at 32: a line of 32 now, all of it kept */
+    frame();
+    tb3_read(t->step, a);
+    ok &= memcmp(a, a + 16, 16u * sizeof *a) != 0;
+    len_set(t, 16);
+    press(B_OCTDN);
+    frame();
+    len_set(t, 32);
+    tb3_read(t->step, c);
+    ok &= !memcmp(a + 16, c + 16, 16u * sizeof *a);
+    len_set(t, 64);
+    tb3_read(t->step, c);
+    ok &= !memcmp(c, c + 32, 32u * sizeof *c);
+    bad += check("len: 16, 32, 16, OCT-, 32: the line of now again; a MUTATE at 32: its own 32 steps, kept under LEN 16", ok);
+
+    t = len_track(TB3_ACID, 16);                     /* edited: left alone */
+    t->step[3].note[0] = 50, t->step[3].n = 1, t->step[3].time = ST_NOTE, t->step[3].flags = 0;
+    memcpy(st, t->step, sizeof st);
+    len_set(t, 32);
+    ok = !memcmp(st, t->step, sizeof st);
+    t = len_track(TB3_ACID, 16);
+    len_set(t, 32);
+    t->step[20].note[0] = 51, t->step[20].n = 1, t->step[20].time = ST_NOTE, t->step[20].flags = 0;
+    tb3_read(t->step, a);
+    len_set(t, 16);
+    press(B_OCTDN);
+    frame();
+    len_set(t, 32);
+    tb3_read(t->step, c);
+    ok &= !memcmp(a + 16, c + 16, 16u * sizeof *a);
+    t = len_track(TB3_ACID, 16);                     /* DOUBLE: as it makes them */
+    (void)tl_double(t, 16);
+    memcpy(st, t->step, sizeof st);
+    frame();
+    ok &= !memcmp(st, t->step, sizeof st) && t->p[P_SLEN] == 32;
+    t = len_track(TB3_ACID, 16);                     /* a phrase; notes by hand past LEN */
+    pat_load(t, 0);
+    frame();
+    t->p[P_SLEN] = 8;
+    frame();
+    memcpy(st, t->step, sizeof st);
+    len_set(t, 64);
+    ok &= !memcmp(st, t->step, sizeof st);
+    ui_power_on();
+    t = TSEL;
+    set_engine(ENGI_303);
+    t->p[P_SLEN] = 16;
+    scl_test_line(t);
+    t->step[40] = t->step[0];
+    press(B_ARP);
+    press(B_OCTDN);
+    frame();
+    memcpy(st, t->step, sizeof st);
+    ok &= tb3_cfg[0].own && st[40].time == ST_NOTE;
+    len_set(t, 64);
+    ok &= !memcmp(st, t->step, sizeof st);
+    bad += check("len: an edited line, DOUBLE, a phrase and notes a shorter LEN hides are left as they are", ok);
+
+    t = len_track(TB3_TB3PO, 16);                    /* playing: an OCT+ waiting for its bar, LEN turned meanwhile */
+    song.playing = 1;
+    seq_start();
+    for (b = 0; b < 40000u && t->seq_idx != 3u; b++)
+        seq_tick(t, CTL);
+    press(B_OCTUP);
+    len_set(t, 32);
+    ok = rep_ok(t, 16, 32);
+    tb3_read(t->step, a);
+    for (b = 0; b < 40000u && t->seq_idx != 16u; b++)
+        seq_tick(t, CTL);
+    tb3_read(t->step, c);                            /* (at once, not at the main loop's next turn) */
+    ok &= t->seq_idx == 16u && rep_ok(t, 16, 32) && memcmp(a, c, sizeof a);
+    frame();
+    tb3_read(t->step, d);
+    ok &= !memcmp(c, d, sizeof c);
+    chain.running = 1;                               /* a song: its LEN is a slot's */
+    len_set(t, 64);
+    for (b = 0; b < 3000u; b++)
+        seq_tick(t, CTL);
+    tb3_read(t->step, d);
+    ok &= !memcmp(c, d, sizeof c);
+    t->p[P_SLEN] = 32;
+    chain.running = 0;
+    song.playing = 0;
+    frame();
+    tb3_read(t->step, d);
+    ok &= !memcmp(c, d, sizeof c);
+    bad += check("len: playing, a new line lands repeated though LEN was turned after it was drawn; a song leaves it", ok);
+
+    t = len_track(TB3_TB3PO, 16);                    /* undo, HIST, A <> B, a project */
+    tb3_read(t->step, a);
+    len_set(t, 32);
+    press(B_OCTUP);
+    frame();
+    ok = !rep_ok(t, 16, 32);
+    hold(B_SAVE);
+    frame();
+    ok &= rep_ok(t, 16, 32);
+    len_set(t, 64);
+    ok &= rep_ok(t, 16, 64);
+    len_set(t, 16);
+    press(B_OCTUP);
+    len_set(t, 32);
+    press(B_ARP);
+    press(B_ARP);
+    turn(EN_K3, 1);                                  /* (it was repeated to 64: those steps too) */
+    frame();
+    tb3_read(t->step, c);
+    ok &= tb3_hist[0].at == 1u && rep_ok(t, 16, 64) && !memcmp(a, c, 16u * sizeof *a);
+    turn(EN_K3, -1);
+    frame();
+    ok &= tb3_hist[0].at == 0u && rep_ok(t, 16, 32);
+    bad += check("len: undo and HIST: the line as long as it was, repeated to LEN", ok);
+
+    t = len_track(TB3_TB3PO, 16);
+    tb3_read(t->step, a);
+    tb3_b_make(0);
+    memcpy(d, tb3_b[0], sizeof d);
+    len_set(t, 32);
+    ok = !memcmp(tb3_b[0], d, 16u * sizeof *d) && !memcmp(tb3_b[0] + 16, d, 16u * sizeof *d);
+    tb3_ab(t, 0);
+    frame();
+    tb3_read(t->step, c);
+    ok &= rep_ok(t, 16, 32) && !memcmp(c, d, 16u * sizeof *d);
+    len_set(t, 64);
+    ok &= rep_ok(t, 16, 64) && !memcmp(tb3_b[0] + 48, a, 16u * sizeof *a);
+    tb3_ab(t, 0);
+    frame();
+    tb3_read(t->step, c);
+    ok &= rep_ok(t, 16, 64) && !memcmp(c, a, 16u * sizeof *a);
+    bad += check("len: line B repeated as A, A <> B at any LEN", ok);
+
+    {
+        uint8_t pk[FM6_PACKED];
+        t = len_track(TB3_ACID, 16);
+        tb3_pack(0, pk);
+        memcpy(raw, t->step, sizeof raw);
+        ok = tb3_unpack(0, pk) && tb3_cfg[0].own;
+        frame();
+        ok &= !memcmp(raw, t->step, sizeof raw);
+        len_set(t, 32);
+        ok &= rep_ok(t, 16, 32);
+        tb3_cfg[0].flair = 100;                      /* FLAIR: the new steps' own, none past LEN; off again: none left */
+        tb3_rt[0].pending = 1;
+        frame();
+        len_set(t, 64);
+        for (i = m = 0; i < NSTEP; i++)
+            m += (step_ratchet(&t->step[i]) > 1u || t->step[i].probability) && i >= 32u;
+        ok &= m > 0u;
+        tb3_cfg[0].flair = 0;
+        tb3_rt[0].pending = 1;
+        frame();
+        for (i = 0; i < NSTEP; i++)
+            ok &= step_ratchet(&t->step[i]) == 1u && !t->step[i].probability;
+        bad += check("len: after a project's load too; FLAIR in the new steps, gone with it", ok);
+    }
+    return bad;
+}
+
 int main(int argc, char **argv)
 {
-    int bad = rhythms() + amount() + scl_key() + pieces() + same_lines() + steps() + ui_tb3() + auto_mutate() + live() + project() + fixes() + workflow() + acid() + aicd_shape() + perf() + linked() + review();
+    int bad = len_fill() + rhythms() + amount() + scl_key() + pieces() + same_lines() + steps() + ui_tb3() + auto_mutate() + live() + project() + fixes() + workflow() + acid() + aicd_shape() + perf() + linked() + review();
 #if AICD_ON
     bad += aicd_model(argc > 1 ? argv[1] : 0) + aicd_draws() + aicd_lines() + aicd_mut() + aicd_ui();
 #else

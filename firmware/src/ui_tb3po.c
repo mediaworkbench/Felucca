@@ -204,7 +204,8 @@ static const param_desc_t *tb3_desc(const page_t *pg, uint32_t slot, int16_t **v
 
 /* the line into the track: while playing at the next bar (tb3_next, tb3_bar), else now, a step at a time with IRQs off
  * (TIMER5 serves USB audio), as DrumBrain's */
-static void tb3_emit(track_t *t, const tb3_step_t *line, int fresh, int hand)   /* (hand: HIST, a line played by hand) */
+static void tb3_emit(track_t *t, const tb3_step_t *line, int fresh, int hand, uint32_t ll, uint32_t lf)   /* (hand: HIST, a line
+                                                        * played by hand; ll, lf: tb3_span's) */
 {
     uint32_t k = trk_index(t), i;
     tb3_step_t old[NSTEP];
@@ -214,6 +215,8 @@ static void tb3_emit(track_t *t, const tb3_step_t *line, int fresh, int hand)   
         memcpy(q->line, line, sizeof q->line);
         q->fresh = (uint8_t)fresh;
         q->hand = (uint8_t)hand;
+        q->len = (uint8_t)ll;
+        q->fill = (uint8_t)lf;
         q->k = tb3_knobs(&tb3_cfg[k]);
         q->state = TB3Q_READY;
         fm1_irq_on();
@@ -231,6 +234,10 @@ static void tb3_emit(track_t *t, const tb3_step_t *line, int fresh, int hand)   
     fm1_irq_off();
     tb3_anchor(k, t->step, fresh);
     tb3_cfg[k].own = !hand;
+    tb3_rt[k].llen = (uint8_t)ll;
+    tb3_rt[k].lfill = (uint8_t)lf;
+    tb3_rt[k].lseen = 0;
+    tb3_len(t);                                        /* (HIST, A <> B: a line from a shorter LEN) */
     if (tb3_rt[k].pending && !chain_busy())
         tb3_live(t);                                   /* (MORPH POCKET SLIP still to come: at once, as a knob's) */
     fm1_irq_on();
@@ -264,6 +271,7 @@ static void tb3_begin(track_t *t, int gesture)
         tb3_hist_t *h = &tb3_hist[k];
         fm1_irq_off();
         tb3_read(t->step, h->line[h->head]);
+        tb3_span(t, h->line[h->head], &h->len[h->head], &h->fill[h->head]);
         fm1_irq_on();
         h->seed[h->head] = tb3_cfg[k].seed;
         h->no[h->head] = tb3_cfg[k].line;
@@ -281,7 +289,9 @@ static void tb3_prep(track_t *t, int fresh, uint32_t *rng)
 {
     uint32_t k = trk_index(t);
     tb3_step_t line[NSTEP], old[NSTEP];
+    uint8_t len = (uint8_t)clamp(t->p[P_SLEN], 1, NSTEP), ll, lf;
     fm1_irq_off();
+    tb3_len(t);
     tb3_key_sync(k);
     if (fresh)
         tb3_rt[k].pending = 0;                         /* (the new line is drawn at the knobs) */
@@ -291,13 +301,20 @@ static void tb3_prep(track_t *t, int fresh, uint32_t *rng)
         tb3_cfg_t tmp;
         tb3_fill_rests(tb3_gcfg(k, &tmp), t->step);
     }
-    if (tb3_next[k].state == TB3Q_READY)
+    if (tb3_next[k].state == TB3Q_READY) {
         memcpy(old, tb3_next[k].line, sizeof old);
-    else
+        ll = tb3_next[k].len;
+        lf = tb3_next[k].fill;
+        (void)tb3_grow(old, ll, lf, len);
+    } else {
         tb3_read(t->step, old);
+        tb3_span(t, old, &ll, &lf);
+    }
     fm1_irq_on();
+    ll = fresh || ll < len ? len : ll;                 /* (as tb3_anchor) */
+    lf = fresh || lf < ll ? ll : lf;
     tb3_line(t, old, line, fresh, rng);                /* (IRQs on: AICD's takes under a ms) */
-    tb3_emit(t, line, fresh, 0);
+    tb3_emit(t, line, fresh, 0, ll, lf);
 }
 static void tb3_make(track_t *t, int fresh)
 {
@@ -350,13 +367,15 @@ static void tb3_b_make(uint32_t k)
     fm1_irq_off();
     memcpy(tb3_b[k], b, sizeof b);
     tb3_rt[k].kb = tb3_knobs(&tb3_cfg[k]);
+    tb3_rt[k].bl = (uint8_t)clamp(trk[k].p[P_SLEN], 1, NSTEP);
     tb3_rt[k].bok = 1;
     fm1_irq_on();
 }
 /* PLAY's OCT+: a new line B; OCT-: A and B change places */
 static void tb3_ab(track_t *t, uint32_t fresh)
 {
-    uint32_t k = trk_index(t), x;
+    uint32_t k = trk_index(t), x, bl;
+    uint8_t ll, lf;
     tb3_step_t line[NSTEP];
     if (fresh) {
         tb3_cfg[k].seed_b = tb3_new_seed(fm1_ms ^ (ui.frame << 7));
@@ -369,11 +388,15 @@ static void tb3_ab(track_t *t, uint32_t fresh)
         tb3_b_make(k);
     tb3_begin(t, 0);
     memcpy(line, tb3_b[k], sizeof line);
+    bl = tb3_rt[k].bl;
     fm1_irq_off();
+    tb3_read(t->step, tb3_b[k]);
+    tb3_span(t, tb3_b[k], &ll, &lf);
     if (tb3_rt[k].have)
         memcpy(tb3_b[k], tb3_rt[k].anchor, sizeof line);
-    else
-        tb3_read(t->step, tb3_b[k]);
+    for (; lf < NSTEP && !tb3_gated(&tb3_b[k][lf]); lf++)
+        ;
+    tb3_rt[k].bl = lf < NSTEP ? NSTEP : ll;            /* (steps a shorter LEN hides: all of it is the line) */
     tb3_rt[k].kb = tb3_rt[k].k0;
     x = tb3_cfg[k].seed;
     tb3_cfg[k].seed = tb3_cfg[k].seed_b;
@@ -381,7 +404,7 @@ static void tb3_ab(track_t *t, uint32_t fresh)
     tb3_cfg[k].line = 0;                               /* (B has no number: the header shows its seed; HIST keeps A's) */
     tb3_rt[k].pending = 0;
     fm1_irq_on();
-    tb3_emit(t, line, 1, 0);
+    tb3_emit(t, line, 1, 0, bl, NSTEP);
     ui_message("A <> B");
 }
 
@@ -395,6 +418,7 @@ static void tb3_hist_go(track_t *t, uint32_t to)
     if (!h->at) {
         fm1_irq_off();
         tb3_read(t->step, h->live);
+        tb3_span(t, h->live, &h->len[e], &h->fill[e]);
         fm1_irq_on();
         h->live_seed = tb3_cfg[k].seed;
         h->live_no = tb3_cfg[k].line;
@@ -418,7 +442,7 @@ static void tb3_hist_go(track_t *t, uint32_t to)
     fm1_irq_off();
     tb3_rt[k].pending = 0;
     fm1_irq_on();
-    tb3_emit(t, l, 0, !h->own[e]);
+    tb3_emit(t, l, 0, !h->own[e], h->len[e], h->fill[e]);
 }
 
 static void tb3_knob(uint32_t slot, int32_t steps)   /* (ui_input.c edit_param) */
@@ -573,6 +597,11 @@ static void tb3_poll(void)
                 if (tb3_cfg[k].rootfol && tb3_rt[k].fol >= 12u)   /* (a project just loaded: ROOT<'s source as it stands) */
                     tb3_rt[k].fol = (uint8_t)tb3_follow(&trk[k]);
                 tb3_key_sync(k);
+            }
+            if (!chain_busy()) {
+                fm1_irq_off();
+                tb3_len(&trk[k]);                      /* (LEN turned up: the line goes on in the new steps) */
+                fm1_irq_on();
             }
         }
         if (!song.playing || !tb3_cfg[k].twist || trk[k].eng_req % NENGINES != ENGI_303)

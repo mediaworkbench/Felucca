@@ -917,6 +917,7 @@ static struct {
     uint16_t tb3_line;
     uint8_t tb3_stale;
     uint8_t tb3_own, tb3_root, tb3_scale;   /* UNDO_PAT: whether the steps were TB-3PO's, the key they were in (undo_key_take) */
+    uint8_t tb3_len, tb3_fill;              /* .. and how long the line (tb3_span) */
 } undo __attribute__((section(".pool")));   /* (main loop only: off the audio code's .bss) */
 static uint8_t undo_depth;       /* loads nest (an engine jump loads its first preset): the outer one counts;
                                   * felucca_init / project_load raise it to take no copy at all */
@@ -1017,6 +1018,11 @@ static void undo_key_take(uint32_t i)               /* .. into the copy of track
     undo.tb3_own = tb3_cfg[i].own;
     undo.tb3_root = tb3_rt[i].kapp.root;
     undo.tb3_scale = tb3_rt[i].kapp.scale;
+    {
+        tb3_step_t b[NSTEP];
+        tb3_read(trk[i].step, b);
+        tb3_span(&trk[i], b, &undo.tb3_len, &undo.tb3_fill);
+    }
 }
 static void load_begin(track_t *t, uint32_t what)
 {
@@ -1164,6 +1170,8 @@ static void undo_swap(void)
             }
     }
     if (undo.what & UNDO_PAT) {
+        tb3_step_t ln[NSTEP];
+        uint8_t ll, lf;
         uint32_t ps = pat_sig[trk_index(t)];
         uint8_t pn = pat_last[trk_index(t)];
         pat_sig[trk_index(t)] = undo.pat;
@@ -1176,6 +1184,8 @@ static void undo_swap(void)
         pat_from_h[trk_index(t)] = undo.from_h;
         undo.from = pn;
         undo.from_h = ps;
+        tb3_read(t->step, ln);
+        tb3_span(t, ln, &ll, &lf);                /* (TB-3PO: how long the line is, before its LEN and steps go) */
         for (i = P_SLEN; i <= P_SGATE; i++) {
             int16_t v = t->p[i];
             t->p[i] = undo.p[i];
@@ -1196,6 +1206,14 @@ static void undo_swap(void)
             undo.tb3_own = ow;
             undo.tb3_root = ro;
             undo.tb3_scale = sc;
+            tb3_rt[tr].llen = undo.tb3_len;
+            tb3_rt[tr].lfill = undo.tb3_fill;
+            tb3_rt[tr].lseen = 0;                 /* (tb3_len: these steps the line, unless it wrote them last) */
+            undo.tb3_len = ll;
+            undo.tb3_fill = lf;
+            tb3_read(t->step, ln);
+            if (tb3_lhash(ln) != tb3_rt[tr].wrote)
+                tb3_rt[tr].have = 0;
         }
     }
     fm1_irq_on();
