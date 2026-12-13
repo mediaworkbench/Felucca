@@ -31,8 +31,7 @@
  * of the steps that are notes and of the notes accented / sliding (defaults 90 / 35 / 32: the model's own): they bias
  * the model's choices where it has some (aicd_bias), and a new line is then fitted to them exactly (aicd_fit: random
  * steps turned on or off). SCL's scale biases too, and what is off it moves to the nearest degree (aicd_snap; CHR:
- * neither), TEMP sharpens (< 100 %) or flattens (> 100 %) the odds;
- * ROOT and OCTAVE transpose (its C on the root); OCTS is TB-3PO's. A MUTATE draws a run of the line (AMOUNT % of it: a
+ * neither), TEMP sharpens (< 100 %) or flattens (> 100 %) the odds; ROOT and OCTAVE transpose (its C on the root); OCTS is TB-3PO's. A MUTATE draws a run of the line (AMOUNT % of it: a
  * quarter) on from the two steps before it, biased but not fitted (the rest of the line stays). SHAPE: JOIN steers
  * round the pattern ends inside a line (a MUTATE rejoins the line), BEST the highest scoring of 2..8 draws (aicd_line). */
 #define TB3_NSCALES 16            /* SCL's (N_SCALE, SCALE_MASK), by its index */

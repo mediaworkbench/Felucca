@@ -107,8 +107,10 @@ Upstream's ADPCM (`eng_adpcm.c`, upstream's engine 14) is in the tree but has no
 Engine numbers are append-only (SLICE 13, DCO 14, 303 15, S1VAV 16); `NENGINES` is 17 in every build: a build without SLICE,
 with `FELUCCA_303=0`, `FELUCCA_S1V=0` or `FELUCCA_FM4=1` reserves its slot instead (`engines.c` `eng_ok` / `eng_stored_ok`), and
 the EDIT layer has keys for at most 15 engines plus INIT (`ui_layer.c` `LY_INIT < 16`; CLEAN INIT is the INIT dialog's
-KNOB 1). On a 303 track ARP opens TB-3PO (`ui_tb3po.c`: GENERATE / SCALE, OCT+ a new line, OCT- a MUTATE) instead of
-the arpeggiator (`seq.c` `arp_mode`); a project keeps its settings in that track's FM6 area (`tb3po.c` `tb3_pack`). Its
+KNOB 1). On a 303 track ARP opens TB-3PO (`ui_tb3po.c`: GENERATE / MUTATE, OCT+ a new line, OCT- a MUTATE) instead of
+the arpeggiator (`seq.c` `arp_mode`); a project keeps its settings in that track's FM6 area (`tb3po.c` `tb3_pack`). Its key is
+the track's SCL page (`tb3_keyof`, `tb3_gcfg`: draw lines with that copy, never with `tb3_cfg[k]`); steps it wrote (`own`) follow
+SCL at the next bar and repeat when LEN goes up (`tb3_len`), steps played by hand stay. Its
 MODEL page's MODE AICD (`FELUCCA_AICD`) draws lines from Aicd's model (`assets/aicd/lm.js`, MIT, as it is; tables from
 `tools/gen_aicd.py`); TB-3PO's own lines stay X0X's exactly.
 S1VAV (`eng_s1v.c`, `s1v_dsp.c`, S1Vave's voice, integer; pages `ui_s1v.c`) keeps its wave, CHOP masks and switches in ids

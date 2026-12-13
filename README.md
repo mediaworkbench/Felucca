@@ -108,21 +108,34 @@ you can edit them by hand like any other, and the track's automation is kept.
 
 1. Pick the 303 engine on a track and press **ARP**: the GENERATE page opens.
 2. Press **OCT+** for a new line ("NEW LINE 4711": every line has a number). Press **OCT-** to mutate it (about a quarter
-   of the steps change).
+   of the steps change; AMOUNT sets how many).
 3. Press **PLAY** and turn the knobs: DENS, ACCENT, SLIDE and the others change the line from its next bar. Turned back,
    they give you the same line again.
-4. Press **ARP** again to step through the pages. **SAVE** held undoes the last OCT+ / OCT-.
+4. Choose the key on the track's **SCL** page: the line follows its ROOT and SCL from the next bar.
+5. Press **ARP** again to step through the pages. **SAVE** held undoes the last OCT+ / OCT-.
 
 While playing, OCT+ and OCT- land on the next bar, so the change is always in time. In a song they are refused
 (STOP TO EDIT): there the steps belong to the song's slots. Everything except the line history is saved with the
 project.
+
+### Key and length
+
+The generators have no key of their own: they use the track's ROOT and SCL (**SCL** page), all 16 scales. Turn them and
+the line moves to the new key at its next bar, each note to the nearest one of the scale; turn them back and the line is
+back. The page header shows the key in use. A new track is on C CHR: CHR (all notes) means MIN to TB-3PO and ACID, and no
+scale to AICD. The roots C to D# lie above E to B, not below, so a line never gets too low to hear. A line you played or
+recorded yourself is not moved, until you turn one of the live knobs on it or mutate it.
+
+Turn LEN up and the line repeats into the new steps. Lines you edited by hand stay as they are (SEQ TOOLS' DOUBLE repeats
+those).
 
 ### The three generators (MODEL > MODE)
 
 - **TB-3PO**: X0X's generator, ported note for note (from the Phazerville Hemisphere Suite's TB_3PO applet). Random
   notes of the scale, the root often on the beat. Quick and wild.
 - **AICD**: lines from [Aicd](https://github.com/mganss/Aicd)'s model (Michael Ganss, MIT), learned from many ABL3 acid
-  patterns: each step follows the two before it as it did there. Sounds the most like real acid lines.
+  patterns: each step follows the two before it as it did there. Sounds the most like real acid lines. With a scale on
+  the SCL page every note is on it; with CHR the notes are the model's own.
 - **ACID**: a generator made for this fork. It writes a line the way a player would: a few notes (the root, the fifth,
   then the scale's), each next note by its step from the last as often as in real acid lines, a rhythm from a pattern
   cell, accents in runs, slides towards the root, held notes (ties) and, if you like, a song form (AAAB and so on).
@@ -143,14 +156,14 @@ next OCT+ / OCT-: the footer's NEW LINE gets a star until you press it.
 | SLIDE | live. How many notes slide into the next one. |
 | OCTS | live. The octave range, 1..3 (TB-3PO, ACID). In AICD this knob is TEMP (next): below 100 % the likelier lines, above it the rarer ones. |
 
-**SCALE**
+**MUTATE**
 
 | Knob | What it does |
 |---|---|
-| ROOT | live. The key. |
-| SCALE | live. MIN, PHRY, HARM, MPEN, DOR, MAJ, PDOM (Phrygian dominant), BLUE, LOCR (Locrian), DARK (1, b2, b5). Notes move to the nearest note of the new scale. In AICD it starts at CHRO (no scale). |
 | OCTAVE | live. The octave of the root. |
 | MUTATE | Auto MUTATE while playing: every 1..16 passes of the line, or OFF. |
+| AMOUNT | How much a MUTATE changes, OCT- and auto: 5..100 % of the steps (25 to start with). |
+| M.TYPE | How auto MUTATE changes the line: DRIFT (it keeps changing), VARY (a variation for one pass, then the line comes back), TURN (only the last 4 steps change, whatever AMOUNT says). |
 
 **MODEL**
 
@@ -159,7 +172,7 @@ next OCT+ / OCT-: the footer's NEW LINE gets a star until you press it.
 | MODE | next. TB-3PO, AICD or ACID. |
 | SEED | The line's number, 1..9999 (0: a line without one). Turn it to dial any line; note the number of one you like to get it back later. The same number gives the same line with the same settings (MODE, SHAPE, KEEP and ANSWER included). |
 | HIST | Steps back through the last 8 lines (0 = the current one). Not saved with the project. |
-| KEEP | For OCT+: OFF, NOTES (the new line plays the old notes in a new rhythm) or RHYTHM (new notes over the old rhythm). |
+| KEEP | OFF, NOTES (a new line plays the old notes in a new rhythm) or RHYTHM (new notes over the old rhythm). A MUTATE keeps them too: NOTES changes only the rhythm, accents and slides, RHYTHM only the notes. |
 
 **SHAPE** (ACID)
 
@@ -167,7 +180,7 @@ next OCT+ / OCT-: the footer's NEW LINE gets a star until you press it.
 |---|---|
 | STYLE | next. AUTO, ROLLING, STAB, HYPNOTIC, TRANCE, DUB: sets NOTES, RHYTHM and TIES while those are on AUTO. |
 | NOTES | next. How many different notes the line uses: AUTO (3..5) or 1..7. Few notes sound hypnotic. |
-| RHYTHM | next. AUTO, 16THS, OFFBEAT, 3-3-2, SPARSE, ROLL, or MODEL (AICD's rhythm under ACID's notes). |
+| RHYTHM | next. AUTO, 16THS, OFFBEAT, 3-3-2, SPARSE, ROLL, or MODEL (AICD's rhythm under ACID's notes). Each has its own number of notes: at DENS 70 % 16THS and ROLL play 11 of 16 steps, 3-3-2 7, OFFBEAT 6, SPARSE 5; DENS goes down to none and up to all from there. |
 | TIES | next. How many notes are held over into the next step: AUTO or 0..100 %. |
 
 **SHAPE** (AICD)
@@ -181,7 +194,7 @@ next OCT+ / OCT-: the footer's NEW LINE gets a star until you press it.
 
 | Knob | What it does |
 |---|---|
-| FORM | next (ACID only). The line in four parts: AAAB, AABA, ABAC, or CALL (a phrase and its answer). A repeated A changes a note or two, and the end gets a turnaround. Needs LEN 8 or more. |
+| FORM | next (ACID only). The line in four parts: AAAB, AABA, ABAC, or CALL (a phrase and its answer). A repeated A changes a note or two, and the end gets a turnaround. Needs LEN 8 or more; below 32 the parts repeat the melody over one rhythm. |
 | FLAIR | live. Adds ratchets (x2, x3) and pickups that play every 4th pass, on weak steps of the line. 0 takes them off again. |
 | TWIST | Opens the filter in an arc over T.BARS bars, a little more on runs of accents. 0 = off. |
 | T.BARS | The length of TWIST's arc, 1..16 bars. |
@@ -193,7 +206,6 @@ next OCT+ / OCT-: the footer's NEW LINE gets a star until you press it.
 | MORPH | live. Moves the line step by step from line A (yours) to a second line B, 0..100 %. |
 | SLIP | live. Shifts the notes against the rhythm (the rhythm stays, the melody slides along it), 0..15. |
 | P.LEN | live. Cycles only the first 1..16 notes over the rhythm, like a real 303's separate pitch and time lists. OFF = all. |
-| M.TYPE | How auto MUTATE changes the line: DRIFT (it keeps changing), VARY (a variation for one pass, then the line comes back), TURN (only the last 4 steps change). |
 
 On PLAY, **OCT+** draws a new line B and **OCT-** swaps A and B.
 
@@ -203,8 +215,8 @@ On PLAY, **OCT+** draws a new line B and **OCT-** swaps A and B.
 |---|---|
 | POCKET | live. Fits the bass around the first DRUM track's kick: DODGE (no note on a kick), LOCK (a note on every kick) or AFTER (no note on a kick, one right after it). Follows the drums as you edit them. |
 | ANSWER | next. Against the other 303 track: REST (play where it rests), 3RD, 5TH or OCT (its rhythm, the notes a third / fifth / octave up). Its rhythm replaces KEEP's. |
-| ROOT< | live. The root follows a track's lowest note, bar by bar: T1..T4 (a chord or pad track), or OFF. The saved ROOT stays. |
-| KEYS | What the keys do on this track: PLAY (play notes as usual), ROOT (a key sets the root, at the next bar) or POOL (the keys held are ACID's notes for the next line). With ROOT or POOL the keys make no sound. |
+| ROOT< | live. The root follows a track's lowest note, bar by bar: T1..T4 (a chord or pad track), or OFF. The ROOT on the SCL page stays, and so does its scale. |
+| KEYS | What the keys do on this track: PLAY (play notes as usual), ROOT (a key sets the SCL page's ROOT, the line follows at the next bar) or POOL (the keys held are ACID's notes for the next line). With ROOT or POOL the keys make no sound. |
 
 On LINK, **OCT+** rolls a new drum pattern on the first DRUM track (DrumBrain) and a new bass line around its kick at the
 same time ("NEW GROOVE"). SAVE held then undoes the bass only.
@@ -225,6 +237,10 @@ same time ("NEW GROOVE"). SAVE held then undoes the bass only.
 - SLIP, P.LEN and POCKET work on the line as it is. After a MUTATE or a hand edit, turning them back does not always
   restore the line exactly.
 - Undo does not cover the drums from LINK's OCT+.
+- A song's slots keep the key and length they were saved with; the SCL page moves the pattern you work on.
+- Projects from before the key moved to the SCL page: if a track's SCL page is still on C CHR, the line's old ROOT and SCALE
+  go there (PDOM becomes PHRY, DARK becomes LOC). Lines already in the steps do not change. The same line number gives
+  another line than before in ACID.
 - Older firmware loads a project with ACID as AICD and ignores the new settings.
 
 ## AI disclaimer

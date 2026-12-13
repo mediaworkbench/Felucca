@@ -866,9 +866,12 @@ unchanged; the settings record stays PER5 (its favourites already have engine 15
   SLIDE, SCALE (bytes 18..25); then at byte 26 a 1 and the extended settings, 0 = off / auto in each: 27 KEEP, 28 STYLE,
   29 NOTES, 30 RHYTHM, 31 TIES, 32 JOIN, 33 BEST, 34 FORM, 35 FLAIR, 36 TWIST, 37 T.BARS, 38 MORPH, 39 SLIP, 40 P.LEN,
   41 M.TYPE, 42 POCKET, 43 ANSWER, 44 ROOT<, 45 KEYS, 46..50 line B's seed, 51..52 the note pool (12 bits), 53..54 the
-  line's number (SEED, 1..9999); zeros (every byte 0..127, as the format asks). Firmware before MODE ACID reads its
-  part only (to byte 25) and clamps MODE 2 to AICD. SCALE reaches 9 (PDOM BLUE LOCR DARK
-  after MAJ). A full backup carries it as it is.
+  line's number (SEED, 1..9999). Since the key is the track's `ROOT` and `SCL` parameters, ROOT and SCALE here (bytes 9,
+  10, and AICD's 25) are 0, and: 55 whose the steps are (1 played by hand, 2 TB-3PO's; 0: a project from before, whose bytes
+  9, 10, 25 are its key), 56 AMOUNT (5..100 %, 0 = 25), 57 the root the steps were saved in + 1 (1..16, 12..15 C..D# an
+  octave up; 0 none) and 58 its scale, both with 55 = 2 only. Then zeros (every byte 0..127, as the format asks). Firmware
+  before MODE ACID reads its part only (to byte 25) and clamps MODE 2 to AICD. A project from before has SCALE up to 9 (MIN
+  PHRY HARM MPEN DOR MAJ PDOM BLUE LOCR DARK), AICD's up to 10 (0 CHRO, then those). A full backup carries it as it is.
 
 ## After 1.6.1: the S1VAV engine
 

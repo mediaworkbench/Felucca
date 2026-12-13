@@ -491,7 +491,7 @@ static int ui_db(void)
     frame();
     ok = cur_page()->graph == GR_TB3GEN;
     press(B_ARP);
-    ok &= cur_page()->graph == GR_TB3SCL;
+    ok &= cur_page()->graph == GR_TB3MUT;
     bad += check("dbrain ui: a 303 track: TB-3PO's pages as before", ok);
 #endif
 

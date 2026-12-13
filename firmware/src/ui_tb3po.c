@@ -4,8 +4,8 @@
  * OCTAVE MUTATE (every 1..16 passes of the line while playing, OFF) AMOUNT (% of the steps a MUTATE changes, OCT-'s too)
  * M.TYPE; 1.6.2 (FELUCCA_AICD): MODEL: MODE (TB-3PO, AICD).
  * In AICD GENERATE is DENS ACCENT SLIDE TEMP (as TB-3PO's, 0..100 %, on Aicd's model; and its temperature), each a setting
- * of its own. The key is SCL's (this fork: no ROOT and SCALE here; tb3po.c tb3_keyof). ARP taps through them as between ARP and ARP 2 (ui.c
- * page_visible: these on a 303 track, the arp's on any other). 1.8.2: DENS ACCENT SLIDE OCTS OCTAVE and SCL's key act on
+ * of its own. The key is SCL's (this fork: no ROOT and SCALE here; tb3po.c tb3_keyof). ARP taps through them as between
+ * ARP and ARP 2 (ui.c page_visible: these on a 303 track, the arp's on any other). 1.8.2: DENS ACCENT SLIDE OCTS OCTAVE and SCL's key act on
  * the line that plays, at its next bar (stopped: at once; in a song: after it), back to the same line when turned back
  * (tb3po.c tb3_live; no undo: the knob is one). TEMP and MODE set up the next line only, until OCT+ (a new line, a new
  * seed) or OCT- (a MUTATE); the footer's NEW LINE gets a star while they no longer match it.
