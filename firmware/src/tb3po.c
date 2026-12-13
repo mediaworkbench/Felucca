@@ -29,7 +29,8 @@
  * step drawn from what followed the two steps before it there. DENS ACCENT SLIDE are TB-3PO's 0..100 %, the share
  * of the steps that are notes and of the notes accented / sliding (defaults 90 / 35 / 32: the model's own): they bias
  * the model's choices where it has some (aicd_bias), and a new line is then fitted to them exactly (aicd_fit: random
- * steps turned on or off). SCL's scale biases too (CHR: none), TEMP sharpens (< 100 %) or flattens (> 100 %) the odds;
+ * steps turned on or off). SCL's scale biases too, and what is off it moves to the nearest degree (aicd_snap; CHR:
+ * neither), TEMP sharpens (< 100 %) or flattens (> 100 %) the odds;
  * ROOT and OCTAVE transpose (its C on the root); OCTS is TB-3PO's. A MUTATE draws a run of the line (AMOUNT % of it: a
  * quarter) on from the two steps before it, biased but not fitted (the rest of the line stays). SHAPE: JOIN steers
  * round the pattern ends inside a line (a MUTATE rejoins the line), BEST the highest scoring of 2..8 draws (aicd_line). */
@@ -215,6 +216,20 @@ static const tb3_scale_t *tb3_scale(const tb3_cfg_t *g) { return &TB3_SCALES[g->
 static uint8_t tb3_note(const tb3_cfg_t *g, uint32_t degree, uint32_t oct)
 {
     return (uint8_t)tb3_clampi(12 * (g->base_oct + 1) + g->root + tb3_scale(g)->deg[degree] + 12 * (int32_t)oct, 0, 127);
+}
+/* the degree of scale sc nearest to w, 0..11 (12: the root above; ties down) */
+static int32_t tb3_degree(uint32_t sc, int32_t w)
+{
+    const tb3_scale_t *s = &TB3_SCALES[sc % TB3_NSCALES];
+    int32_t best = 12, bd = 12 - w, d, i;
+    for (i = 0; i < s->len; i++) {
+        d = s->deg[i] > w ? s->deg[i] - w : w - s->deg[i];
+        if (d < bd || (d == bd && s->deg[i] < best)) {
+            bd = d;
+            best = s->deg[i];
+        }
+    }
+    return best;
 }
 static uint8_t tb3_kind(uint32_t *r, const tb3_cfg_t *g)   /* X0X roll_kind: NOTE, ACC, SLD (not both) */
 {
@@ -483,6 +498,16 @@ static void aicd_put(const tb3_cfg_t *g, tb3_step_t *b, uint32_t code)   /* a mo
     b->note = (uint8_t)tb3_clampi(n < 0 ? n + 12 : n, 0, 127);   /* (OCTAVE 0: below note 0 an octave up, not all on note 0) */
     b->flags = (uint8_t)(code & 4u ? TB3_NOTE | (code & 2u ? TB3_ACC : 0u) | (code & 1u ? TB3_SLD : 0u) : TB3_REST);
 }
+/* this fork: n steps of b from i0 on (round len) on SCL's scale, not only leaning to it (CHR: as the model has them). Last:
+ * aicd_fit, BEST and JOIN look the steps up in the model */
+static void aicd_snap(const tb3_cfg_t *g, tb3_step_t *b, uint32_t i0, uint32_t n, uint32_t len)
+{
+    for (; g->a_scale && n; n--, i0++) {
+        tb3_step_t *s = &b[i0 % len];
+        int32_t w = (int32_t)(((uint32_t)s->note + 120u - g->root) % 12u), v = s->note + tb3_degree(g->a_scale, w) - w;
+        s->note = (uint8_t)(v < 0 ? v + 12 : v > 127 ? v - 12 : v);
+    }
+}
 static uint32_t aicd_lb(uint32_t code)               /* the first model step of code or more */
 {
     uint32_t lo = 0, hi = AICD_NSTEP;
@@ -701,10 +726,8 @@ static void aicd_line(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len)
     tb3_step_t c[NSTEP];
     uint32_t i, sc, top = 0;
     aicd_generate(g, b, len);
-    if (g->best < 2u)
-        return;
     len = tb3_clampi((int32_t)len, 1, NSTEP);
-    top = aicd_score(g, b, len);
+    top = g->best < 2u ? 0u : aicd_score(g, b, len);
     for (i = 1; i < g->best; i++) {
         m.seed = tb3_h(g->seed, i, 'C') | 1u;
         aicd_generate(&m, c, len);
@@ -714,6 +737,7 @@ static void aicd_line(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len)
             memcpy(b, c, sizeof c);
         }
     }
+    aicd_snap(g, b, 0, NSTEP, NSTEP);
 }
 /* draw a run of the line on from the two steps before it (from a pattern's start if the model never had them), the
  * random stream on from *rng (0: from the seed). JOIN: up to 4 draws, kept the first that leads back into the line as the
@@ -738,6 +762,7 @@ static void aicd_run(const tb3_cfg_t *g, tb3_step_t *b, uint32_t len, uint32_t i
     }
     if (g->join)
         memcpy(b, t, sizeof t);
+    aicd_snap(g, b, i0, n, len);
     tb3_slides(b, len);
     *rp = r;
 }
@@ -1001,20 +1026,13 @@ static void tb3_fit(const tb3_step_t *a, tb3_step_t *b, uint32_t len, uint32_t f
 /* a note from the anchor's knobs k0 to k (h: the step's hash) */
 static uint8_t tb3_repitch(uint32_t note, const tb3_knobs_t *k0, const tb3_knobs_t *k, uint32_t h)
 {
-    int32_t off = (int32_t)note - (12 * (k0->base + 1) + k0->root), o, w, best, d, bd, i;
+    int32_t off = (int32_t)note - (12 * (k0->base + 1) + k0->root), o, w;
     o = off >= 0 ? off / 12 : -((11 - off) / 12);
     w = off - 12 * o;
-    if (k->scale != k0->scale && k->scale) {         /* the nearest degree (12: the root above; ties down) */
-        const tb3_scale_t *sc = &TB3_SCALES[k->scale % TB3_NSCALES];
-        for (best = 12, bd = 12 - w, i = 0; i < sc->len; i++) {
-            d = sc->deg[i] > w ? sc->deg[i] - w : w - sc->deg[i];
-            if (d < bd || (d == bd && sc->deg[i] < best)) {
-                bd = d;
-                best = sc->deg[i];
-            }
-        }
-        o += best == 12;
-        w = best % 12;
+    if (k->scale != k0->scale && k->scale) {         /* the nearest degree */
+        w = tb3_degree(k->scale, w);
+        o += w == 12;
+        w %= 12;
     }
     if (k->octs != k0->octs && k->octs && k0->octs) {   /* fewer: folded in; more: a share moves up */
         int32_t x = (int32_t)(h % k->octs);

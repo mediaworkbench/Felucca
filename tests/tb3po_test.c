@@ -1107,11 +1107,12 @@ static int aicd_ui(void)
         c.base_oct = (uint8_t)(i % 5u);
         aicd_generate(&c, l, 1u + i);
         h = (h ^ line_hash(l, NSTEP)) * 16777619u;
+        c.a_scale = 0;                              /* (with one its MUTATEs snap to it: scl_key) */
         aicd_mutate(&c, l, 1u + i, &rr);
         h = (h ^ line_hash(l, NSTEP) ^ rr) * 16777619u;
     }
     printf("  aicd: the lines' hash %08x\n", h);
-    bad += check("aicd: the same lines and MUTATEs as before (64 settings, seeds, lengths: their hash)", h == 0x99FE18ACu);
+    bad += check("aicd: the same lines and MUTATEs as before (64 settings, seeds, lengths: their hash)", h == 0x4C603C10u);
     return bad;
 }
 #endif
@@ -2643,17 +2644,22 @@ static int scl_key(void)
             tb3_cfg[0].mode = MODES[i];
             key_set(0, (int32_t)(s * 5u % 12u), (int32_t)s);
             tb3_cfg[0].seed = 0x1000u + s;
-            if (MODES[i] == TB3_AICD)
-                continue;                            /* (its scale: aicd_strict) */
-            tb3_apply(t, 1, &r);
-            for (j = 0; j < 8u; j++) {
+            for (j = 0; j < 40u; j++) {              /* (AICD: OCTAVE, BEST, JOIN, AMOUNT too) */
+                if (j % 8u == 0u) {
+                    tb3_cfg[0].base_oct = (uint8_t)(j / 8u);
+                    tb3_cfg[0].best = (uint8_t)(j / 8u);
+                    tb3_cfg[0].join = (uint8_t)(j / 8u & 1u);
+                }
+                tb3_cfg[0].mamt = j & 1u ? 60u : 0u;
+                tb3_apply(t, j % 8u == 0u, &r);
                 tb3_read(t->step, c);
                 for (b = 0; b < 32u; b++)
                     ok &= !tb3_gated(&c[b]) || scale_snap(t, c[b].note) == c[b].note;
-                tb3_apply(t, 0, &r);
             }
+            tb3_cfg[0].base_oct = 2;
+            tb3_cfg[0].best = tb3_cfg[0].join = tb3_cfg[0].mamt = 0;
         }
-    bad += check("scl key: TB-3PO's and ACID's lines and MUTATEs on the scale in all 16 (QNT SEQ changes no note)", ok);
+    bad += check("scl key: every MODE's lines and MUTATEs on the scale in all 16, OCTAVE 0..4 (QNT SEQ changes no note)", ok);
 
     ui_power_on();                                   /* by hand */
     t = TSEL;
