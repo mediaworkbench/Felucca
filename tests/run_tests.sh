@@ -161,6 +161,11 @@
 # USB STEMS (tests/stems_test.c, this fork's FELUCCA_UAC_STEMS): the real audio_block into usb.c's 10-channel ring:
 #                   each part alone on its own pair, twice the pairs the dry mix frame by frame (PAN, SPREAD, DRUM;
 #                   blocks across the ring's end), the master pair as the DAC, the DAC bit for bit as nobody records.
+# Bluetooth MIDI (tests/ble_midi_test.c, this fork's FELUCCA_BLE): midi_ble.c and the stack (firmware/src/ble/) with a
+#                   fake baseband and a simulated central: ON starts the radio once (not beside the second core), the
+#                   name advertised; a central's notes, CCs, program changes into midi_in_q as source 3 (SysEx, clock
+#                   left out; TRS's 8 slots kept); the FM-1's notes out as notifications with their times; the notes a
+#                   central left on ended when it goes or the menu turns BLUETOOTH OFF.
 # web (web/test_web.mjs): the editor protocol against its mock device, whose tables must equal the
 #                   firmware's (tests/descdump.c -> build/host/desc.json; the MENU settings: tests/editor_test.c -> build/host/menu.json),
 #                   the package builder, the updater.
@@ -285,6 +290,8 @@ run "keys and buttons: fast press, long release, bouncy contacts (one note each)
 
 $CC -o "$OUT/midi_uart_test" tests/midi_uart_test.c
 run "TRS MIDI parser" "$OUT/midi_uart_test"
+$CC -Ibuild/gen -o "$OUT/ble_midi_test" tests/ble_midi_test.c
+run "Bluetooth MIDI (FELUCCA_BLE): start, in as source 3, out, notes released when the central goes" "$OUT/ble_midi_test"
 
 $CC -O2 -o "$OUT/timer5_midi_test" tests/timer5_midi_test.c
 run "TRS timestamping during audio with saturated CC input" "$OUT/timer5_midi_test"
@@ -409,6 +416,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "UI: sounds keep steps, undo, recording, MIDI overflow, pending saves, panel recovery, drum grid, song chain, GREY gray, MONO neutral" "$OUT/ui_test"
     $CC -w -DFELUCCA_CPU2=0 -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_c1" tests/ui_test.c -lm
     run "UI, a FELUCCA_CPU2=0 build: MENU > SYSTEM without 2ND CORE, the rest as the default build" "$OUT/ui_test_c1"
+    $CC -w -DFELUCCA_BLE=1 -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_ble" tests/ui_test.c -lm
+    run "UI, a FELUCCA_BLE=1 build: MENU > MIDI > BLUETOOTH, SCREEN WAKE in AUDIO, the rest as the default build" "$OUT/ui_test_ble"
     $CC -DPREEMPT -g -fwrapv -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w \
         -Ibuild/gen -Ifirmware/src -o "$OUT/drumfuzz" tests/drumfuzz_test.c -lm
     run "DRUM grid stress (#211, ASan / UBSan): random grid editing, locks, undo, engines over a playing synth, the ISR anywhere" \
@@ -420,6 +429,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "UI renders: layout lint (every screen and palette, every page, engine and column value), GREY gray, MONO neutral, alignment by ink (1 px fails), draw cost, LARGE one value size per knob (#251)" \
         "$OUT/ui_render" build/ui_new build/ui_slot
     if python3 -c "import PIL" 2>/dev/null; then python3 tests/ui_render.py build/ui_new build/ui_slot; fi
+    $CC -O1 -w -DFELUCCA_BLE=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_render_ble" tests/ui_render.c -lm
+    mkdir -p build/ui_ble/ppm build/ui_ble_slot
+    run "UI renders with FELUCCA_BLE=1: the MENU's MIDI and AUDIO tabs with BLUETOOTH, lint, alignment" \
+        "$OUT/ui_render_ble" build/ui_ble build/ui_ble_slot
     $CC -w -DFELUCCA_FM4=1 -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_fm4" tests/ui_test.c -lm
     run "UI built with FELUCCA_FM4=1 (DIGITAL, kept in the tree): its OP pages, EDIT cycle, algorithm charts" "$OUT/ui_test_fm4"
     # (no FELUCCA_ADPCM=1 UI build: upstream's ADPCM has no engine number in this fork, core.h)

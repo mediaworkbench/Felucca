@@ -53,6 +53,14 @@
 #ifndef FELUCCA_UART
 #define FELUCCA_UART 1           /* TRS MIDI IN on UART1 / PH8 */
 #endif
+#ifndef FELUCCA_BLE
+#define FELUCCA_BLE 0            /* Bluetooth MIDI (midi_ble.c, the stack in ble/: Optimist's, as fm1-base has it): the FM-1
+                                  * as a BLE-MIDI peripheral, MENU > MIDI > BLUETOOTH (OFF by default). 0: none of it (no
+                                  * radio code, the menu as before) */
+#endif
+#if FELUCCA_BLE
+#define FL_UID 1                 /* bsp/chip/fm1_flash.h fl_uid: the flash's unique ID, the Bluetooth address (midi_ble.c) */
+#endif
 #ifndef FELUCCA_ID
 #define FELUCCA_ID "FM-1_900"    /* package identity (build.py: the .fwsc marker string) */
 #endif
@@ -116,6 +124,9 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 #include "../bsp/chip/usb.c"
 #if FELUCCA_UART
 #include "midi_uart.c"
+#endif
+#if FELUCCA_BLE
+#include "midi_ble.c"            /* Bluetooth MIDI: before seq.c, whose midi_out_event goes to it too */
 #endif
 #include "song_chain.c"
 #include "seq.c"

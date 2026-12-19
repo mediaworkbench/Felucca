@@ -157,6 +157,10 @@ static void fm1_main(void)
 #if FELUCCA_UART
     uart_midi_init();
 #endif
+#if FELUCCA_BLE
+    ble_midi_attach();                                  /* the radio's two vectors, held, before the guard locks the
+                                                         * table (midi_ble.c); no radio register written */
+#endif
     boot_leds();
     timer5_start();
     fm1_guard_lock_top();
@@ -171,6 +175,12 @@ static void fm1_main(void)
         fm1_delay_ms(10);
         master_poll();
     }
+#if FELUCCA_BLE
+    if ((fork_prefs & (PREF_BLE_ON >> 24)) && !bootguard.failed && !ble_midi_set(1))   /* BLUETOOTH ON saved: the radio,
+                                                         * under the splash; not after a crash in the last boot's first
+                                                         * 30 s (a start-up that hung), the setting kept */
+        ui_message("BLUETOOTH: 2ND CORE ON");
+#endif
     kb_boot_hold = 0;
     lcd_fill(0, 0, 240, 240, T_BG);
     scrn.idle = fm1_ms;                        /* (MENU > SCREEN OFF: from here) */

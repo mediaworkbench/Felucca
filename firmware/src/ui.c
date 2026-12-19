@@ -92,11 +92,13 @@ static uint32_t up_gen;                      /* bumped on every user bank change
  * [0], 70 presets in bytes 0..8; no preset reaches byte 31, eng_dco.c asserts it), saved with the settings; 0 in every
  * older setting = the defaults (append-only, as ui_prefs). Bits 0-1: MENU > AUDIO > SPEAKER, 0 ON, 1 AUTO, 2 OFF (3
  * unknown: ON; menu_items.c spk_get, fx.c fx_spk_mode). Bit 2: MENU > CONTROL > KNOB ACCEL OFF (ON is this fork's
- * default, as SLOOP's: 0 in every older setting, whatever upstream's own bit, 4 of ui_prefs, says). Bits 3-7 free */
+ * default, as SLOOP's: 0 in every older setting, whatever upstream's own bit, 4 of ui_prefs, says). Bit 3: MENU > MIDI >
+ * BLUETOOTH ON (FELUCCA_BLE builds, midi_ble.c; 0 = OFF, the default). Bits 4-7 free */
 #define fork_prefs (favorites.ext[0][31])
 #define PREF_FORK 0xFF000000u                  /* (menu_items.c MENU_FLAGS: a bit of fork_prefs, << 24) */
 #define PREF_ACCEL_OFF (0x04u << 24)
 #define ACCEL_OFF (PREF_ACCEL_OFF >> 24)       /* .. in fork_prefs */
+#define PREF_BLE_ON (0x08u << 24)              /* MENU > MIDI > BLUETOOTH ON (FELUCCA_BLE: midi_ble.c, main.c) */
 /* MENU > CONTROL > SELECT: 0 BPM, 1 PAGE (1.5.5, #188), 2 MODW, 3 VEL (1.5.6, #84: ui_input.c sel_play), bit 4 and bit 6 of
  * ui_prefs2 (0 in every older setting = BPM; 1.5.5's PAGE keeps its bit; firmware before 1.5.6 reads MODW as BPM and
  * VEL as PAGE (its bit 4), before 1.5.5 both as BPM) */

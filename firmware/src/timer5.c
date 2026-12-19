@@ -39,6 +39,10 @@ void fm1_timer5_irq(void)
     if (sub % 5u == 2u)
         uart_midi_poll();                       /* 2 kHz, including during audio: <= 2 new wire bytes per poll */
 #endif
+#if FELUCCA_BLE
+    if (sub % 5u == 4u)
+        ble_midi_poll();                        /* 2 kHz, as TRS: Bluetooth MIDI in -> midi_in_q (midi_ble.c) */
+#endif
     if (++sub == 10u)
         sub = 0;
 #if FELUCCA_UAC && FELUCCA_UAC_CH > 2

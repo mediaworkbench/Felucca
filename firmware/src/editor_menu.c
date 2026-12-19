@@ -43,6 +43,9 @@ static const uint8_t ED_MENU[][2] = {
     {MI_SPEAKER, 96},                                  /* this fork: SPEAKER OFF / AUTO / ON (values 0..2, ON the default),
                                                         * AUDIO. Ids from 96 up are this fork's, clear of upstream's
                                                         * append-only ids (MENU_SET finds an id, MENU_DESC an index) */
+#if FELUCCA_BLE
+    {MI_BLE, 97},                                      /* this fork: BLUETOOTH OFF / ON, MIDI (a FELUCCA_BLE build only) */
+#endif
 };
 #define ED_MENU_N NELEM(ED_MENU)
 

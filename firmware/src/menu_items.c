@@ -17,7 +17,17 @@
  * nothing of theirs is in the settings record (MI_PROJECT: menu_get / menu_put read and write song.g) */
 enum { MI_COLOR, MI_STYLE, MI_LARGE, MI_ANIM, MI_LEDS, MI_SCROFF, MI_SCOPE, MI_HOME, MI_HOLD, MI_ACCEL, MI_LATCH, MI_BPMLOCK, MI_SCLLED,
        MI_PREVIEW, MI_CHADD, MI_SELECT, MI_LOWCUT, MI_USB, MI_SPEAKER,
-       MI_CLICK, MI_CLKLVL, MI_COUNTIN, MI_TUNE, MI_MIDIIN, MI_TCH1, MI_TCH2, MI_TCH3, MI_TCH4, MI_MFOLLOW, MI_SCRWAKE, MI_LCLEAR, MI_SERIAL, MI_RESTORE, MI_HELP,
+       MI_CLICK, MI_CLKLVL, MI_COUNTIN, MI_TUNE,
+#if FELUCCA_BLE
+       MI_SCRWAKE,                                     /* (a FELUCCA_BLE build: in AUDIO, MIDI's 8th row is BLUETOOTH) */
+#endif
+       MI_MIDIIN, MI_TCH1, MI_TCH2, MI_TCH3, MI_TCH4, MI_MFOLLOW,
+#if FELUCCA_BLE
+       MI_BLE,                                         /* this fork: BLUETOOTH OFF / ON (midi_ble.c) */
+#else
+       MI_SCRWAKE,
+#endif
+       MI_LCLEAR, MI_SERIAL, MI_RESTORE, MI_HELP,
 #if FELUCCA_CPU2
        MI_CPU2,                                        /* (not in a FELUCCA_CPU2=0 build: core.h) */
 #endif
@@ -28,7 +38,8 @@ enum { MI_COLOR, MI_STYLE, MI_LARGE, MI_ANIM, MI_LEDS, MI_SCROFF, MI_SCOPE, MI_H
                                                         * 1.3: HOME in DISPLAY; 1.5: HELP in SYSTEM; 1.5.5: SELECT
                                                         * in CONTROL, T1..T4 CHANNEL, AUTO SELECT and SCREEN WAKE
                                                         * in MIDI; 1.6.1: 2ND CORE in SYSTEM; this fork: SPEAKER in
-                                                        * AUDIO) */
+                                                        * AUDIO, and with FELUCCA_BLE BLUETOOTH in MIDI, SCREEN WAKE
+                                                        * then in AUDIO) */
 #define MI_VALUES MI_CLRALL
 #if FELUCCA_CPU2
 #define MI_TEXT(row) ((row) == MI_CPU2)                /* OFF / ON (BETA): its values as words, not a switch (ui_menu.c) */
@@ -42,8 +53,17 @@ static int menu_valued(uint32_t row) { return row < MI_VALUES && row != MI_LCLEA
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "STYLE", "LARGE", "ANIM", "LEDS", "SCREEN OFF", "SCOPE", "HOME", "HOLD", "KNOB ACCEL",
                                               "FX LATCH", "BPM LOCK", "SCALE LEDS", "STEP PREVIEW", "CHORD ENTRY", "SELECT",
                                               "SPEAKER EQ", "USB LEVEL", "SPEAKER", "CLICK", "CLICK LEVEL", "COUNT-IN", "TUNE",
+#if FELUCCA_BLE
+                                              "SCREEN WAKE",
+#endif
                                               "MIDI IN", "T1 CHANNEL", "T2 CHANNEL", "T3 CHANNEL", "T4 CHANNEL",
-                                              "AUTO SELECT", "SCREEN WAKE", "LEARN CLEAR", "USB SERIAL", "RESTORE LAST", "HELP",
+                                              "AUTO SELECT",
+#if FELUCCA_BLE
+                                              "BLUETOOTH",
+#else
+                                              "SCREEN WAKE",
+#endif
+                                              "LEARN CLEAR", "USB SERIAL", "RESTORE LAST", "HELP",
 #if FELUCCA_CPU2
                                               "2ND CORE",
 #endif
@@ -71,10 +91,14 @@ static const uint8_t MI_TAB[MI_COUNT] = {
     MTAB_AUDIO,                                                             /* SPEAKER (this fork) */
     MTAB_AUDIO, MTAB_AUDIO, MTAB_AUDIO,                                     /* CLICK, CLICK LEVEL, COUNT-IN */
     MTAB_AUDIO,                                                             /* TUNE (1.2) */
+#if FELUCCA_BLE
+    MTAB_AUDIO,                                                             /* SCREEN WAKE (MIDI is full: BLUETOOTH) */
+#endif
     MTAB_MIDI,                                                              /* MIDI IN (1.2) */
     MTAB_MIDI, MTAB_MIDI, MTAB_MIDI, MTAB_MIDI,                             /* T1..T4 CHANNEL (1.5.5) */
     MTAB_MIDI,                                                              /* AUTO SELECT (1.5.5) */
-    MTAB_MIDI,                                                              /* SCREEN WAKE (1.5.5: DISPLAY is full) */
+    MTAB_MIDI,                                                              /* SCREEN WAKE (1.5.5: DISPLAY is full), or
+                                                                             * BLUETOOTH (FELUCCA_BLE) */
     MTAB_MIDI,                                                              /* LEARN CLEAR (1.5) */
     MTAB_SYSTEM, MTAB_SYSTEM, MTAB_SYSTEM,                                  /* USB SERIAL, RESTORE LAST, HELP (1.5) */
 #if FELUCCA_CPU2
@@ -129,6 +153,9 @@ static const menu_flag_t MENU_FLAGS[] = {
     {MI_SCRWAKE, PREF_WAKE_PANEL, {"+MIDI", "PANEL"}}, /* 1.5.5: PANEL, only the panel wakes SCREEN OFF (ui.c scr_input) */
 #if FELUCCA_CPU2
     {MI_CPU2, PREF_CPU2_ON, {"OFF", "ON (BETA)"}},     /* 1.6.1: ON, the second core (main.c, from the next power-on) */
+#endif
+#if FELUCCA_BLE
+    {MI_BLE, PREF_BLE_ON, {"OFF", "ON"}},              /* this fork: ON, Bluetooth MIDI (midi_ble.c; at once and at power-on) */
 #endif
 };
 /* SPEAKER EQ (settings.lowcut, fx.c fx_lowcut): an EQ on the master for the small speaker, not a speaker switch
@@ -293,6 +320,10 @@ static void menu_put(uint32_t row, uint32_t v)
         if (row == MI_CPU2)                            /* (the second core starts at power-on only, main.c; and
                                                         * once running it stays until the next one) */
             ui_message(v ? "2ND CORE ON: RESTART" : "2ND CORE OFF: RESTART");
+#endif
+#if FELUCCA_BLE
+        if (row == MI_BLE && !ble_midi_set(v))         /* (at once: the radio started the first time ON) */
+            ui_message("BLUETOOTH: 2ND CORE ON");     /* (kept ON: on at a power-on with 2ND CORE OFF) */
 #endif
         return;
     }

@@ -145,6 +145,18 @@ static struct { uint32_t stage; } felucca_dbg;
 #ifndef FELUCCA_VERSION
 #define FELUCCA_VERSION "TEST"
 #endif
+#ifndef FELUCCA_BLE
+#define FELUCCA_BLE 0                                 /* (as src/felucca.c: no Bluetooth; -DFELUCCA_BLE=1 the menu with it) */
+#endif
+#if FELUCCA_BLE
+static int ble_set_n, ble_set_v, ble_set_ok = 1;      /* (FELUCCA_BLE: MENU > MIDI > BLUETOOTH; midi_ble.c, the radio, is */
+static int ble_midi_set(uint32_t on)                 /*  tests/ble_midi_test.c's) */
+{
+    ble_set_n++;
+    ble_set_v = (int)on;
+    return ble_set_ok;
+}
+#endif
 #include "../firmware/src/gfx.c"
 #include "../firmware/src/panel.c"
 #include "../firmware/src/ui.c"
@@ -1694,6 +1706,25 @@ static int test_menu_tabs(void)
             }
     }
     ui_prefs = 0;
+#if FELUCCA_BLE
+    /* FELUCCA_BLE: BLUETOOTH MIDI's 8th row, SCREEN WAKE moved to AUDIO's free one; the row a fork_prefs bit (3), set
+     * at once (the radio, ble_midi_set); refused beside the second core: the setting kept, a message */
+    ok &= mtab_rows(MTAB_AUDIO) == 8u && MI_TAB[MI_SCRWAKE] == MTAB_AUDIO && MI_TAB[MI_BLE] == MTAB_MIDI &&
+          mtab_rows(MTAB_MIDI) == 8u && MI_BLE + 1u == MI_LCLEAR && str_eq(MI_NAME[MI_BLE], "BLUETOOTH") &&
+          str_eq(MI_NAME[MI_SCRWAKE], "SCREEN WAKE") && MI_SCRWAKE == MI_TUNE + 1u && menu_get(MI_BLE) == 0u;
+    menu_put(MI_BLE, 1);
+    ok &= (fork_prefs & (PREF_BLE_ON >> 24)) && ble_set_n == 1 && ble_set_v == 1 && menu_get(MI_BLE) == 1u &&
+          str_eq(menu_vname(MI_BLE, 1), "ON");
+    ble_set_ok = 0;
+    ui.msg[0] = 0;
+    menu_put(MI_BLE, 1);
+    ok &= ble_set_n == 2 && (fork_prefs & (PREF_BLE_ON >> 24)) && str_eq(ui.msg, "BLUETOOTH: 2ND CORE ON");
+    ble_set_ok = 1;
+    menu_put(MI_BLE, 0);
+    ok &= !(fork_prefs & (PREF_BLE_ON >> 24)) && ble_set_n == 3 && ble_set_v == 0 && (fork_prefs & 7u) == 0u;
+    bad += check("MENU, a FELUCCA_BLE build: BLUETOOTH the MIDI tab's 8th row, SCREEN WAKE in AUDIO (8 rows); its bit "
+                 "and the radio at once, refused beside the second core with a message", ok);
+#else
     bad += check("MENU tabs: DISPLAY CONTROL AUDIO MIDI SYSTEM (8 8 7 8 8 rows: this fork's SPEAKER in AUDIO; 1.6.1 2ND CORE, a FELUCCA_CPU2=0 build SYSTEM 7; 1.8: CLEAR ALL; 1.5.5: SELECT, T1..T4 CHANNEL, AUTO SELECT, SCREEN WAKE), 1..8 each in a run, fit the page; tab gaps "
                  "constant (S, LARGE)",
                  ok && MTAB_COUNT == 5u && str_eq(MTAB_NAME[0], "DISPLAY") && str_eq(MTAB_NAME[MTAB_MIDI], "MIDI") &&
@@ -1704,6 +1735,7 @@ static int test_menu_tabs(void)
 #endif
                  MI_TAB[MI_TUNE] == MTAB_AUDIO &&   /* (1.5: LEARN CLEAR, HELP) */
                  MI_TAB[MI_MIDIIN] == MTAB_MIDI && MI_TAB[MI_INFO] == MTAB_SYSTEM && MI_INFO >= MI_VALUES);
+#endif
 
     ui_power_on();
     hold(B_HOME);
@@ -6302,7 +6334,7 @@ static int test_screen_wake(void)
 
     ui_power_on();
     ok = !(ui_prefs2 & 0x20u) && menu_get(MI_SCRWAKE) == 0u && str_eq(MI_NAME[MI_SCRWAKE], "SCREEN WAKE") &&
-         MI_TAB[MI_SCRWAKE] == MTAB_MIDI && menu_n(MI_SCRWAKE) == 2u && str_eq(menu_vname(MI_SCRWAKE, 0), "+MIDI") &&
+         MI_TAB[MI_SCRWAKE] == (FELUCCA_BLE ? MTAB_AUDIO : MTAB_MIDI) && menu_n(MI_SCRWAKE) == 2u && str_eq(menu_vname(MI_SCRWAKE, 0), "+MIDI") &&
          str_eq(menu_vname(MI_SCRWAKE, 1), "PANEL") && PREF_WAKE_PANEL == (0x20u << 16) && !MI_PROJECT(MI_SCRWAKE) &&
          menu_valued(MI_SCRWAKE);
     menu_put(MI_SCRWAKE, 1u);
@@ -8137,6 +8169,9 @@ static int test_click_menu(void)
     turn(EN_K4, 1); ok &= cin_bars == 1u;
     turn(EN_K4, 1); ok &= cin_bars == 2u;
     turn(EN_PRESET, 1); ok &= ui.menu_sel == MI_TUNE;     /* (1.2: TUNE, AUDIO's last) */
+#if FELUCCA_BLE
+    turn(EN_PRESET, 1); ok &= ui.menu_sel == MI_SCRWAKE;  /* (FELUCCA_BLE: SCREEN WAKE after it, MIDI's 8th row BLUETOOTH) */
+#endif
     turn(EN_PRESET, 1); ok &= ui.menu_sel == MI_LOWCUT;   /* (wraps within AUDIO) */
     press(B_HOME);
     ok &= !ui.menu;

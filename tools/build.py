@@ -61,6 +61,8 @@ VERSION = None                      # FELUCCA_VERSION for release builds (defaul
 # stacks (firmware/bsp/chip/fm1_cpu1.S) linked and its waiting loop (.c1_text) checked; MENU > SYSTEM > 2ND CORE starts it
 # (OFF by default: one core, as 1.6). FELUCCA_CPU2=0: none of it is built (1.6's one-core code and RAM)
 CPU2 = os.environ.get("FELUCCA_CPU2") != "0"
+# FELUCCA_BLE=1 (firmware/src/felucca.c, off by default): Bluetooth MIDI, the stack in firmware/src/ble (midi_ble.c)
+BLE = os.environ.get("FELUCCA_BLE") == "1"
 
 
 def toolchain():
@@ -215,7 +217,7 @@ def build_app():
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC",
                  "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_UAC_STEMS", "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_FM4",
                  "FELUCCA_CDC_DEFAULT", "FELUCCA_UAC_AS_FIRST", "FELUCCA_UAC_MIDI_LAST", "FELUCCA_CPU2", "FELUCCA_303", "FELUCCA_S1V", "FELUCCA_P600", "FELUCCA_ATEK303", "FELUCCA_AICD", "FELUCCA_DBRAIN", "FELUCCA_DKITS",
-                 "FELUCCA_ADPCM", "FELUCCA_SAMPLE", "FELUCCA_LOFI", "FELUCCA_VOICE"):
+                 "FELUCCA_ADPCM", "FELUCCA_SAMPLE", "FELUCCA_LOFI", "FELUCCA_VOICE", "FELUCCA_BLE"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
@@ -328,6 +330,17 @@ def check(img, syms, dis, rt):
             val = (int(v[0]) & 0xFFFFFFFF) if v[0] else int(v[1], 16) & 0xFFFFFFFF
             if 0xFFC00000 <= val < 0xFFD00000:
                 errors.append(f"reference to ROM address {val:#010x}")
+    # Bluetooth (FELUCCA_BLE): the radio's crystal ramp must run from RAM (felucca-bsp chip/fm1_ble_rf.h fm1_rf_burst_run:
+    # the FM-1 hung inside it when its table sat at some flash alignments); a build without it holds none of the stack
+    ble_syms = re.findall(r"\s(isr_ble_event|isr_ble_rx|ble_init|fm1_rf_burst_run)$", syms, re.M)
+    if BLE:
+        lo, hi = symv_in(syms, "_rt_start"), symv_in(syms, "_rt_end")
+        if not lo <= symv_in(syms, "fm1_rf_burst_run") < hi:
+            errors.append("fm1_rf_burst_run is not in .ram_text (the radio's crystal ramp must run from RAM)")
+        else:
+            notes.append("Bluetooth: the radio's ramp in .ram_text")
+    elif ble_syms:
+        errors.append(f"FELUCCA_BLE=0 build holds Bluetooth code: {sorted(set(ble_syms))[:4]}")
     if len(img) > APP_SLOT:
         errors.append(f"image {len(img)} B exceeds the app slot")
     # FPU instructions (4 bytes, prefix 3f e5 / 3f f5, which objdump does not know) only in the 303 engine's functions:
@@ -396,8 +409,8 @@ def mmio_check():
             break
         regs |= more
     errors = []
-    for f in sorted([*(FW / "src").glob("*.[ch]"), *(FW / "engines" / "src").glob("*.[ch]"),
-                     *(FW / "loader").glob("*.c")]):
+    for f in sorted([*(FW / "src").glob("*.[ch]"), *(FW / "src" / "ble").glob("*.[ch]"),
+                     *(FW / "engines" / "src").glob("*.[ch]"), *(FW / "loader").glob("*.c")]):
         for no, ln in enumerate(strip(f.read_text()).splitlines(), 1):
             where = f"{f.relative_to(FW)}:{no}"
             for rx, what in ((MMIO_LIT, "register/window address"), (MMIO_CAST, "volatile pointer cast"),
@@ -425,8 +438,8 @@ def float_check():
         s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)
         return re.sub(r"//[^\n]*", "", s)
     errors = []
-    for f in sorted([*(FW / "src").glob("*.[ch]"), *(FW / "engines" / "src").glob("*.[ch]"), *(FW / "hal").glob("*.h"),
-                     *(FW / "loader").glob("*.c")]):
+    for f in sorted([*(FW / "src").glob("*.[ch]"), *(FW / "src" / "ble").glob("*.[ch]"),
+                     *(FW / "engines" / "src").glob("*.[ch]"), *(FW / "hal").glob("*.h"), *(FW / "loader").glob("*.c")]):
         if f.name in FLOAT_OK:
             continue
         for no, ln in enumerate(strip(f.read_text()).splitlines(), 1):

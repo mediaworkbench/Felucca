@@ -93,6 +93,14 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"Michael Ganss / MIT", MC_TEXT},
     {"https://github.com/mganss/Aicd", MC_URL},
     {"", MC_TEXT},
+#if FELUCCA_BLE
+    {"OPTIMIST BLE STACK", MC_TITLE},             /* Bluetooth MIDI (midi_ble.c, ble/: as fm1-base carries it) */
+    {"Henri David; fm1-base: Charles Vestal", MC_TEXT},
+    {"GPL-3.0 or MPL-2.0", MC_TEXT},
+    {"https://github.com/w0ts/optimist", MC_URL},
+    {"https://github.com/charlesvestal/fm1-base", MC_URL},
+    {"", MC_TEXT},
+#endif
     {"DRUMBRAIN", MC_TITLE},                      /* a DRUM track's BRAIN pages: its model as it is (dbrain.c, assets/drumbrain/) */
     {"Michael Ganss / MIT", MC_TEXT},
     {"https://github.com/mganss/DrumBrain", MC_URL},
