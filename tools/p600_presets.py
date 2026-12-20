@@ -29,18 +29,19 @@ import sys
 from pathlib import Path
 
 # (Guru-600 program 101..200, Felucca name, category letter (category.c), PAT(n) hint (engines.c PATTERNS)). Stored preset
-# numbers index this: append, never reorder
-PICK = [(157, "CLUB ORGAN", "K", 5), (103, "SYNTH PNO", "K", 6), (104, "TAP KEYS", "K", 6), (158, "CHIFF ORGN", "K", 5),
-        (131, "POLY KEYS", "K", 6), (132, "SOFT KEYS", "K", 6),
+# numbers index this: append, never reorder (1.9.x: the set made over once, before any release: pianos and polysynth
+# keys, organs, basses, pads, strings, brass; no effects, bells or single sounds)
+PICK = [(103, "SYNTH PNO", "K", 6), (104, "TAP KEYS", "K", 6), (105, "PWM PIANO", "K", 6), (131, "POLY KEYS", "K", 6),
+        (132, "SOFT KEYS", "K", 6), (157, "CLUB ORGAN", "K", 5), (158, "CHIFF ORGN", "K", 5),
         (141, "ATK BASS", "B", 1), (145, "POP BASS", "B", 2), (142, "BASSICALLY", "B", 1), (143, "DBL BASS", "B", 2),
-        (181, "CRYSTAL", "U", 13), (190, "STEEL BARS", "U", 3), (179, "SOFT STAB", "U", 3), (187, "TINKLE", "U", 13),
-        (184, "DEW DROP", "U", 13),
-        (122, "SYNC LEAD", "L", 4), (125, "FUZZ GTR", "L", 4), (159, "HARMONICA", "L", 4), (163, "VOX HUMANA", "L", 4),
-        (134, "ATK BRASS", "L", 5), (135, "HORNS", "L", 5), (136, "MILD BRASS", "L", 5),
-        (127, "PW PAD", "P", 5), (115, "SLOW ATMO", "P", 5), (195, "RETRO PAD", "P", 5), (194, "FOG STRING", "P", 5),
-        (198, "ROOM STRNG", "P", 5), (200, "SHIMMER", "P", 5), (138, "ORCHESTRA", "P", 5),
-        (114, "5TH SWEEP", "F", 5), (169, "BUBBLES", "F", 3), (175, "PHASER", "F", 5)]
-# (chosen among the collection's 100 for a level within ~4.5 dB of their median, tests/p600_test.c: the Prophet-600 keeps
+        (111, "POLY GLIDE", "P", 5), (112, "SOFT POLY", "P", 5), (113, "COMET PAD", "P", 5), (114, "5TH SWEEP", "P", 5),
+        (115, "SLOW ATMO", "P", 5), (117, "FLY BY", "P", 5), (191, "COLD WIND", "P", 5), (195, "RETRO PAD", "P", 5),
+        (163, "VOX HUMANA", "P", 5),
+        (194, "FOG STRING", "P", 5), (198, "ROOM STRNG", "P", 5), (138, "ORCHESTRA", "P", 5), (139, "ORCHESTRA2", "P", 5),
+        (140, "ORCHESTRA3", "P", 5),
+        (134, "ATK BRASS", "L", 5), (135, "HORNS", "L", 5), (136, "MILD BRASS", "L", 5), (133, "TROMBONES", "L", 5),
+        (137, "SAD BRASS", "L", 5), (179, "SOFT STAB", "U", 3), (177, "HARMONICS", "U", 3)]
+# (chosen among the collection's 100 for a level within ~5 dB of their median, tests/p600_test.c: the Prophet-600 keeps
 # no volume per program, and the collection's programs lie 40 dB apart)
 
 PRE = re.compile(r'\{"(\d+) ([^"]*)", \{([^}]*)\}, \{([^}]*)\}, (-?\d+), (\d+), FX\(([^)]*)\)\}')

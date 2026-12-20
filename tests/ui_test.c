@@ -10418,7 +10418,7 @@ static int test_p600(void)
     /* stored: a project, a user preset; and off the engine nothing is left of it */
     ui_power_on();
     set_engine(ENGI_P600);
-    apply_preset(15);                                     /* (SYNC LEAD: SYNC on) */
+    apply_preset(26);                                     /* (HORNS: SYNC on) */
     ok = TSEL->p[P_FM2_REL] == 1;
     TSEL->p[P_FM2_SUS] = 9; TSEL->p[P_LN1] = 40; TSEL->p[P_DRNG] = 2; TSEL->p[P_FM4_SUS] = 70;
     before = *TSEL;
@@ -10433,7 +10433,7 @@ static int test_p600(void)
         ok &= TSEL->p[i] == TP[i].def;
     bad += check("P600 -> DRUM, ANALOG: the ids it borrowed back at their own defaults", ok);
     project_load(1); frame();
-    bad += check("P600: a project keeps its sound", TSEL->eng_req == ENGI_P600 && TSEL->preset == 15u &&
+    bad += check("P600: a project keeps its sound", TSEL->eng_req == ENGI_P600 && TSEL->preset == 26u &&
                  !p6_differ(TSEL->p, before.p));
     set_engine(0u);
     up_load(4); frame();

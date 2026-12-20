@@ -1291,14 +1291,14 @@ static void setup(int s)
     case S_S1V_PRESETS: eng(ENGI_S1V); apply_preset_to(TSEL, 3); go_title("PRESETS"); break;
 #endif
 #if P600_ON
-    /* P600 (eng_p600.c, params.c PAGES[].eng): its EDIT pages with SYNC LEAD (SYNC on, POLY MOD), LFO B, its cell of the
+    /* P600 (eng_p600.c, params.c PAGES[].eng): its EDIT pages with HORNS (SYNC on, POLY MOD), LFO B, its cell of the
      * EDIT layer; PRESETS */
     case S_P6_EDIT1: case S_P6_EDIT2: case S_P6_PW: case S_P6_SHP: case S_P6_FENV: case S_P6_PM: case S_P6_X1: case S_P6_X2:
     case S_P6_LFOB: {
         static const char *const T[] = {"EDIT 1", "EDIT 2", "PW SYNC", "WAVE SHP", "FLT ENV", "POLY MOD", "EXTRAS",
                                         "EXTRAS 2", "LFO B"};
         eng(ENGI_P600);
-        apply_preset_to(TSEL, 15);
+        apply_preset_to(TSEL, 26);
         if (s == S_P6_SHP) TSEL->p[P_LN1] = 40;
         if (s == S_P6_LFOB) TSEL->p[P_FM2_LEVEL] = 30;
         go_title(T[s - S_P6_EDIT1]);
@@ -1306,7 +1306,7 @@ static void setup(int s)
         break;
     }
     case S_P6_LAYER: eng(ENGI_P600); go_home(); ui.layer = LAYER_EDIT; break;
-    case S_P6_PRESETS: eng(ENGI_P600); apply_preset_to(TSEL, 15); go_title("PRESETS"); break;
+    case S_P6_PRESETS: eng(ENGI_P600); apply_preset_to(TSEL, 26); go_title("PRESETS"); break;
 #endif
     case S_EDIT_303: eng(ENGI_303); go_title("EDIT 2"); ui.hot_col = 3; ui.hot_t = 30; break;   /* the 303: ACC .. DTYP */
     /* ARP on a 303 track (ui_tb3po.c): GENERATE with X0X's default line (seed BEEF, C minor); MUTATE in C# PHRY (SCL's),
