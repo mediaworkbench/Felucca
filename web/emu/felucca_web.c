@@ -28,6 +28,7 @@
 #define FELUCCA_OTA 0
 #define FELUCCA_UAC 0
 #define FELUCCA_UART 0
+#define FELUCCA_BLE 0                    /* (no radio in the browser: MENU > MIDI without BLUETOOTH) */
 #ifndef FELUCCA_VERSION
 #define FELUCCA_VERSION "WEB"
 #endif

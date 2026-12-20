@@ -44,6 +44,12 @@ static void uac_service(void) { uac_polls++; }
 #define FM1_TICKS_PER_US 1u
 static struct { uint32_t timer_irqs, nested, in_audio; } felucca_dbg;
 static uint32_t t5_nested_ticks;
+#if FELUCCA_BLE                                  /* (ui_test.c's default, as src/felucca.c: midi_ble.c's hooks, the radio */
+static volatile uint8_t ble_quiet;               /*  tests/ble_midi_test.c's) */
+static uint32_t ble_polls;
+static int ble_quiet_poll(void) { return ble_quiet; }
+static void ble_midi_poll(void) { ble_polls++; }
+#endif
 #include "../firmware/src/timer5.c"
 #ifndef TIMER5_SYNTH_TEST
 static int check(const char *name, int ok) { printf("%s: %s\n", name, ok ? "ok" : "FAIL"); return !ok; }
@@ -173,7 +179,26 @@ int main(void) {
     bad += check("UART-disabled build never polls or queues TRS input", !rx_polls && !mi_w);
 #endif
     bad += check("USB MIDI remains deferred during audio while USB audio is serviced", usb_deferred_ok && usb_polls && uac_polls);
+#if FELUCCA_BLE
+    bad += check("Bluetooth MIDI in is polled at 2 kHz throughout nested audio", ble_polls >= 20000u && ble_polls <= 20020u);
+#endif
     bad += check("panel scan and nested accounting remain active", scans == acks && scans == felucca_dbg.timer_irqs && felucca_dbg.nested > 70000u);
+#if FELUCCA_BLE
+    {   /* the radio's first start (midi_ble.c ble_quiet): the milliseconds only, no scan, USB, TRS or Bluetooth in */
+        uint32_t s0 = scans, u0 = usb_polls, a0 = uac_polls, r0 = rx_polls, b0 = ble_polls, m0 = fm1_ms, i;
+        ble_quiet = 1;
+        for (i = 0; i < 20u; i++) {
+            host_us += 100; felucca_dbg.in_audio = 0;
+#ifdef TIMER5_SYNTH_TEST
+            host_ticks = host_us;
+#endif
+            fm1_timer5_irq();
+        }
+        ble_quiet = 0;
+        bad += check("the radio's first start: TIMER5 counts 2 ms in 20 ticks, nothing else", fm1_ms - m0 == 2u &&
+                     scans == s0 && usb_polls == u0 && uac_polls == a0 && rx_polls == r0 && ble_polls == b0);
+    }
+#endif
     printf("wire: %u CC messages, %u clock pulses, %u bytes; drops: %u; max clock timestamp lag: %u ms\n", cc_seen, clocks_seen, bytes_sent, um.drops, clock_lag_max);
     return bad != 0;
 }

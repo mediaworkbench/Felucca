@@ -54,9 +54,10 @@
 #define FELUCCA_UART 1           /* TRS MIDI IN on UART1 / PH8 */
 #endif
 #ifndef FELUCCA_BLE
-#define FELUCCA_BLE 0            /* Bluetooth MIDI (midi_ble.c, the stack in ble/: Optimist's, as fm1-base has it): the FM-1
-                                  * as a BLE-MIDI peripheral, MENU > MIDI > BLUETOOTH (OFF by default). 0: none of it (no
-                                  * radio code, the menu as before) */
+#define FELUCCA_BLE 1            /* Bluetooth MIDI (midi_ble.c, the stack in ble/: Optimist's, as fm1-base has it): the FM-1
+                                  * as a BLE-MIDI peripheral, MENU > MIDI > BLUETOOTH (the setting OFF by default; built in
+                                  * by default since this fork's Bluetooth was played on an FM-1, beside 2ND CORE too). 0:
+                                  * none of it (no radio code, the menu as upstream's) */
 #endif
 #if FELUCCA_BLE
 #define FL_UID 1                 /* bsp/chip/fm1_flash.h fl_uid: the flash's unique ID, the Bluetooth address (midi_ble.c) */

@@ -61,8 +61,9 @@ VERSION = None                      # FELUCCA_VERSION for release builds (defaul
 # stacks (firmware/bsp/chip/fm1_cpu1.S) linked and its waiting loop (.c1_text) checked; MENU > SYSTEM > 2ND CORE starts it
 # (OFF by default: one core, as 1.6). FELUCCA_CPU2=0: none of it is built (1.6's one-core code and RAM)
 CPU2 = os.environ.get("FELUCCA_CPU2") != "0"
-# FELUCCA_BLE=1 (firmware/src/felucca.c, off by default): Bluetooth MIDI, the stack in firmware/src/ble (midi_ble.c)
-BLE = os.environ.get("FELUCCA_BLE") == "1"
+# FELUCCA_BLE (firmware/src/felucca.c), unset or 1, the default: Bluetooth MIDI, the stack in firmware/src/ble (midi_ble.c);
+# FELUCCA_BLE=0: none of it (checked below: no Bluetooth code in the image)
+BLE = os.environ.get("FELUCCA_BLE") != "0"
 
 
 def toolchain():

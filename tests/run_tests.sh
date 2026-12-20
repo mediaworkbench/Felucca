@@ -416,8 +416,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "UI: sounds keep steps, undo, recording, MIDI overflow, pending saves, panel recovery, drum grid, song chain, GREY gray, MONO neutral" "$OUT/ui_test"
     $CC -w -DFELUCCA_CPU2=0 -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_c1" tests/ui_test.c -lm
     run "UI, a FELUCCA_CPU2=0 build: MENU > SYSTEM without 2ND CORE, the rest as the default build" "$OUT/ui_test_c1"
-    $CC -w -DFELUCCA_BLE=1 -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_ble" tests/ui_test.c -lm
-    run "UI, a FELUCCA_BLE=1 build: MENU > MIDI > BLUETOOTH, SCREEN WAKE in AUDIO, the rest as the default build" "$OUT/ui_test_ble"
+    $CC -w -DFELUCCA_BLE=0 -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_noble" tests/ui_test.c -lm
+    run "UI, a FELUCCA_BLE=0 build: MENU > MIDI without BLUETOOTH, SCREEN WAKE back in MIDI, the rest as the default build" "$OUT/ui_test_noble"
     $CC -DPREEMPT -g -fwrapv -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w \
         -Ibuild/gen -Ifirmware/src -o "$OUT/drumfuzz" tests/drumfuzz_test.c -lm
     run "DRUM grid stress (#211, ASan / UBSan): random grid editing, locks, undo, engines over a playing synth, the ISR anywhere" \
@@ -429,10 +429,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "UI renders: layout lint (every screen and palette, every page, engine and column value), GREY gray, MONO neutral, alignment by ink (1 px fails), draw cost, LARGE one value size per knob (#251)" \
         "$OUT/ui_render" build/ui_new build/ui_slot
     if python3 -c "import PIL" 2>/dev/null; then python3 tests/ui_render.py build/ui_new build/ui_slot; fi
-    $CC -O1 -w -DFELUCCA_BLE=1 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_render_ble" tests/ui_render.c -lm
-    mkdir -p build/ui_ble/ppm build/ui_ble_slot
-    run "UI renders with FELUCCA_BLE=1: the MENU's MIDI and AUDIO tabs with BLUETOOTH, lint, alignment" \
-        "$OUT/ui_render_ble" build/ui_ble build/ui_ble_slot
+    $CC -O1 -w -DFELUCCA_BLE=0 "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_render_noble" tests/ui_render.c -lm
+    mkdir -p build/ui_noble/ppm build/ui_noble_slot
+    run "UI renders with FELUCCA_BLE=0: the MENU's MIDI and AUDIO tabs without BLUETOOTH, lint, alignment" \
+        "$OUT/ui_render_noble" build/ui_noble build/ui_noble_slot
     $CC -w -DFELUCCA_FM4=1 -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_fm4" tests/ui_test.c -lm
     run "UI built with FELUCCA_FM4=1 (DIGITAL, kept in the tree): its OP pages, EDIT cycle, algorithm charts" "$OUT/ui_test_fm4"
     # (no FELUCCA_ADPCM=1 UI build: upstream's ADPCM has no engine number in this fork, core.h)
@@ -462,6 +462,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "SysEx dispatch: editor/OTA ownership across interrupt arrivals" python3 tests/sysex_dispatch_test.py
     $CC -w -DFELUCCA_CPU2=0 -Ibuild/gen -Ifirmware/src -o "$OUT/editor_test_c1" tests/editor_test.c -lm
     run "editor, a FELUCCA_CPU2=0 build: MENU settings without 2ND CORE (ids 0..31)" "$OUT/editor_test_c1"
+    $CC -w -DFELUCCA_BLE=0 -Ibuild/gen -Ifirmware/src -o "$OUT/editor_test_noble" tests/editor_test.c -lm
+    run "editor, a FELUCCA_BLE=0 build: MENU settings without BLUETOOTH (id 97)" "$OUT/editor_test_noble"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/robust_test" tests/robust_test.c -lm
     run "robustness: crafted sample slots, engine numbers, retained old projects, preset patterns, malformed requests" \
         "$OUT/robust_test"

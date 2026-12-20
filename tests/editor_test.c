@@ -8,13 +8,24 @@ static unsigned char host_samples[3][0x14000];
 #define FELUCCA_FLASH 0
 #define FELUCCA_VERSION "TEST"
 #define FELUCCA_CDC 1                                    /* (as the firmware: MENU > USB SERIAL switches the console) */
+#ifndef FELUCCA_BLE
+#define FELUCCA_BLE 1                                    /* (as src/felucca.c: MENU > MIDI > BLUETOOTH, id 97) */
+#endif
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
-#define MENU_N (33u + FELUCCA_CPU2)                  /* 1.6.1 (core.h FELUCCA_CPU2, the default): 2ND CORE, id 32; this
-                                                     * fork's SPEAKER (id 96) last */
+#define MENU_N (33u + FELUCCA_CPU2 + FELUCCA_BLE)    /* 1.6.1 (core.h FELUCCA_CPU2, the default): 2ND CORE, id 32; this
+                                                     * fork's SPEAKER (id 96), then its BLUETOOTH (id 97, FELUCCA_BLE) */
 #define MENU_J(i) (!FELUCCA_CPU2 && (i) >= 32u ? (i) + 1u : (i))   /* index -> the tables' row (no 2ND CORE: SPEAKER 32) */
-#define MENU_ID(j) ((j) == 33u ? 96u : (j))                  /* .. and its id */
+#define MENU_ID(j) ((j) == 33u ? 96u : (j) == 34u ? 97u : (j))     /* .. and its id */
+#if FELUCCA_BLE
+static int ble_set_n, ble_set_v;                         /* (MENU > MIDI > BLUETOOTH: the radio is tests/ble_midi_test.c's) */
+static void ble_midi_set(uint32_t on)
+{
+    ble_set_n++;
+    ble_set_v = (int)on;
+}
+#endif
 
 static uint32_t host_progress = 1, host_erases, host_writes;
 static uint8_t host_wire[4096];
@@ -912,7 +923,7 @@ static uint32_t menu_set(uint32_t id, int32_t v)            /* -> rc; host_wire[
 #define TCH_NAMES "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,OMNI,OFF"
 static int menu_protocol(void)
 {
-    static const char *const WANT[34][2] = {
+    static const char *const WANT[35][2] = {
         {"COLOR", 0}, {"STYLE", "FLAT,LINE"}, {"LARGE", "OFF,ON"}, {"ANIM", "ON,OFF,IDLE"}, {"LEDS", "OFF,DIM LO,DIM HI,INV,INV LO,INV HI"},
         {"HOLD", "0.3 s,0.4 s,0.5 s,0.6 s"}, {"KNOB ACCEL", "OFF,ON"}, {"FX LATCH", "OFF,ON"}, {"BPM LOCK", "OFF,ON"},
         {"SPEAKER EQ", "FLAT,LOWCUT,BASS+"}, {"USB LEVEL", "MASTER,FIXED"}, {"USB SERIAL", "ON,OFF"},
@@ -927,10 +938,12 @@ static int menu_protocol(void)
         {"T1 CHANNEL", TCH_NAMES}, {"T2 CHANNEL", TCH_NAMES}, {"T3 CHANNEL", TCH_NAMES}, {"T4 CHANNEL", TCH_NAMES},   /* (1.5.5) */
         {"AUTO SELECT", "OFF,ON"}, {"SCREEN WAKE", "+MIDI,PANEL"},                                   /* (1.5.5) */
         {"2ND CORE", "OFF,ON (BETA)"},                                                            /* (1.6.1; OFF the default) */
-        {"SPEAKER", "OFF,AUTO,ON"}};                                                              /* (this fork, id 96; ON the default) */
-    static const int32_t DEF[34] = {-1, 0, 0, 0, 2, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 0, 0, 2};   /* (COLOR: the default palette) */
-    static const uint8_t TAB[34] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 4, 2, 2, 2, 4, 1, 0, 0, 1, 1, 3, 2, 0, 4, 1, 3, 3, 3, 3, 3, 3, 4, 2};   /* DISPLAY CONTROL AUDIO
-                                                                                                         * MIDI SYSTEM (1.2) */
+        {"SPEAKER", "OFF,AUTO,ON"},                                                               /* (this fork, id 96; ON the default) */
+        {"BLUETOOTH", "OFF,ON"}};                                                                 /* (this fork, id 97, FELUCCA_BLE; OFF the default) */
+    static const int32_t DEF[35] = {-1, 0, 0, 0, 2, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 0, 0, 2, 0};   /* (COLOR: the default palette) */
+    static const uint8_t TAB[35] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 4, 2, 2, 2, 4, 1, 0, 0, 1, 1, 3, 2, 0, 4, 1, 3, 3, 3, 3, 3,
+                                    FELUCCA_BLE ? 2 : 3, 4, 2, 3};   /* DISPLAY CONTROL AUDIO MIDI SYSTEM (1.2); SCREEN WAKE in AUDIO
+                                                                       * beside BLUETOOTH (MIDI's 8th row) */
     static const char *const TABN[5] = {"DISPLAY", "CONTROL", "AUDIO", "MIDI", "SYSTEM"};
     int bad = 0, ok = 1;
     uint32_t i, k, n;
@@ -963,7 +976,7 @@ static int menu_protocol(void)
         }
     }
     if (jf) { fprintf(jf, "]\n"); fclose(jf); }
-    bad += check(FELUCCA_CPU2 ? "MENU_DESC: 34 items (... 1.5.5, then 1.6.1 2ND CORE id 32: OFF / ON (BETA), OFF by default, then the fork's SPEAKER id 96 last: OFF / AUTO / ON, ON by default, AUDIO), names, defaults" : "MENU_DESC (FELUCCA_CPU2=0): 33 items (1.0.4's 12 in the menu's order, then 1.1's CLICK, CLICK LEVEL, COUNT-IN, 1.2's RESTORE LAST, SCALE LEDS, SCREEN OFF, 1.2's SCOPE, STEP PREVIEW, CHORD ENTRY, MIDI IN, TUNE, 1.3's HOME, 1.5's HELP, 1.5.5's SELECT, T1..T4 CHANNEL, AUTO SELECT, SCREEN WAKE, then the fork's SPEAKER id 96), ids 0..31 and 96, names, defaults; TUNE a number -50..50 ct", ok);
+    bad += check(FELUCCA_BLE ? (FELUCCA_CPU2 ? "MENU_DESC: 35 items (... SPEAKER, then the fork's BLUETOOTH id 97: OFF / ON, OFF by default, MIDI; SCREEN WAKE in AUDIO)" : "MENU_DESC (FELUCCA_CPU2=0): 34 items (no 2ND CORE; SPEAKER, then BLUETOOTH id 97; SCREEN WAKE in AUDIO)") : FELUCCA_CPU2 ? "MENU_DESC: 34 items (... 1.5.5, then 1.6.1 2ND CORE id 32: OFF / ON (BETA), OFF by default, then the fork's SPEAKER id 96 last: OFF / AUTO / ON, ON by default, AUDIO), names, defaults" : "MENU_DESC (FELUCCA_CPU2=0): 33 items (1.0.4's 12 in the menu's order, then 1.1's CLICK, CLICK LEVEL, COUNT-IN, 1.2's RESTORE LAST, SCALE LEDS, SCREEN OFF, 1.2's SCOPE, STEP PREVIEW, CHORD ENTRY, MIDI IN, TUNE, 1.3's HOME, 1.5's HELP, 1.5.5's SELECT, T1..T4 CHANNEL, AUTO SELECT, SCREEN WAKE, then the fork's SPEAKER id 96), ids 0..31 and 96, names, defaults; TUNE a number -50..50 ct", ok);
     bad += check("MENU_DESC (1.0.5): after the names (TUNE: the unit) each item's tab, index and name (DISPLAY CONTROL AUDIO MIDI SYSTEM)", ok);
     {   /* an older editor reads the names and stops: the tab is past them, nothing it reads moved */
         uint32_t m = menu_desc(4, &it), p = 14, q;
@@ -1039,12 +1052,17 @@ static int menu_protocol(void)
     ok &= menu_get(MI_SPEAKER) == 2u && menu_set(96, 1) == 3 && fork_prefs == 0xFDu && menu_set(96, 2) == 3 &&
           fork_prefs == 0xFCu && menu_set(96, 1) == 3 && fork_prefs == 0xFDu;
     fork_prefs = 1u;
+#if FELUCCA_BLE
+    ok &= menu_set(97, 1) == 3 && ble_set_n == 1 && ble_set_v == 1 && fork_prefs == (1u | PREF_BLE_ON >> 24) &&   /* (this */
+          menu_set(97, 0) == 3 && ble_set_n == 2 && ble_set_v == 0 && fork_prefs == 1u &&   /* fork: BLUETOOTH, bit 3 of */
+          menu_set(97, 5) == 3 && ed_rv(host_wire + 7) == 1 && ble_set_v == 1;              /* its byte; the radio at once) */
+#endif
     for (i = 0; i < MENU_N; i++) {                         /* MENU_DESC reads them back */
-        static const int32_t SET[34] = {2, 1, 1, 1, 1, 3, 1, 1, 1, 2, 1, 0, 2, 0, 2, 1, 1, 2, 1, 1, 1, 2, -13, 1, 1, 1, 9, 16, 17, 0, 1, 1, 1, 1};
+        static const int32_t SET[35] = {2, 1, 1, 1, 1, 3, 1, 1, 1, 2, 1, 0, 2, 0, 2, 1, 1, 2, 1, 1, 1, 2, -13, 1, 1, 1, 9, 16, 17, 0, 1, 1, 1, 1, 1};
         menu_desc(i, &it);
         ok &= it.value == SET[MENU_J(i)];
     }
-    bad += check("MENU_SET: every setting applied as the menu does (palette, EQ, USB LEVEL, CLICK, COUNT-IN at once, RESTORE LAST, SCALE LEDS, SCREEN OFF, SCOPE, STEP PREVIEW, CHORD ENTRY, HOME, HELP, SELECT, T1..T4 CHANNEL, AUTO SELECT, SCREEN WAKE, 2ND CORE ON (bit 7 of ui_prefs2; none in a FELUCCA_CPU2=0 build), SPEAKER (the fork's byte)), read back", ok);
+    bad += check("MENU_SET: every setting applied as the menu does (palette, EQ, USB LEVEL, CLICK, COUNT-IN at once, RESTORE LAST, SCALE LEDS, SCREEN OFF, SCOPE, STEP PREVIEW, CHORD ENTRY, HOME, HELP, SELECT, T1..T4 CHANNEL, AUTO SELECT, SCREEN WAKE, 2ND CORE ON (bit 7 of ui_prefs2; none in a FELUCCA_CPU2=0 build), SPEAKER (the fork's byte), BLUETOOTH (its bit 3, the radio at once; FELUCCA_BLE)), read back", ok);
     ok = menu_set(3, 0) == 3 && !(ui_prefs & PREF_ANIM_OFF) && (ui_prefs & PREF_LARGE) && menu_set(10, 0) == 3 &&
          !fx_usb_fixed && menu_set(1, 0) == 3 && ui_style == ST_FLAT;
     bad += check("MENU_SET: a flag back to its default leaves the other flags", ok);

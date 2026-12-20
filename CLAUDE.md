@@ -101,6 +101,8 @@ DRUM (`eng_drum.c`) has two kinds of kit: its own (KIT 0..11, `drum_voice.c`) an
 `tools/gen_drumkits.py`, whose `PICK` is append-only: its order is the stored KIT value). A lane plays the kind it was
 struck with (`drum_lane_t.syn`). Their levels are measured (`tools/level_drumkits.py`, `tests/drum_loud.h`) and
 `tests/dsyn_test.c` fails when a sound is off: level a changed or added kit, do not edit `tools/drumkit_levels.json` by hand.
+Bluetooth MIDI (`FELUCCA_BLE`, built in by default; MENU > MIDI > BLUETOOTH, OFF by default) is `midi_ble.c` over Optimist's stack
+in `src/ble/`, kept as fm1-base has it (settings and glue go in `midi_ble.c`); it runs on core 0 only, beside 2ND CORE too.
 DIGITAL (`FELUCCA_FM4`) is retired: engine 1 is reserved and its sounds load as FM6 via `fm4_convert.c`.
 Upstream's ADPCM (`eng_adpcm.c`, upstream's engine 14) is in the tree but has no number in this fork: 14 is DCO, so
 `FELUCCA_ADPCM=1` stops the build (`core.h`); its `#if FELUCCA_ADPCM` blocks are kept as upstream has them for merges.

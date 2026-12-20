@@ -146,7 +146,7 @@ static struct { uint32_t stage; } felucca_dbg;
 #define FELUCCA_VERSION "TEST"
 #endif
 #ifndef FELUCCA_BLE
-#define FELUCCA_BLE 0                                 /* (as src/felucca.c: no Bluetooth; -DFELUCCA_BLE=1 the menu with it) */
+#define FELUCCA_BLE 1                                 /* (as src/felucca.c: Bluetooth built in; -DFELUCCA_BLE=0 the menu without) */
 #endif
 #if FELUCCA_BLE
 static int ble_set_n, ble_set_v;                      /* (FELUCCA_BLE: MENU > MIDI > BLUETOOTH; midi_ble.c, the radio, is */
