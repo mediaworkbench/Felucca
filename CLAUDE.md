@@ -104,8 +104,8 @@ struck with (`drum_lane_t.syn`). Their levels are measured (`tools/level_drumkit
 DIGITAL (`FELUCCA_FM4`) is retired: engine 1 is reserved and its sounds load as FM6 via `fm4_convert.c`.
 Upstream's ADPCM (`eng_adpcm.c`, upstream's engine 14) is in the tree but has no number in this fork: 14 is DCO, so
 `FELUCCA_ADPCM=1` stops the build (`core.h`); its `#if FELUCCA_ADPCM` blocks are kept as upstream has them for merges.
-Engine numbers are append-only (SLICE 13, DCO 14, 303 15, S1VAV 16); `NENGINES` is 17 in every build: a build without SLICE,
-with `FELUCCA_303=0`, `FELUCCA_S1V=0` or `FELUCCA_FM4=1` reserves its slot instead (`engines.c` `eng_ok` / `eng_stored_ok`), and
+Engine numbers are append-only (SLICE 13, DCO 14, 303 15, S1VAV 16, P600 17); `NENGINES` is 18 in every build: a build without SLICE,
+with `FELUCCA_303=0`, `FELUCCA_S1V=0`, `FELUCCA_P600=0` or `FELUCCA_FM4=1` reserves its slot instead (`engines.c` `eng_ok` / `eng_stored_ok`), and
 the EDIT layer has keys for at most 15 engines plus INIT (`ui_layer.c` `LY_INIT < 16`; CLEAN INIT is the INIT dialog's
 KNOB 1). On a 303 track ARP opens TB-3PO (`ui_tb3po.c`: GENERATE / MUTATE, OCT+ a new line, OCT- a MUTATE) instead of
 the arpeggiator (`seq.c` `arp_mode`); a project keeps its settings in that track's FM6 area (`tb3po.c` `tb3_pack`). Its key is
@@ -117,6 +117,10 @@ S1VAV (`eng_s1v.c`, `s1v_dsp.c`, S1Vave's voice, integer; pages `ui_s1v.c`) keep
 no other engine of a track reads (`P_S1V_*`: DIGITAL's operators, DRUM's lane levels, `P_DRNG`, `P_FTYPE`), so the stores did
 not change; `s1v_desc` gives their label, range and default on an S1VAV track, so take a default from `param_desc_of`, never
 from `TP[]`. Its presets: `tools/s1vave_presets.py` (`PICK` append-only), not `s1v_presets.h` by hand.
+P600 (`eng_p600.c`, Guru-600's Prophet-600 voice, integer) borrows ids the same way (DIGITAL's operators, `P_LN0`/`P_LN1`,
+`P_DRNG`, `P_FTYPE`; `p600_desc`, `p600_static` for the switches); its pages are `PAGES[]` entries with `.eng = ENGI_P600 + 1`.
+A factory sound's extras (FLT ENV, LFO, matrix slots 3/4, UNISON) come from `p600_track_loaded`. Its presets:
+`tools/p600_presets.py` from Guru-600's `p600_bank.h`, v2022 programs only (`PICK` append-only).
 
 **Stored formats and compatibility.** Projects (FUN1..FUN10, `project.c`), user presets (`upreset.c`), settings,
 the FM6 voice bank and the full backup live in NOR flash (`storage.c`, A/B copies, tested against torn writes and

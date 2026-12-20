@@ -1687,7 +1687,7 @@ function makeMockDevice(opt = {}) {
     E("MIDI", ["USB", "TRS"], 0), E("SYNC", NDASH, 0), E("ROUT", ["CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-16", "TRACK", "OFF"], 0), D("CPU", F.INT, 0, 0, 0),
     D("SLOT", F.INT, 1, 4, 1), E("NAME", NDASH, 0), E("LOAD", NGO, 0), E("SAVE", NGO, 0),
     E("ENG", ["ANALOG", "-", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL",
-      "GRAIN", "PHYS", "DRUM", "NOISE", "FM6", "SLICE", "DCO", "303", "S1VAV"], 0), E("SET", NGO, 0),
+      "GRAIN", "PHYS", "DRUM", "NOISE", "FM6", "SLICE", "DCO", "303", "S1VAV", "P600"], 0), E("SET", NGO, 0),
     E("CLRSQ", NGO, 0), E("INIT", NGO, 0),
     E("TYPE", ["ROOM", "SPRING", "HALL"], 2),       /* G_RTYPE (id 24, was G_DRCH): the reverb's model (HALL: 1.2) */
     E("TYPE", ["STD", "I", "II", "I+II"], 0),        /* G_CTYPE (id 25, was G_DRLVL): CHORUS TYPE, STD or the BBD */
@@ -1840,6 +1840,25 @@ function makeMockDevice(opt = {}) {
         P("SINGING", [15, 17, 26, 0, 0, 0, 112, 22], [55, 105, 88, 115], 0, 4), P("WARM BED", [111, 96, 7, 8, 0, 17, 0, 0], [67, 98, 43, 86], 0, 5),
         P("PWM RISE", [127, 0, 0, 0, 0, 33, 2, 0], [90, 108, 127, 97], 0, 5), P("CHALK PAD", [119, 126, 55, 0, 0, 0, 6, 0], [53, 103, 14, 118], 0, 5),
         P("MOSAIC PAD", [82, 77, 35, 9, 0, 0, 0, 0], [60, 127, 0, 118], 0, 5), P("SMOKE PAD", [43, 43, 27, 20, 0, 0, 90, 0], [65, 101, 52, 118], 0, 5)] },   /* (firmware/src/eng_s1v.c, s1v_presets.h: tools/s1vave_presets.py) */
+    { name: "P600", titles: ["OSC", "FILTER"], edit: [E("A WAV", ["OFF", "SAW", "TRI", "SAW+T", "PLS", "SAW+P", "TRI+P", "ALL"], 1), D("A FRQ", F.INT, 0, 63, 24, null, "st"), E("B WAV", ["OFF", "SAW", "TRI", "SAW+T", "PLS", "SAW+P", "TRI+P", "ALL"], 1), D("B FRQ", F.INT, 0, 63, 24, null, "st"),
+        D("CUT", F.CUTOFF, 0, 127, 90), D("RES", F.PCT, 0, 127, 0), D("MIX", F.PCT, 0, 127, 64), D("FENV", F.PCT, 0, 127, 40)],
+      presets: [
+        P("CLUB ORGAN", [4, 43, 2, 12, 17, 0, 75, 63], [0, 96, 119, 0], 0, 5), P("SYNTH PNO", [1, 23, 6, 34, 21, 0, 51, 125], [0, 127, 30, 90], 0, 6),
+        P("TAP KEYS", [5, 22, 3, 12, 21, 24, 75, 77], [0, 102, 70, 115], 0, 6), P("CHIFF ORGN", [2, 43, 7, 12, 52, 18, 63, 100], [0, 0, 119, 0], 0, 5),
+        P("POLY KEYS", [1, 24, 1, 22, 15, 0, 72, 119], [0, 123, 79, 118], 0, 6), P("SOFT KEYS", [1, 11, 1, 19, 16, 8, 48, 99], [0, 110, 37, 114], 0, 6),
+        P("ATK BASS", [1, 12, 1, 0, 0, 28, 85, 127], [0, 73, 126, 83], 0, 1), P("POP BASS", [5, 14, 6, 2, 25, 0, 63, 127], [0, 122, 126, 27], 0, 2),
+        P("BASSICALLY", [5, 9, 2, 12, 0, 26, 73, 112], [0, 117, 0, 106], 0, 1), P("DBL BASS", [3, 10, 2, 7, 26, 10, 81, 62], [22, 107, 38, 108], 0, 2),
+        P("CRYSTAL", [3, 23, 1, 49, 40, 40, 93, 54], [0, 127, 9, 118], 0, 13), P("STEEL BARS", [4, 15, 3, 18, 0, 16, 52, 106], [0, 115, 16, 113], 0, 3),
+        P("SOFT STAB", [1, 11, 7, 12, 25, 44, 63, 121], [0, 104, 126, 89], 0, 3), P("TINKLE", [2, 21, 2, 25, 0, 0, 86, 119], [31, 113, 0, 110], 0, 13),
+        P("DEW DROP", [2, 41, 4, 41, 95, 40, 52, 57], [57, 127, 107, 118], 0, 13), P("SYNC LEAD", [6, 15, 2, 17, 57, 30, 67, 78], [0, 0, 127, 0], 0, 4),
+        P("FUZZ GTR", [4, 0, 0, 12, 49, 16, 61, 78], [0, 127, 107, 86], 0, 4), P("HARMONICA", [4, 40, 0, 24, 64, 12, 0, 18], [49, 49, 79, 0], 0, 4),
+        P("VOX HUMANA", [1, 15, 4, 15, 95, 8, 63, 0], [0, 0, 127, 101], 0, 4), P("ATK BRASS", [3, 12, 3, 16, 34, 2, 63, 94], [30, 127, 126, 98], 0, 5),
+        P("HORNS", [3, 11, 3, 13, 0, 24, 46, 127], [0, 116, 78, 114], 0, 5), P("MILD BRASS", [1, 12, 1, 15, 8, 2, 63, 48], [75, 127, 38, 115], 0, 5),
+        P("PW PAD", [5, 0, 1, 14, 75, 18, 63, 94], [110, 106, 127, 114], 0, 5), P("SLOW ATMO", [3, 13, 3, 20, 7, 0, 57, 75], [38, 110, 121, 118], 0, 5),
+        P("RETRO PAD", [5, 18, 5, 18, 29, 12, 67, 22], [59, 89, 112, 102], 0, 5), P("FOG STRING", [3, 16, 3, 11, 66, 0, 63, 0], [67, 109, 67, 116], 0, 5),
+        P("ROOM STRNG", [5, 24, 5, 24, 61, 0, 63, 29], [59, 62, 126, 92], 0, 5), P("SHIMMER", [1, 11, 7, 12, 81, 18, 63, 35], [0, 0, 126, 112], 0, 5),
+        P("ORCHESTRA", [3, 30, 3, 17, 9, 8, 57, 86], [43, 0, 115, 95], 0, 5), P("5TH SWEEP", [7, 13, 3, 18, 52, 46, 63, 0], [0, 0, 126, 22], 0, 5),
+        P("BUBBLES", [1, 19, 6, 17, 101, 12, 0, 45], [0, 0, 127, 116], 0, 3), P("PHASER", [1, 12, 1, 12, 5, 14, 65, 102], [0, 0, 126, 118], 0, 5)] },  /* (firmware/src/eng_p600.c, p600_presets.h: tools/p600_presets.py) */
   ];
   /* this fork (firmware src/core.h: FELUCCA_SAMPLE, FELUCCA_LOFI, FELUCCA_VOICE, FELUCCA_SLICE = 0): their numbers
      reserved ("-", as engines.c ENG_GONE), and without SAMPLE's built-in sets GRAIN's SRC is NONE and the user slots,
@@ -2506,7 +2525,7 @@ function enumShown(d) {
    the engine numbers. engineOrder(names): the indices of names in that order, "-" (a reserved number) left out; a name
    the list does not know (another firmware) follows in index order */
 const ENGINE_ORDER = ["ANALOG", "FM6", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "PHYS", "NOISE",
-  "SLICE", "DRUM", "DCO", "303", "S1VAV"];
+  "SLICE", "DRUM", "DCO", "303", "S1VAV", "P600"];
 function engineOrder(names) {
   const rank = (n) => { const k = ENGINE_ORDER.indexOf(n); return k < 0 ? ENGINE_ORDER.length : k; };
   return (names || []).map((n, i) => i).filter((i) => names[i] !== "-")

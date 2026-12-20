@@ -97,7 +97,7 @@ watches (v2, `WATCH`), the device also sends push frames (cmds 23, 24, 26) at an
 | string | ASCII bytes, ended by a 0 byte |
 | scope | 0 = parameter of the selected track (`P_*`, 0..P_COUNT−1); 1 = global parameter (`G_*`, 0..G_COUNT−1) |
 | track | 0..3: tracks 1..4 (synth parts) |
-| engine byte | 0..NENGINES−1 (firmware before 1.0: NENGINES = its drum track, no engine). The numbers are fixed, new engines are appended: 0 ANALOG, 1 reserved (DIGITAL before 1.0: see below), 2 PHASE, 3 LOFI, 4 SAMPLE, 5 VOICE, 6 TRIO, 7 WHEEL, 8 GRAIN, 9 PHYS, 10 DRUM, 11 NOISE, 12 FM6, 13 SLICE, 14 DCO, 15 303, 16 S1VAV (NENGINES 17; 16 with the 303, 15 with DCO alone, 14 up to 1.6.1; a build with `FELUCCA_SLICE=0` reserves 13, one with `FELUCCA_FM4=1` 14, 15 and 16, one with `FELUCCA_303=0` 15, one with `FELUCCA_S1V=0` 16). The device and the editor list them in another order (ANALOG FM6 PHASE LOFI SAMPLE VOICE TRIO WHEEL GRAIN PHYS NOISE SLICE DRUM DCO 303 S1VAV: `ENGINE_ORDER`); the numbers stay |
+| engine byte | 0..NENGINES−1 (firmware before 1.0: NENGINES = its drum track, no engine). The numbers are fixed, new engines are appended: 0 ANALOG, 1 reserved (DIGITAL before 1.0: see below), 2 PHASE, 3 LOFI, 4 SAMPLE, 5 VOICE, 6 TRIO, 7 WHEEL, 8 GRAIN, 9 PHYS, 10 DRUM, 11 NOISE, 12 FM6, 13 SLICE, 14 DCO, 15 303, 16 S1VAV, 17 P600 (NENGINES 18; 17 with S1VAV, 16 with the 303, 15 with DCO alone, 14 up to 1.6.1; a build with `FELUCCA_SLICE=0` reserves 13, one with `FELUCCA_FM4=1` 14, 15, 16 and 17, one with `FELUCCA_303=0` 15, one with `FELUCCA_S1V=0` 16, one with `FELUCCA_P600=0` 17). The device and the editor list them in another order (ANALOG FM6 PHASE LOFI SAMPLE VOICE TRIO WHEEL GRAIN PHYS NOISE SLICE DRUM DCO 303 S1VAV P600: `ENGINE_ORDER`); the numbers stay |
 
 The engine parameters are `P_E0..P_E7`: P_COUNT−8 .. P_COUNT−1 (106..113 since 1.8; 103..110 in 1.5 .. 1.7; 96..103 in 1.2 .. 1.4; 91..98 in
 1.1), and `INFO` gives `P_E0`.
@@ -901,6 +901,45 @@ and settings formats.
 - Of these only MULT, OVTN and COMB can be a motion target on an S1VAV track (`MOTION` 3 / 5 answer rc 1 for the others).
 - **Favourites**: engine 16's are kept in the unused half of the 303's row: the settings record stays PER5. The user-slot marker
   (`FAV_GET` / `FAV_SET`, engine `NENGINES`) is 17 now: take NENGINES from `INFO`.
+
+## After S1VAV: the P600 engine
+
+No new command or INFO tag; `INFO` says NENGINES 18. P_COUNT and P_E0 are unchanged, and so are the project, user preset
+and settings formats.
+
+- **Engine 17, P600**: Guru-600's Prophet-600 voice (Marc Massé, GPL-3.0-only): E1..E8 A WAV, A FRQ, B WAV, B FRQ, CUT,
+  RES, MIX, FENV (A WAV / B WAV: OFF SAW TRI SAW+T PLS SAW+P TRI+P ALL; A FRQ / B FRQ 0..63 semitones, 24 the original's
+  middle); 32 factory presets; six voices a track, or eight (POLY below). Last in `ENGINE_ORDER`. Reserved (silent, never
+  stored) with `FELUCCA_P600=0` or `FELUCCA_FM4=1`. Firmware before it (NENGINES 17 or less) refuses a P600 engine byte:
+  `UP_PUT` rc 1, a project holding one shows EMPTY there, a user preset of one reads as an empty slot.
+- **Track parameters it borrows.** As S1VAV's (above): ids no other engine of that track reads, whose label, range, default
+  and names `DESC` gives for the selected track's engine. Read them again when the engine changes. Another engine's sound
+  load sets them back. A P600 factory sound also sets the track's LFO (RATE, WAVE, PIT / SHP / FLT / AMP), GLIDE, VOICE
+  (UNISON and DETUNE) and MOD slots 3 (VEL -> CUT) and 4 (MODW -> LFO DEPTH), as the original's program does.
+
+  | parameter | on a P600 track |
+  | --- | --- |
+  | `P_FM1_ATK` .. `P_FM1_REL` | FLT ENV: the filter's ATK, DEC (TIME), SUS (%), REL (TIME) |
+  | `P_FM2_ATK`, `P_FM2_DEC` | A PW, B PW (0..127, 64 square) |
+  | `P_FM2_SUS` | B FIN 0..127: OSC B's fine tune |
+  | `P_FM2_REL` | SYNC: OFF ON (OSC A to OSC B) |
+  | `P_FM3_ATK`, `P_FM3_DEC` | PM EN, PM B: POLY-MOD's amounts from the filter envelope and from OSC B |
+  | `P_FM3_SUS` | PM DS: OFF FRQ A, FILT, BOTH, PW A, FRQ+PW, FLT+PW, ALL |
+  | `P_FM3_REL` | KBD: OFF HALF FULL, the cutoff's keyboard tracking (default FULL) |
+  | `P_FM4_ATK` | VINT 0..127: each voice's own drift (default 24) |
+  | `P_FM4_DEC`, `P_FM4_SUS`, `P_FM4_REL` | HPF, SUB, NOISE (0 off) |
+  | `P_FM4_LEVEL` | POLY: 8 6 (value 0 eight voices, 1 six; default 1) |
+  | `P_FM1_LEVEL`, `P_FM2_LEVEL` | LFO B's RATE (LFO Hz) and DEPTH (0 off) |
+  | `P_FM3_LEVEL` | LFO B's DEST: PITCH, PW A, PW B, FILT, AMP, OFF (default OFF) |
+  | `P_LN0`, `P_LN1` | A SHP, B SHP: each oscillator's continuous SHAPE (0 off: A WAV / B WAV as they are) |
+  | `P_DRNG` | PM D2: POLY-MOD's further destinations, OFF RES FRQ B RES+B NOISE RES+N B+NOIS ALL |
+  | `P_FTYPE` | SLOPE: 24 dB, 12 dB |
+
+- SYNC, PM DS, KBD, POLY, LFO B's DEST, PM D2 and SLOPE cannot be a motion target on a P600 track (`MOTION` 3 / 5 answer rc
+  1); its other borrowed ids can.
+- **Favourites**: engine 17's are kept in DCO's row (engine 14) past its presets, bytes 16..30 (120 presets at most; DCO's
+  own now end at 128): the settings record stays PER5. The user-slot marker (`FAV_GET` / `FAV_SET`, engine `NENGINES`) is
+  18 now: take NENGINES from `INFO`.
 
 ## v7: full backup (65-67)
 
