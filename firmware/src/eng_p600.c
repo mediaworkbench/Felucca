@@ -28,7 +28,9 @@
  * before the knee and one after it (HARD SYNC and POLY-MOD leave a synced saw a DC of up to 2/3 of a voice, which
  * Guru-600 passes on; the knee's lopsided clipping a little more); the output x 1.5, not x 4 (DCO's level: tests/p600_test.c);
  * the factory sounds' A FRQ, B FRQ, B FINE as GliGli's firmware plays the programs (their CHROMATIC mode: Guru-600's
- * make_bank.py left A and B up to 12 semitones apart) and no LFO where a program's amount is 0 (tools/p600_presets.py).
+ * make_bank.py left A and B up to 12 semitones apart), each held note on a semitone (PM B set for A's mean under
+ * POLY-MOD from OSC B), PM EN at the original's depth (half Guru-600's), no LFO where a program's amount is 0
+ * (tools/p600_presets.py tune).
  * Voice state: s[0] s[1] s[6] s[7] the ladder's four stages, s[4] the filter envelope (Q24), s[5] its stage
  * (1 attack, 2 decay / sustain, 3 release, 0 idle), s[2] a per-voice drift seed, s[3] its hiss. ph[0] OSC A, ph[1] OSC B. */
 

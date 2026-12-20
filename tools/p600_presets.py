@@ -12,35 +12,37 @@ p600fw project's v2022 release, GPL-3.0): Sequential's factory programs (1..100)
 The names are Felucca's (at most 10 characters; none of a band, a film or a brand). Dry, as Guru-600 has them: no sends.
 
 Not as Guru-600 has them (1.9.0's make_bank.py; from the programs themselves, tools/banques/v2022_bank.json, Guru-600's
-decode of the collection's SysEx): the oscillators' pitch and the LFO of a program whose LFO amount is 0.
-- pitch (osc_pitch): GliGli's synth.c computeTunedCVs. A program's CHROMATIC mode (0 both free, 1 both in semitones,
-  2 both in octaves, 3 A in octaves, 4 B in octaves, 5 A in octaves and B free, 6 A free and B in octaves) drops a
-  FREQ's fraction (all but 0, 5, 6) and its notes to the octave (2..6); B FINE is +-256 of the oscillator's CV, +-1/2
-  semitone (tuner.c, 65536 / 10.66 an octave), on top. Guru-600 took A FREQ rounded, B FREQ's fraction and B FINE as
-  up to a semitone up in every mode: A and B up to 12 semitones apart where the original plays them together.
-  Felucca: A on the nearest semitone (the part in tune with the others: A has no FINE), B at the original's interval
-  from it (B FRQ, B FINE up to 1/127 of a semitone).
-- LFO: GliGli's LFO amount has a dead zone (synth.c POT_DEAD_ZONE, 512): below it no LFO. Guru-600's MODW -> DEPTH
-  (WHEEL, at most 63) leaves 1/64 of it: on PIT 63 a vibrato of +-18 cents the original has not. Felucca: no LFO
-  destination on such a program (the mod wheel then opens none)."""
+decode of the collection's SysEx, as GliGli's p600fw v2022 plays them):
+- pitch (orig_pitch): synth.c computeTunedCVs. A program's CHROMATIC mode (free, semi, oct, oct-semi, semi-oct, oct-free,
+  free-oct) drops a FREQ's fraction and its note to the octave; B FINE is +-1/2 semitone (tuner.c). Guru-600 took A FREQ
+  rounded, B FREQ's fraction and B FINE as up to a semitone in every mode: A and B up to 12 semitones apart.
+- tune: the oscillator the pitch is heard from on a semitone (B under SYNC or when OSC B bends A, A otherwise), the
+  interval kept; POLY-MOD from OSC B (exponential FM) raises A's mean pitch by another amount than the analog circuit
+  the author made up for, so A FRQ and PM B are set for A's mean at the interval meant. A sound held must have an
+  oscillator within 10 cents of a semitone and the other within 25 of an interval from it, or the tool stops.
+- POLY-MOD's filter envelope on FREQ A: +-2.5 octaves at full in the original (software, half of a 10-octave CV),
+  PM EN's 5: (raw - 32768) / 512 (Guru-600's / 242 swept A 2.1 times as far).
+- LFO: no LFO destination where the amount is in GliGli's dead zone (< 512; MODW -> DEPTH at most 63 left 1/64 of it,
+  +-18 cents of vibrato); LFO -> PIT off where it reaches A alone under SYNC (there a timbre, here both oscillators)."""
 import json
+import math
 import re
 import sys
 from pathlib import Path
 
 # (Guru-600 program 101..200, Felucca name, category letter (category.c), PAT(n) hint (engines.c PATTERNS)). Stored preset
-# numbers index this: append, never reorder (1.9.x: the set made over once, before any release: pianos and polysynth
-# keys, organs, basses, pads, strings, brass; no effects, bells or single sounds)
-PICK = [(103, "SYNTH PNO", "K", 6), (104, "TAP KEYS", "K", 6), (105, "PWM PIANO", "K", 6), (131, "POLY KEYS", "K", 6),
-        (132, "SOFT KEYS", "K", 6), (157, "CLUB ORGAN", "K", 5), (158, "CHIFF ORGN", "K", 5),
+# numbers index this: append, never reorder (1.9.x: the set made over, before any release: pianos and polysynth
+# keys, organs, basses, pads, strings, brass; no effects, bells or single sounds; none that tune() finds out of tune)
+PICK = [(103, "SYNTH PNO", "K", 6), (104, "TAP KEYS", "K", 6), (105, "PWM PIANO", "K", 6), (109, "PLAIN PNO", "K", 6),
+        (131, "POLY KEYS", "K", 6), (132, "SOFT KEYS", "K", 6), (157, "CLUB ORGAN", "K", 5), (158, "CHIFF ORGN", "K", 5),
         (141, "ATK BASS", "B", 1), (145, "POP BASS", "B", 2), (142, "BASSICALLY", "B", 1), (143, "DBL BASS", "B", 2),
         (111, "POLY GLIDE", "P", 5), (112, "SOFT POLY", "P", 5), (113, "COMET PAD", "P", 5), (114, "5TH SWEEP", "P", 5),
         (115, "SLOW ATMO", "P", 5), (117, "FLY BY", "P", 5), (191, "COLD WIND", "P", 5), (195, "RETRO PAD", "P", 5),
         (163, "VOX HUMANA", "P", 5),
         (194, "FOG STRING", "P", 5), (198, "ROOM STRNG", "P", 5), (138, "ORCHESTRA", "P", 5), (139, "ORCHESTRA2", "P", 5),
         (140, "ORCHESTRA3", "P", 5),
-        (134, "ATK BRASS", "L", 5), (135, "HORNS", "L", 5), (136, "MILD BRASS", "L", 5), (133, "TROMBONES", "L", 5),
-        (137, "SAD BRASS", "L", 5), (179, "SOFT STAB", "U", 3), (177, "HARMONICS", "U", 3)]
+        (135, "HORNS", "L", 5), (136, "MILD BRASS", "L", 5), (133, "TROMBONES", "L", 5), (137, "SAD BRASS", "L", 5),
+        (179, "SOFT STAB", "U", 3), (177, "HARMONICS", "U", 3)]
 # (chosen among the collection's 100 for a level within ~5 dB of their median, tests/p600_test.c: the Prophet-600 keeps
 # no volume per program, and the collection's programs lie 40 dB apart)
 
@@ -59,12 +61,14 @@ REL_MAX = 118   # the VCA's REL at most ~10 s (tests/regress.c: the voices free 
 
 
 OSC_CV_ST = 65536 / 10.66 / 12   # GliGli tuner.c TUNER_OSC_INIT_SCALE: the oscillators' CV a semitone (~512)
+OFF_MAX, MIS_MAX = 0.10, 0.25    # a factory sound held: one oscillator at most 10 cents off the semitones, the other at most
+                                 # 25 cents off an interval from it (a detune: a chorus, not out of tune)
 
 
-def osc_pitch(p):
-    """A FRQ, B FRQ, B FINE (Felucca's) for a GliGli program p: A the original's A on the nearest semitone, B at the
-    original's interval from it (eng_p600.c: B FINE f is f * 100 / 127 cents up)"""
-    ch = p["ChromaticPitch"]
+def orig_pitch(p):
+    """A, B (semitones, B with its FINE) as GliGli's synth.c computeTunedCVs plays program p: its CHROMATIC mode drops a
+    FREQ's fraction (all but free) and its note to the octave (the octave modes); B FINE +-256 of the CV, +-1/2 semitone"""
+    ch = p["ChromaticPitch"]                               # free semi oct oct-semi semi-oct oct-free free-oct
     ap, bp = p["FreqA"] >> 2, p["FreqB"] >> 2              # (1/256 semitone)
     an, bn = ap >> 8, bp >> 8
     af = ap & 0xFF if ch in (0, 6) else 0
@@ -73,17 +77,100 @@ def osc_pitch(p):
         an -= an % 12
     if ch in (2, 4, 6):
         bn -= bn % 12
-    a = an + af / 256
-    b = bn + bf / 256 + ((p["FreqBFine"] >> 7) - 256) / OSC_CV_ST
-    fa = max(0, min(63, round(a)))
-    t = fa + (b - a)                                       # B's pitch, A's semitones
+    return an + af / 256, bn + bf / 256 + ((p["FreqBFine"] >> 7) - 256) / OSC_CV_ST
+
+
+def b_fine(t):
+    """B FRQ, B FINE nearest B at t semitones (eng_p600.c: B FINE f is f * 100 / 127 cents up)"""
     best = None
     for n in (int(t // 1), int(t // 1) + 1):
         for f in range(128):
             e = abs(n + (f * 100 // 127) / 100 - t)
             if 0 <= n <= 63 and (best is None or e < best[0] - 1e-9):
                 best = (e, n, f)
-    return fa, best[1], best[2]
+    return best[1], best[2]
+
+
+def osc_wave(w, pwv, n=2048):
+    """eng_p600.c p6_osc over a cycle: w bit 0 saw, 1 triangle, 2 pulse of width pwv (p6_pw); 0: the triangle POLY-MOD
+    takes then"""
+    w, out = w or 2, []
+    pw16 = max(1311, min(64225, pwv << 9))
+    for i in range(n):
+        f, s = i / n, 0
+        if w & 1:
+            s += int(f * 65536) - 32768
+        if w & 2:
+            t = int(f * 131072)
+            s += t - 32768 if t < 65536 else 98303 - t
+        if w & 4:
+            s += 65536 - pw16 if f < pw16 / 65536 else -pw16
+        out.append(s >> 1)
+    return out
+
+
+def fm_rise(wav, pmb):
+    """how far POLY-MOD from OSC B (amount pmb) raises OSC A's mean pitch, semitones (eng_p600.c: d = src * pmb >> 7,
+    d * 768 >> 15 sixteenths, exponential)"""
+    if not pmb:
+        return 0.0
+    m = sum(2 ** ((((s * pmb) >> 7) * 768 >> 15) / 192) for s in wav) / len(wav)
+    return 12 * math.log2(m)
+
+
+def env_lift(pm0, sus):
+    """POLY-MOD's filter envelope on OSC A at its sustain (eng_p600.c: pmenv = fenv * PM EN >> 7, * 960 >> 15), semitones"""
+    return (((sus << 8) * pm0 >> 7) * 960 >> 15) / 16
+
+
+def tune(p, e, x):
+    """the oscillators of program p in place (e: A WAV, A FRQ, B WAV, B FRQ, .. MIX; x: p600_ext_t's values) and how a
+    held note sits: (off the semitones, A and B off an interval, what was done). The original's FREQ A and FREQ B are
+    in no tune of their own: the player tunes the instrument. Felucca puts the oscillator the pitch is heard from on a
+    semitone: B when SYNC holds A to it or OSC B bends A (POLY-MOD to FREQ A), A otherwise; and keeps the interval.
+    POLY-MOD from OSC B raises A's mean pitch (exponential FM), the analog circuit's by what the program's author made
+    up for (A set short of B by a fraction): Felucca's by another amount, so A FRQ and PM B are set for A's mean at
+    the next interval up from the program's A (within 2 cents, the PM B nearest the program's)"""
+    a, b = orig_pitch(p)
+    sync, dst, sus = x[7], x[10], x[2]
+    lift_o = (120 * p["FilSus"] / 65536 * ((p["PModFilEnv"] - 32768) / 2) / 65536) if p["PModFA"] else 0.0
+    pm0 = max(0, min(127, round((p["PModFilEnv"] - 32768) / 512))) if p["PModFA"] else 0   # (+-2.5 octaves, the
+    x[8] = pm0                                             # original's software path: half of a 10-octave CV)
+    wav = osc_wave(e[2], x[5])
+    how = ""
+    if sync or (dst & 1 and x[9]):
+        bg = max(0, round(b))
+        sh = bg - b
+        e[3], x[6] = bg, 0
+        if sync:
+            e[1] = max(0, min(63, round(a + sh)))
+            how = "SYNC: B on the semitone"
+            if p["LFOTargets"] & 16:                       # an LFO on A's pitch alone: under SYNC a timbre, not a pitch
+                x[14] = 0
+                how += ", LFO -> PIT off (A only)"
+        else:
+            t = bg + math.ceil(a + sh + env_lift(pm0, sus) - bg - 0.02)    # the interval the author tuned A to
+            rises = [fm_rise(wav, k) for k in range(128)]
+            best = None
+            for fa in range(64):
+                for k in range(1, 128):
+                    err = abs(fa + env_lift(pm0, sus) + rises[k] - t)
+                    key = (err > 0.02, abs(k - x[9]), err)
+                    if best is None or key < best[0]:
+                        best = (key, fa, k)
+            e[1], how = best[1], f"POLY-MOD B: A at B {t - bg:+d}, PM B {x[9]} -> {best[2]}"
+            x[9] = best[2]
+    else:
+        e[1] = max(0, min(63, round(a)))
+        e[3], x[6] = b_fine(e[1] + (b - a))
+        how = "A on the semitone"
+    ae = e[1] + (env_lift(pm0, sus) if dst & 1 else 0) + (fm_rise(wav, x[9]) if dst & 1 else 0)
+    be = e[3] + (x[6] * 100 // 127) / 100
+    if sync:
+        return be - round(be), 0.0, how
+    offs = [o - round(o) for o, wav_on in ((ae, e[0]), (be, e[2])) if wav_on] or [ae - round(ae)]
+    d = ae - be
+    return min(offs, key=abs), d - round(d) if e[0] and e[2] else 0.0, how
 
 
 def ints(s):
@@ -102,12 +189,14 @@ def main(src_dir, out):
     names = set()
     L = ["/* SPDX-License-Identifier: GPL-3.0-only",
          " * generated by tools/p600_presets.py from Guru-600's bank (Marc Masse, github.com/MarcGoudy/guru-600 at 543ce3a,",
-         " * GPL-3.0; the pitch and an LFO of amount 0 from the programs themselves, as GliGli's p600fw plays them): programs of the Prophet-600 v2022 Patch Collection 1 (Andy W., el-folie, imogen, Jpro600k, Matrix12x;",
-         " * the GliGli p600fw project's v2022 release, GPL-3.0); the P600 engine's (eng_p600.c). Stored preset numbers index",
+         " * GPL-3.0; the pitch, POLY-MOD and the LFO from the programs themselves, as GliGli's p600fw plays them): programs",
+         " * of the Prophet-600 v2022 Patch Collection 1 (Andy W., el-folie, imogen, Jpro600k, Matrix12x; the GliGli p600fw",
+         " * project's v2022 release, GPL-3.0); the P600 engine's (eng_p600.c). Stored preset numbers index",
          " * this: append, never reorder */",
          "static const preset_t P600_PRESETS[] = {",
          "    /* name, {A WAV, A FRQ, B WAV, B FRQ, CUT, RES, MIX, FENV}, {A D S R}, ENV -> FLT, mono, sends, pattern; the",
          "     * program's number in Guru-600 */"]
+    rows, bad = [], []
     for num, name, cat, pat in PICK:
         if not 101 <= num <= 200:
             raise SystemExit(f"PICK {num}: only the v2022 collection's 101..200")
@@ -119,19 +208,25 @@ def main(src_dir, out):
             raise SystemExit(f"p600_bank.h: program {num} not where it should be")
         e, env, fenv, mono = ints(m.group(3)), ints(m.group(4)), int(m.group(5)), int(m.group(6))
         env[3] = min(env[3], REL_MAX)
-        e[1], e[3], _ = osc_pitch(raw[num - 101])
+        p, x = raw[num - 101], list(ext[num - 1])
+        if p["LFOAmt"] < 512:                              # no LFO: LFO -> PIT / SHP / FLT, LFO -> AMP off
+            x[14:17] = [0, 0, 0]
+            x[19] = 0
+        off, mis, how = tune(p, e, x)
+        print(f"  {name:10} {off * 100:+4.0f} ct off, A-B {mis * 100:+4.0f} ct   {how}")
+        if abs(off) > OFF_MAX or abs(mis) > MIS_MAX:
+            bad.append(name)
+        rows.append((num, name, pat, m, e, env, fenv, mono, x))
+    if bad:
+        raise SystemExit(f"out of tune (> {OFF_MAX * 100:.0f} ct off, or A and B > {MIS_MAX * 100:.0f} ct off an "
+                         f"interval): {', '.join(bad)}")
+    for num, name, pat, m, e, env, fenv, mono, x in rows:
         L.append(f'    {{"{name}", {{{", ".join(map(str, e))}}}, {{{", ".join(map(str, env))}}}, {fenv}, {mono}, '
                  f'FX(0, 0, 0, 0), PAT({pat})}},   /* {num} {m.group(2)} */')
     L += ["};", "", "/* the rest of each (eng_p600.c p600_ext_t): FLT ENV, PW, B FINE, SYNC, POLY MOD, KBD, LFO, LFO ->, GLIDE, UNISON,",
           " * LFO -> AMP, VEL -> CUT, DETUNE, WHEEL; in PICK's order */",
           "static const p600_ext_t P600_PX[] = {"]
-    for num, name, _, _ in PICK:
-        x = list(ext[num - 1])
-        p = raw[num - 101]
-        x[6] = osc_pitch(p)[2]                             # B FINE
-        if p["LFOAmt"] < 512:                              # no LFO: LFO -> PIT / SHP / FLT, LFO -> AMP off
-            x[14:17] = [0, 0, 0]
-            x[19] = 0
+    for num, name, pat, m, e, env, fenv, mono, x in rows:
         g = [x[0:4], x[4:6], x[6:7], x[7:8], x[8:11], x[11:12], x[12:14], x[14:17], x[17:]]
         parts = [("{" + ", ".join(map(str, v)) + "}") if len(v) > 1 else str(v[0]) for v in g[:8]] + [str(v) for v in g[8]]
         L.append(f"    {{{', '.join(parts)}}},   /* {name} */")
