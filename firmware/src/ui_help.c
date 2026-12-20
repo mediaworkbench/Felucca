@@ -39,6 +39,13 @@ static const struct { const char *title, *hint; } HELP_PAGE[] = {
     {"DRAW", "[K1]ON[K3]STEP[K4]ITS LEVEL"},
     {"CHOP", "[K1]AMOUNT[K4]MASK[EDIT]STEPS"},
     {"CHOP STEP", "[K2]SLICE[K3]ON, OFF[EDIT]VOICE"},
+    {"PW SYNC", "[K3]B FINE[K4]SYNC A TO B[EDIT]SHAPE"},   /* P600 (eng_p600.c) */
+    {"WAVE SHP", "[K1]A SHAPE[K2]B SHAPE[EDIT]ENV"},
+    {"FLT ENV", "[K1-4]A D S R[EDIT]POLY MOD"},
+    {"POLY MOD", "[K1]FENV[K2]OSC B[K3]DEST[EDIT]EXTRAS"},
+    {"EXTRAS", "[K1]VINTAGE[K2]KEYS[K3]8, 6 VOICES"},
+    {"EXTRAS 2", "[K1]HPF[K4]24, 12 DB[EDIT]VOICE"},
+    {"LFO B", "[K1]RATE[K2]DEPTH[K3]DEST[LFO]LFO"},
     {"LANES", H_LANES},
     {"LANES 2", H_LANES},
     {"SLICES", "[K1]SLICE[K2]MOVE[OCT+]SPLIT, JOIN"},

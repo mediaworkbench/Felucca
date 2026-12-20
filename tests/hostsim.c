@@ -98,6 +98,16 @@ static void host_s1v(track_t *t, uint32_t was, uint32_t pi)   /* onto S1VAV or o
                 t->p[i] = param_desc_of(t->eng_req, i)->def;
     s1v_track_loaded(t, pi);
 }
+static void host_p600(track_t *t, uint32_t was, uint32_t pi)   /* onto P600 or off it: the ids it borrows, its presets' */
+{                                                               /* LFO, matrix slots 3 and 4, glide to their defaults */
+    uint32_t i;
+    if (was % NENGINES == ENGI_P600 || t->eng_req == ENGI_P600)
+        for (i = 0; i < P_E0; i++)
+            if (p600_desc(i) || i == P_LRATE || i == P_LWAVE || i == P_LD_PIT || i == P_LD_FLT || i == P_LD_SHP ||
+                i == P_LD_AMP || (i >= P_M3SRC && i <= P_M4AMT) || i == P_GLIDE || i == P_DETUNE)
+                t->p[i] = param_desc_of(t->eng_req, i)->def;
+    p600_track_loaded(t, pi);
+}
 static void host_preset_values(track_t *t, uint32_t e, uint32_t pi, const preset_t *p)
 {
     static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
@@ -117,6 +127,7 @@ static void host_preset_values(track_t *t, uint32_t e, uint32_t pi, const preset
     fm6_track_loaded(t);                          /* FM6: the preset's patch (ui.c apply_preset_to) */
     dco_track_loaded(t, pi);                      /* DCO: the preset's LFO and RANGE (ui.c apply_preset_to) */
     host_s1v(t, was, pi);                         /* S1VAV: its LFO, wave, masks .. */
+    host_p600(t, was, pi);                        /* P600: its panel beyond preset_t, LFO, matrix slots .. */
 }
 static void host_preset_req(track_t *t, uint32_t e, uint32_t pi)
 {

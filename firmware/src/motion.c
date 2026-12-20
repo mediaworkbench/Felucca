@@ -43,10 +43,11 @@ static int motion_param(uint32_t id)
                                         * levels, SPREAD (#148: continuous, as PAN), 1.5's INSERT (TYPE too: a lock
                                         * switches it for a step, fx.c track_insert fades over), E0..E7) */
 }
-/* .. on track t: of the ids S1VAV borrows only the ones that are its movements (eng_s1v.c s1v_static) */
+/* .. on track t: of the ids S1VAV and P600 borrow only the ones that are their movements (eng_s1v.c s1v_static,
+ * eng_p600.c p600_static) */
 static int motion_id_ok(const track_t *t, uint32_t id)
 {
-    return motion_param(id) && !(t->eng_req == ENGI_S1V && s1v_static(id));
+    return motion_param(id) && !(t->eng_req == ENGI_S1V && s1v_static(id)) && !(t->eng_req == ENGI_P600 && p600_static(id));
 }
 static int motion_valid(const motion_store_t *m)
 {

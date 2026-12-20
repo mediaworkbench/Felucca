@@ -25,6 +25,7 @@ FUNCS = ["analog_render", "digital_render", "digital_render_legacy", "digital_re
          "slice_render", "slc_rev",                          # SLICE (eng_slice.c): the render, the reverse windows
          "dco_render",                                      # DCO (eng_dco.c, dco_dsp.c)
          "s1v_render",                                      # S1VAV (eng_s1v.c, s1v_dsp.c)
+         "p600_render",                                     # P600 (eng_p600.c)
          "t303_block", "t303_render", "bass303_render", "a303_render", "t303_atek",     # 303 (eng_303.c; X0X's run / drive_block inlined: x0x/bass303.c)
          "cho_bbd",                                         # CHORUS TYPE I, II, I+II (fx.c)
          "fm1_alnk0_irq", "fm1_timer5_irq",               # the audio ISR; TIMER5: the key / LED scan (bsp/boards/fm1/fm1_input.h)

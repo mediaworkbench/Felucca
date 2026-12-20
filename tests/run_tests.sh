@@ -194,6 +194,12 @@
 #                   no sample, CHOP without jumps in level, the masks' 48 bits in seven values, the ids it borrows, a
 #                   click-free retrigger, the 4-voice cap, the same state the same samples, the presets' level against
 #                   DCO's, the cost per voice; demos in build/s1v_demo/. Its pages: tests/ui_test.c test_s1v.
+# P600 (tests/p600_test.c): Guru-600's Prophet-600 voice (src/eng_p600.c): pitch of both oscillators, no DC (hard sync,
+#                   POLY-MOD) and bounded at the corners, the ladder ringing by itself at full RES, LFO B OFF / DEPTH 0,
+#                   PM B without a destination and SHAPE 0 change no sample, a click-free retrigger, POLY 8 / 6, UNISON's
+#                   six, the ids it borrows (and their defaults back on another engine), the same state the same samples,
+#                   the presets' level against DCO's, the cost per voice; demos in build/p600_demo/. Its pages:
+#                   tests/ui_test.c test_p600.
 # 303 (tests/t303_test.c): X0X's Open303 (src/eng_303.c, src/x0x/: X0X's files, their hashes): the engine's block sample
 #                   for sample X0X's bass303 (notes, accents, MONO's SLIDE steps, LEGATO's overlapping keys, releases, a
 #                   cold start), pitch and the bend, an accent, bounded at the corners, the voice's end and the core's
@@ -250,8 +256,8 @@ mkdir -p "$OUT"
 HALI="-Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -Ifirmware/src"   # (src: uac_fir.h, which bsp/chip/usb.c includes)
 CC="${CC:-cc} -O1 -Wall -Wno-unused-function $HALI"
 # this fork leaves SAMPLE, LOFI and VOICE out (src/core.h); the old-format tests load projects that use them, so they
-# are built with them (upstream's engine set; no sample data needed)
-ENG_ALL="-DFELUCCA_SAMPLE=1 -DFELUCCA_LOFI=1 -DFELUCCA_VOICE=1"
+# are built with them (upstream's engine set; no sample data needed), without P600 (16 engines: the EDIT layer has 15 keys)
+ENG_ALL="-DFELUCCA_SAMPLE=1 -DFELUCCA_LOFI=1 -DFELUCCA_VOICE=1 -DFELUCCA_P600=0"
 fail=0
 run() { echo "== $1"; shift; "$@" || fail=1; }
 
@@ -492,7 +498,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "second core: 4 parts of every preset, mixes: bit for bit on one core and on two, every split" \
         "$OUT/dualcore_test"
     if [ -n "$TSAN" ]; then                     # TSAN=1: the same under ThreadSanitizer (~6 min): shared state
-        TSAN_CC="cc -O1 -g -w -Ibuild/gen -Ifirmware/src -fsanitize=thread -pthread"
+        TSAN_CC="cc -O1 -g -w $HALI -Ibuild/gen -Ifirmware/src -fsanitize=thread -pthread"
         $TSAN_CC -o "$OUT/dualcore_tsan" tests/dualcore_test.c -lm
         run "second core under ThreadSanitizer: 4 parts of every preset, mixes" \
             env TSAN_OPTIONS=halt_on_error=1 "$OUT/dualcore_tsan"
@@ -557,6 +563,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     mkdir -p build/s1v_demo
     run "S1VAV: pitch, RNGE, SUBT, DC, bounds, resonance, DRAW and CHOP neutral, masks, borrowed ids, retrigger, voices, determinism, level, cost, demos" \
         "$OUT/s1v_test" build/s1v_demo
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/p600_test" tests/p600_test.c -lm
+    mkdir -p build/p600_demo
+    run "P600: pitch, DC, bounds, resonance, LFO B / PM / SHAPE neutral, retrigger, POLY 8 / 6, UNISON, borrowed ids, determinism, level, cost, demos" \
+        "$OUT/p600_test" build/p600_demo
     $CC -O2 -w -ffp-contract=off -Ibuild/gen -Ifirmware/src -o "$OUT/t303_test" tests/t303_test.c -lm
     mkdir -p build/t303_demo
     run "303: X0X's bass303 sample for sample (slides, accents), pitch, bend, bounds, voice end, lite, level, determinism, A.SAW / A.SQR (ATEK303), demos" \
@@ -580,6 +590,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "UI, a FELUCCA_303=0 build: engine 15 reserved, the EDIT layer's keys as before the 303" "$OUT/ui_test_no303"
     $CC -w -DFELUCCA_S1V=0 -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_nos1v" tests/ui_test.c -lm
     run "UI, a FELUCCA_S1V=0 build: engine 16 reserved, the EDIT layer's keys as before S1VAV" "$OUT/ui_test_nos1v"
+    $CC -w -DFELUCCA_P600=0 -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_nop600" tests/ui_test.c -lm
+    run "UI, a FELUCCA_P600=0 build: engine 17 reserved, the EDIT layer's keys as before P600" "$OUT/ui_test_nop600"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fm6_test" tests/fm6_test.c -lm
     mkdir -p build/fm6_demo
     run "FM6: algorithms, envelopes, retrigger, DC, clipping, macros, patch formats, voices, cost, demos" "$OUT/fm6_test" build/fm6_demo

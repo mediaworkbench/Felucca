@@ -82,7 +82,8 @@ static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-",
                                              FELUCCA_VOICE ? "VOICE" : "-", "TRIO", "WHEEL", "GRAIN", "PHYS",
                                              "DRUM", "NOISE", "FM6", FELUCCA_SLICE ? "SLICE" : "-",
                                              FELUCCA_FM4 ? "-" : "DCO", T303_ON ? "303" : "-",
-                                             S1V_ON ? "S1VAV" : "-"};   /* (engines.c ENGINES[]: 13 .. 16 reserved) */
+                                             S1V_ON ? "S1VAV" : "-", P600_ON ? "P600" : "-"};   /* (engines.c ENGINES[]: 13 ..
+                                                                             * 17 reserved) */
 _Static_assert(sizeof N_ENGNAME / sizeof N_ENGNAME[0] == NENGINES, "N_ENGNAME: a name per engine number");
 
 static const char *const N_SLOT[] = {"A", "B", "C", "D", 0};   /* G_SLOT 1..4 (F_INT: the names split its range) */
@@ -245,6 +246,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
     }
     if (t->eng_req == ENGI_S1V && s1v_desc(id))       /* S1VAV: the ids it borrows (eng_s1v.c) */
         return s1v_desc(id);
+    if (t->eng_req == ENGI_P600 && p600_desc(id))     /* P600: the ids it borrows (eng_p600.c) */
+        return p600_desc(id);
     if (id >= P_IA && id <= P_IC)                     /* the INSERT's values as its TYPE names them */
         return ins_desc(t->p[P_ITYPE], id - P_IA);
     if (t->p[P_ESYNC] && (id == P_ATK || id == P_DEC || id == P_REL))   /* ENV SYNC: note values (1.5, #175) */
@@ -256,7 +259,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
  * only; range and default are the same): what the editor protocol, user presets and projects use */
 static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
-    const param_desc_t *d = e == ENGI_S1V ? s1v_desc(id) : 0;   /* S1VAV's borrowed ids: its own range and default */
+    const param_desc_t *d = e == ENGI_S1V ? s1v_desc(id) : e == ENGI_P600 ? p600_desc(id) : 0;   /* S1VAV's, P600's
+                                                                             * borrowed ids: their own range and default */
     return id >= P_E0 ? &ENGINES[e]->edit[id - P_E0] : d ? d : &TP[id];
 }
 
@@ -472,6 +476,8 @@ typedef struct {
     const char *title;
     uint8_t fam, scope, graph;
     uint8_t id[4];               /* param ids; 0xFF = empty slot */
+    uint8_t eng;                 /* 0: any track's (as page_visible says); e + 1: only engine e's (P600's: their ids are
+                                  * DIGITAL's operators', as OP1 ENV's) */
 } page_t;
 
 static const page_t PAGES[] = {
@@ -503,6 +509,19 @@ static const page_t PAGES[] = {
     {"DRAW", FAM_EDIT, SC_TRACK, GR_S1DRAW, {P_S1V_DRAW, P_S1V_MULT, 0xFF, 0xFF}},   /* .. STEP LEVL */
     {"CHOP", FAM_EDIT, SC_TRACK, GR_S1CHOP, {P_S1V_OVTN, P_S1V_COMB, 0xFF, 0xFF}},   /* .. SRC MASK */
     {"CHOP STEP", FAM_EDIT, SC_TRACK, GR_S1STEP, {0xFF, 0xFF, 0xFF, 0xFF}},          /* SRC STEP ON SHIFT */
+#endif
+#if P600_ON
+    /* P600 only (eng_p600.c's borrowed ids; Guru-600's pages, their own titles here: OSC 2, SHAPE, FILTER are others') */
+    {"PW SYNC", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, P_FM2_REL}, ENGI_P600 + 1u},   /* A PW B PW
+                                                                             * B FIN SYNC */
+    {"WAVE SHP", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, 0xFF, 0xFF}, ENGI_P600 + 1u},   /* A SHP B SHP */
+    {"FLT ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_REL}, ENGI_P600 + 1u},
+    {"POLY MOD", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM3_ATK, P_FM3_DEC, P_FM3_SUS, P_DRNG}, ENGI_P600 + 1u},   /* PM EN PM B
+                                                                             * PM DS PM D2 */
+    {"EXTRAS", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM4_ATK, P_FM3_REL, P_FM4_LEVEL, P_DETUNE}, ENGI_P600 + 1u},   /* VINT KBD
+                                                                             * POLY DTUNE */
+    {"EXTRAS 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM4_DEC, P_FM4_SUS, P_FM4_REL, P_FTYPE}, ENGI_P600 + 1u},   /* HPF SUB
+                                                                             * NOISE SLOPE */
 #endif
     {"LANES", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, P_LN3}},   /* DRUM only: the lane levels */
     {"LANES 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN4, P_LN5, P_LN6, P_LN7}},
@@ -558,6 +577,10 @@ static const page_t PAGES[] = {
                                                                      * (open_family) */
     {"VCA ENV", FAM_ENV, SC_TRACK, GR_ADSR, {P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_REL}},   /* with VCA on ADSR only: the
                                                                      * VCA's own envelope (eng_dco.c dco_vca) */
+#if P600_ON
+    {"LFO B", FAM_LFO, SC_TRACK, GR_NONE, {P_FM1_LEVEL, P_FM2_LEVEL, P_FM3_LEVEL, 0xFF}, ENGI_P600 + 1u},   /* P600's
+                                                                     * second LFO: RATE DEPTH DEST (last: no page moves) */
+#endif
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
 static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..3) KNOB 2..4 edit */

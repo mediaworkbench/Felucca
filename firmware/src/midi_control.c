@@ -229,6 +229,7 @@ static const uint8_t MIDI_CC_ENG[NENGINES] = {
     0x56,                                             /* DCO CUT RES */
     T303_ON ? 0x12 : 0x00,                            /* 303 CUT RES (reserved without it) */
     S1V_ON ? 0x67 : 0x00,                             /* S1VAV CUT RES (reserved without it) */
+    P600_ON ? 0x45 : 0x00,                            /* P600 CUT RES (reserved without it) */
 };
 /* a CC sets parameter id of track t as a knob would: 0..127 over its range */
 static void midi_cc_set(track_t *t, uint32_t id, uint32_t value)

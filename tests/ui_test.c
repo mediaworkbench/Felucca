@@ -4128,11 +4128,15 @@ static int test_quick_layers(void)
     key_up(white(eng_rank(2))); frame();
     key_down(white(1)); key_up(white(1)); frame();
     ok &= TSEL->eng_req == ENGI_FM6;                    /* (G3: FM6, second in ENGINE_ORDER) */
-#if S1V_ON
+#if P600_ON
     key_down(white(NENG_SHOWN - 1u)); key_up(white(NENG_SHOWN - 1u)); frame();
-    ok &= TSEL->eng_req == ENGI_S1V;                    /* (the last key: S1VAV) */
+    ok &= TSEL->eng_req == ENGI_P600;                   /* (the last key: P600) */
 #endif
-#define LY_303 (NENG_SHOWN - 1u - S1V_ON)               /* (before it: 303) */
+#if S1V_ON
+    key_down(white(NENG_SHOWN - 1u - P600_ON)); key_up(white(NENG_SHOWN - 1u - P600_ON)); frame();
+    ok &= TSEL->eng_req == ENGI_S1V;                    /* (before it: S1VAV) */
+#endif
+#define LY_303 (NENG_SHOWN - 1u - P600_ON - S1V_ON)     /* (before them: 303) */
     key_down(white(LY_303)); key_up(white(LY_303)); frame();
     ok &= TSEL->eng_req == (T303_ON ? ENGI_303 : FELUCCA_FM4 ? ENGI_DRUM : ENGI_DCO);   /* (303;
                                                          * FELUCCA_FM4 has neither 303 nor DCO: DRUM) */
@@ -4144,7 +4148,7 @@ static int test_quick_layers(void)
     ok &= !memcmp(TSEL->step, before.step, sizeof before.step) && TSEL->p[P_SLEN] == before.p[P_SLEN] &&
           TSEL->p[P_SLCR] == SL_STUT;
     btn_up(B_EDIT); frame();
-    bad += check("EDIT + white key n: the n-th engine shown (FM6 2nd, DRUM, DCO, 303, S1VAV last), while playing; steps, LEN, SLICER stay",
+    bad += check("EDIT + white key n: the n-th engine shown (FM6 2nd, DRUM, DCO, 303, S1VAV, P600 last), while playing; steps, LEN, SLICER stay",
                  ok);
     hold(B_SAVE);
     bad += check("  SAVE held: UNDO back to before the layer's loads, the steps untouched",
@@ -5146,7 +5150,7 @@ static int test_fm4_retired(void)
         if (e < NENGINES)
             seen |= 1u << e;
     }
-    bad += check("PRESETS: the list holds every engine's presets but DIGITAL's", seen == all && NENG_SHOWN == NENGINES - 1u - !T303_ON - !S1V_ON -
+    bad += check("PRESETS: the list holds every engine's presets but DIGITAL's", seen == all && NENG_SHOWN == NENGINES - 1u - !T303_ON - !S1V_ON - !P600_ON -
                  !FELUCCA_SLICE - !FELUCCA_SAMPLE - !FELUCCA_LOFI - !FELUCCA_VOICE);   /* (this fork's switches: core.h) */
     go_page(GR_BROWSE);
     set_engine_of(TSEL, 0);
@@ -5156,7 +5160,7 @@ static int test_fm4_retired(void)
     }
     bad += check("PRESETS KNOB 2: the engines in order, DIGITAL skipped, back to the first",
                  seen == all && TSEL->eng_req == 0u && eng_step(0, 1) == ENGI_FM6 && eng_step(ENGI_FM6, 1) == 2u &&
-                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == (S1V_ON ? ENGI_S1V : T303_ON ? ENGI_303 : ENGI_DCO));
+                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == (P600_ON ? ENGI_P600 : S1V_ON ? ENGI_S1V : T303_ON ? ENGI_303 : ENGI_DCO));
     {   /* the display order (engines.c ENGINE_ORDER): every engine one can pick once; the PRESETS list follows it */
         static const char *const ORDER[] = {"ANALOG", "FM6", "PHASE",
 #if FELUCCA_LOFI                                /* (this fork leaves LOFI, SAMPLE, VOICE, SLICE out by default: core.h) */
@@ -5179,6 +5183,9 @@ static int test_fm4_retired(void)
 #if S1V_ON
                                             "S1VAV",
 #endif
+#if P600_ON
+                                            "P600",
+#endif
                                             };
         uint32_t last = 0xFFu, r = 0, n = 0;
         ok = NENG_SHOWN == NELEM(ORDER);
@@ -5194,7 +5201,7 @@ static int test_fm4_retired(void)
             last = e;
             r++;
         }
-        bad += check("engines shown ANALOG FM6 PHASE ... NOISE SLICE DRUM DCO 303 S1VAV (ENGINE_ORDER); PRESETS lists them so",
+        bad += check("engines shown ANALOG FM6 PHASE ... NOISE SLICE DRUM DCO 303 S1VAV P600 (ENGINE_ORDER); PRESETS lists them so",
                      ok && r == NENG_SHOWN);
     }
     /* a user preset stored with engine 1: kept as it is, it loads as FM6 with the converted patch */
@@ -10296,6 +10303,129 @@ static int test_s1v(void)
     return bad;
 }
 
+/* P600's pages (params.c, PAGES[].eng), the ids it borrows (eng_p600.c p600_desc) through a preset, CLEAN INIT, a
+ * project, a user preset and a change of engine, as motion and locks (the seven switches never), POLY, its favourites */
+#if P600_ON
+static uint32_t p6_differ(const int16_t *a, const int16_t *b)   /* the borrowed ids that differ */
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < P_E0; i++)
+        n += p600_desc(i) && a[i] != b[i];
+    return n;
+}
+#endif
+static int test_p600(void)
+{
+    int bad = 0;
+#if P600_ON
+    static const char *const PG[] = {"EDIT 1", "EDIT 2", "PW SYNC", "WAVE SHP", "FLT ENV", "POLY MOD", "EXTRAS",
+                                     "EXTRAS 2", "VOICE", "VOICE 2", "VOICE 3", "EDIT 1"};
+    track_t before;
+    int ok;
+    uint32_t i, e, k, n, lfob = NPAGES;
+    uint8_t fp;
+    ui_power_on();
+    set_engine(ENGI_P600);
+    bad += check("P600: EDIT steps EDIT 1, EDIT 2, PW SYNC, WAVE SHP, FLT ENV, POLY MOD, EXTRAS, EXTRAS 2, VOICE ..",
+                 engine_cycle(PG, NELEM(PG)));
+    for (i = 0; i < NPAGES; i++)
+        if (str_eq(PAGES[i].title, "LFO B"))
+            lfob = i;
+    ok = lfob < NPAGES && page_visible(lfob);
+    for (i = 0; i < NPAGES; i++)
+        if (str_eq(PAGES[i].title, "LANES") || str_eq(PAGES[i].title, "RANGE") || str_eq(PAGES[i].title, "FILTER") ||
+            str_eq(PAGES[i].title, "VCA ENV") || str_eq(PAGES[i].title, "OPERATOR") || str_eq(PAGES[i].title, "OSC 2") ||
+            str_eq(PAGES[i].title, "DRAW"))
+            ok &= !page_visible(i);
+    for (e = 0; e < NENGINES; e++)                        /* its pages on it alone, the others' rules as they were */
+        if (eng_ok(e) && e != ENGI_P600) {
+            set_engine(e);
+            for (i = 0; i < NPAGES; i++)
+                if (PAGES[i].eng)
+                    ok &= page_visible(i) == (PAGES[i].eng == e + 1u);
+        }
+    bad += check("P600: its pages (LFO B too) on no other engine, DCO's ANALOG's DRUM's FM6's S1VAV's not on it", ok);
+
+    set_engine(ENGI_P600);
+    clean_engine();
+    for (ok = 1, n = 0, i = 0; i < P_E0; i++)
+        if (p600_desc(i)) {
+            ok &= TSEL->p[i] == p600_desc(i)->def;
+            n++;
+        }
+    TSEL->engine = TSEL->eng_req;                         /* (the audio side's switch: trk_nvoice reads it) */
+    ok &= n == 24u && TSEL->p[P_FM4_LEVEL] == 1 && trk_nvoice(TSEL) == 6u;
+    bad += check("P600: CLEAN INIT: its own defaults (24 ids), six voices", ok);
+
+    go_title("PW SYNC");
+    turn(EN_K4, 1); ok = TSEL->p[P_FM2_REL] == 1;
+    turn(EN_K3, 5); ok &= TSEL->p[P_FM2_SUS] == 5;
+    go_title("POLY MOD");
+    turn(EN_K2, 3); ok &= TSEL->p[P_FM3_DEC] == 3;
+    go_title("EXTRAS");
+    turn(EN_K3, -1); ok &= TSEL->p[P_FM4_LEVEL] == 0 && trk_nvoice(TSEL) == 8u;
+    turn(EN_K3, 1); ok &= TSEL->p[P_FM4_LEVEL] == 1 && trk_nvoice(TSEL) == 6u;
+    go_title("EXTRAS 2");
+    turn(EN_K4, 1); ok &= TSEL->p[P_FTYPE] == 1;
+    bad += check("P600: PW SYNC SYNC and B FINE, POLY MOD, EXTRAS POLY 8 / 6, EXTRAS 2 SLOPE", ok);
+
+    /* motion and locks: the continuous ones, never the seven switches */
+    ui_power_on();
+    set_engine(ENGI_P600);
+    for (ok = 1, n = 0, i = 0; i < P_E0; i++)
+        if (p600_desc(i)) {
+            int mv = !p600_static(i);
+            ok &= ev_id_ok(TSEL, i) == mv && (motion_put(TSEL, 0, i, (int16_t)p600_desc(i)->min, 0) == 0) == mv;
+            n += mv;
+        }
+    ok &= n == 17u && motion_count(TSEL) == 17u;
+    set_engine(ENGI_DRUM);
+    ok &= motion_count(TSEL) == 0u;                       /* (the engine's own ids: gone with it) */
+    bad += check("P600: its 17 continuous ids record and show as AUTOMATION, not its 7 switches, and go with the engine", ok);
+
+    /* stored: a project, a user preset; and off the engine nothing is left of it */
+    ui_power_on();
+    set_engine(ENGI_P600);
+    apply_preset(15);                                     /* (SYNC LEAD: SYNC on) */
+    ok = TSEL->p[P_FM2_REL] == 1;
+    TSEL->p[P_FM2_SUS] = 9; TSEL->p[P_LN1] = 40; TSEL->p[P_DRNG] = 2; TSEL->p[P_FM4_SUS] = 70;
+    before = *TSEL;
+    project_save(1);
+    up_store(4, "P6");
+    set_engine(ENGI_DRUM);
+    for (i = 0; i < 8u; i++)
+        ok &= TSEL->p[P_LN0 + i] == TP[P_LN0 + i].def;
+    set_engine(0u);
+    ok &= TSEL->p[P_FTYPE] == TP[P_FTYPE].def && TSEL->p[P_DRNG] == TP[P_DRNG].def;
+    for (i = P_FM1_ATK; i <= P_FM4_LEVEL; i++)
+        ok &= TSEL->p[i] == TP[i].def;
+    bad += check("P600 -> DRUM, ANALOG: the ids it borrowed back at their own defaults", ok);
+    project_load(1); frame();
+    bad += check("P600: a project keeps its sound", TSEL->eng_req == ENGI_P600 && TSEL->preset == 15u &&
+                 !p6_differ(TSEL->p, before.p));
+    set_engine(0u);
+    up_load(4); frame();
+    bad += check("P600: a user preset keeps it too", TSEL->eng_req == ENGI_P600 && !p6_differ(TSEL->p, before.p));
+    fp = fork_prefs;
+    for (ok = 1, i = 0; i < NENGINES; i++)                /* the favourites: 17's in 14's row, past DCO's (favorites.c) */
+        for (k = 0; k < ENGINES[i]->npresets; k++)
+            favorite_set(i, k, 0);
+    favorite_set(ENGI_P600, 0, 1); favorite_set(ENGI_P600, ENGINES[ENGI_P600]->npresets - 1u, 1);
+    for (i = 0; i < NENGINES; i++)
+        for (k = 0; k < 256u; k++)
+            ok &= favorite_has(i, k) == (i == ENGI_P600 && (k == 0u || k == ENGINES[ENGI_P600]->npresets - 1u));
+    favorite_set(ENGI_DCO, 69, 1);
+    ok &= favorite_has(ENGI_DCO, 69) && !favorite_has(ENGI_P600, 69) && !favorite_has(ENGI_P600, 120) && fork_prefs == fp;
+    favorite_set(ENGI_DCO, 69, 0); favorite_set(ENGI_P600, 0, 0);
+    favorite_set(ENGI_P600, ENGINES[ENGI_P600]->npresets - 1u, 0);
+    bad += check("P600: its favourites are its own, no other engine's, the fork's settings byte untouched", ok);
+    ui_power_on();
+#else
+    printf("ui: P600: not in this build (engine 17 reserved)                                       skip\n");
+#endif
+    return bad;
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -10386,6 +10516,7 @@ int main(void)
     bad += test_no_flash();
     bad += test_dco_vca();
     bad += test_s1v();
+    bad += test_p600();
     bad += test_ux18();
 #if FELUCCA_FM4
     bad += test_fm_charts();                        /* (DIGITAL's charts: built with FELUCCA_FM4=1 only) */

@@ -808,6 +808,9 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
 #if S1V_ON
        S_S1V_OSC2, S_S1V_DRAW_OFF, S_S1V_DRAW, S_S1V_SLOP, S_S1V_CHOP, S_S1V_STEP, S_S1V_LAYER, S_S1V_PRESETS,
 #endif
+#if P600_ON
+       S_P6_EDIT1, S_P6_EDIT2, S_P6_PW, S_P6_SHP, S_P6_FENV, S_P6_PM, S_P6_X1, S_P6_X2, S_P6_LFOB, S_P6_LAYER, S_P6_PRESETS,
+#endif
        S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "phrases", "project", "tools", "song_empty", "song", "step", "auto_steps", "auto_add_chance", "automation", "drum",
@@ -844,6 +847,10 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "tb3po_aicd_generate", "tb3po_acid_shape", "tb3po_acid_form", "tb3po_aicd_shape", "tb3po_play", "tb3po_link", "confirm_init", "dco_range", "dco_vca", "dco_vca_env", "dbrain_brain", "dbrain_lanes", "step_rec", "live_rec",
 #if S1V_ON
     "s1v_osc2", "s1v_draw_off", "s1v_draw_step", "s1v_draw_slop", "s1v_chop", "s1v_chop_step", "s1v_edit_layer", "s1v_presets",
+#endif
+#if P600_ON
+    "p600_edit1", "p600_edit2", "p600_pw_sync", "p600_wave_shp", "p600_flt_env", "p600_poly_mod", "p600_extras",
+    "p600_extras2", "p600_lfo_b", "p600_edit_layer", "p600_presets",
 #endif
     };
 
@@ -1282,6 +1289,24 @@ static void setup(int s)
         break;
     case S_S1V_LAYER: eng(ENGI_S1V); go_home(); ui.layer = LAYER_EDIT; break;
     case S_S1V_PRESETS: eng(ENGI_S1V); apply_preset_to(TSEL, 3); go_title("PRESETS"); break;
+#endif
+#if P600_ON
+    /* P600 (eng_p600.c, params.c PAGES[].eng): its EDIT pages with SYNC LEAD (SYNC on, POLY MOD), LFO B, its cell of the
+     * EDIT layer; PRESETS */
+    case S_P6_EDIT1: case S_P6_EDIT2: case S_P6_PW: case S_P6_SHP: case S_P6_FENV: case S_P6_PM: case S_P6_X1: case S_P6_X2:
+    case S_P6_LFOB: {
+        static const char *const T[] = {"EDIT 1", "EDIT 2", "PW SYNC", "WAVE SHP", "FLT ENV", "POLY MOD", "EXTRAS",
+                                        "EXTRAS 2", "LFO B"};
+        eng(ENGI_P600);
+        apply_preset_to(TSEL, 15);
+        if (s == S_P6_SHP) TSEL->p[P_LN1] = 40;
+        if (s == S_P6_LFOB) TSEL->p[P_FM2_LEVEL] = 30;
+        go_title(T[s - S_P6_EDIT1]);
+        ui.hot_col = 3; ui.hot_t = 30;
+        break;
+    }
+    case S_P6_LAYER: eng(ENGI_P600); go_home(); ui.layer = LAYER_EDIT; break;
+    case S_P6_PRESETS: eng(ENGI_P600); apply_preset_to(TSEL, 15); go_title("PRESETS"); break;
 #endif
     case S_EDIT_303: eng(ENGI_303); go_title("EDIT 2"); ui.hot_col = 3; ui.hot_t = 30; break;   /* the 303: ACC .. DTYP */
     /* ARP on a 303 track (ui_tb3po.c): GENERATE with X0X's default line (seed BEEF, C minor); MUTATE in C# PHRY (SCL's),

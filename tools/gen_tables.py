@@ -49,6 +49,10 @@ def main(path):
     fc = fe.cutoff_hz()
     L += arr("CUTOFF_HZ", "uint16_t", [int(round(f)) for f in fc])
     L += fe.svf_g()              # the trapezoidal SVF's g = tan(pi fc / FS), Q12
+    # P600's ladder (eng_p600.c p6_g): its one-pole stages' G = g / (1 + g), Q15, from SVF_G's values as Guru-600 made
+    # them at boot (p6_tables): here, so the audio ISR and the second core never write it
+    svf = [int(4096 * math.tan(math.pi * min(f, 0.45 * FS) / FS)) for f in fe.cutoff_hz()]
+    L += arr("P6_GT", "uint16_t", [(g << 15) // (4096 + g) for g in svf])
     # level: 0 = off, else dB = (v - 112) / 2  (112 = 0 dB, 127 = +7.5 dB)
     db = [None] + [(v - 112) / 2 for v in range(1, 128)]
     L += arr("LEVEL_Q12", "uint16_t", [0] + [int(round(4096 * 10 ** (d / 20))) for d in db[1:]])
