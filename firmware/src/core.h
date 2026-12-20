@@ -138,6 +138,9 @@ enum {                          /* per-track parameters */
     P_FTYPE,                                   /* 1.5 (#104): ANALOG's filter TYPE, LP (as before) / BP / HP (eng_analog.c) */
     P_ESYNC,                                   /* 1.5 (#175): ENV SYNC: ATK DEC REL as note values of the tempo (voice.c) */
     P_ATSNS, P_ATDST, P_ATAMT,                 /* 1.8: AFTERTOUCH: the keys' pressure (keytouch.c) and its routing (mod.c) */
+    P_DUCK, P_DKSRC, P_DKREL,                  /* 1.9: DUCK, the track under another's level: DEPTH SOURCE RELEASE (fx.c
+                                                * track_duck). Mix values (ui.c param_kept); no engine borrows them. A project
+                                                * keeps them in its header (project.c PROJ_DK_*), not inline */
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
     P_COUNT
 };
@@ -387,9 +390,10 @@ typedef struct track {
     uint8_t lfo_wrap;            /* the LFO's phase wrapped this block: its S&H is drawn after the parts (voice.c) */
     uint32_t esync_k[3];         /* ATK's step, DEC's and REL's coefficient (Q16) this block (voice.c esync_coef) */
     uint8_t spread_on;           /* SPREAD this block (fx.c mix_part, voice.c track_render) */
-    uint8_t rsv_sz[11];          /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH grew it by 14) */
+    uint8_t rsv_sz[3];           /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH grew it by 14, 1.9's DUCK took
+                                  * 8 of it: 6, and 2 of alignment) */
 #else
-    uint8_t rsv_sz[11];          /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH took 2 of it) */
+    uint8_t rsv_sz[3];           /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH took 2 of it, 1.9's DUCK 8) */
 #endif
     int16_t armp, aholdp;        /* P_AMODE / P_AHOLD as last seen by the ISR */
     /* engine switch (voice.c engine_block): the old engine's voices fade out, then it switches */
@@ -436,6 +440,12 @@ typedef struct {
 
 static track_t trk[NTRK];        /* the instrument: four parts */
 static song_t song;
+/* 1.9 DUCK's sidechain (fx.c track_duck): sc_need, the parts some track ducks under (bit k: part k), set by core 0
+ * between blocks (fx.c duck_block, after the second core's parts are in); sc_pk, each such part's peak in the block,
+ * written by the part's own core only: a DRUM part's KICK lane (eng_drum.c drum_render), another part's whole block
+ * (fx.c sc_measure). Read and cleared by duck_block */
+static uint8_t sc_need;
+static int32_t sc_pk[NPART] __attribute__((section(".pool")));
 #define TSEL (&trk[song.sel])    /* the selected track */
 /* MIDI IN TRACK: track i's channel 0..15, MCH_OMNI or MCH_OFF (song.mch), and set */
 static inline uint32_t mch_get(uint32_t i)

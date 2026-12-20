@@ -500,8 +500,8 @@ static int formats(void)
     ok &= step_nudge(&b.t[0].step[0]) == -8 && step_nudge(&b.t[0].step[1]) == 7 && step_nudge(&b.t[0].step[2]) == -1 &&
           step_ratchet(&b.t[0].step[3]) == 4u && step_nudge(&b.t[0].step[3]) == 1 && step_chance(&b.t[0].step[3]) == 33u;
     ok &= b.t[0].p[P_LSYNC] == 8 && b.t[0].p[P_LTRIG] == 1 && b.t[0].p[P_LPOL] == 1 && b.t[0].p[P_SQNT] == 0;
-    ok &= !(st.raw[68u + P_COUNT + 2u] & 0x80u) && (st.raw[68u + P_COUNT + 2u + 3u] & 0x80u) &&   /* -8: bit 3 only */
-          (st.raw[68u + P_COUNT + 2u + 9u] & 0x80u) && !(st.raw[68u + P_COUNT + 2u + 12u] & 0x80u);   /* +7: bits 0..2 */
+    ok &= !(st.raw[68u + PROJ_NI(P_COUNT) + 2u] & 0x80u) && (st.raw[68u + PROJ_NI(P_COUNT) + 2u + 3u] & 0x80u) &&   /* -8: bit 3 only */
+          (st.raw[68u + PROJ_NI(P_COUNT) + 2u + 9u] & 0x80u) && !(st.raw[68u + PROJ_NI(P_COUNT) + 2u + 12u] & 0x80u);   /* +7: bits 0..2 */
     bad += check("FUN10 round trip: 3840 bytes, nudges (bit 7 of the note bytes), 128 records, LFO 2, QUANTIZE", ok);
     /* a FUN10 of a 1.2 build before SPREAD (#148): 103 parameters (no P_SPRD, nor 1.5's); one of 1.2 .. 1.4: 104 (no
      * INSERT, filter TYPE, ENV SYNC: 1.5). Their engine values and their motion (the lock on E3) as many ids lower. They
@@ -512,11 +512,16 @@ static int formats(void)
         memset(&so, 0, sizeof so);
         ok = proj_pack(&st, &a) && !a.t[0].p[P_SPRD] && !a.t[0].p[P_ITYPE] && !a.t[0].p[P_FTYPE] && !a.t[0].p[P_ESYNC];
         memcpy(so.raw, st.raw, 68u);
-        so.raw[66] = (uint8_t)(P_COUNT - drop);
+        so.raw[66] = (uint8_t)(from + 8u);
+        for (i = 0; i < 6u; i++)                        /* (1.9: no DUCK in the header then: the globals themselves) */
+            memcpy(so.raw + 8u + 2u * PROJ_DK_G[i], &a.g[PROJ_DK_G[i]], 2);
         for (tr = 0; tr < NTRK; tr++) {
-            for (i = 0; i < P_COUNT; i++, pi++)
-                if (i < from || i >= P_E0)
-                    so.raw[po++] = st.raw[pi];
+            for (i = 0; i < P_COUNT; i++)               /* (today's inline values: all but DUCK's three, PROJ_NI) */
+                if (proj_dk_inline(P_COUNT, i)) {
+                    if (i < from || i >= P_E0)
+                        so.raw[po++] = st.raw[pi];
+                    pi++;
+                }
             memcpy(so.raw + po, st.raw + pi, 2u + NSTEP * 9u);
             pi += 2u + NSTEP * 9u;
             po += 2u + NSTEP * 9u;
@@ -542,7 +547,7 @@ static int formats(void)
     }
     {   /* the song's sections (1.2): a slot per track, "-" silent, 5 bytes a row, 84 in all, right after the steps */
         project_t c = a, d;
-        uint32_t at = 68u + NTRK * (P_COUNT + 2u + NSTEP * 9u);
+        uint32_t at = 68u + NTRK * (PROJ_NI(P_COUNT) + 2u + NSTEP * 9u);
         c.chain.count = CHAIN_ROWS;
         for (i = 0; i < CHAIN_ROWS; i++)
             c.chain.row[i] = (chain_row_t){{(uint8_t)(i % 5u), (uint8_t)((i + 1u) % 5u), (uint8_t)((i + 2u) % 5u),
@@ -680,7 +685,7 @@ static int formats(void)
 static int midi_track_fmt(void)
 {
     int bad = 0, ok;
-    uint32_t i, end = 68u + NTRK * (P_COUNT + 2u + NSTEP * 9u) + sizeof(chain_config_t) + sizeof(motion_store_t);
+    uint32_t i, end = 68u + NTRK * (PROJ_NI(P_COUNT) + 2u + NSTEP * 9u) + sizeof(chain_config_t) + sizeof(motion_store_t);
     project_t a, b;
     static project_store_t st, old;
     int16_t r;
@@ -786,6 +791,81 @@ static int midi_track_fmt(void)
     return bad;
 }
 
+/* 1.9 DUCK (P_DUCK P_DKSRC P_DKREL, fx.c track_duck): a FUN10 of 117 keeps them in the header (project.c PROJ_NP_DK: the
+ * slots of G_LOAD G_SAVE G_CLRSEQ G_INITSND G_ENGGO G_DRREV), each track's inline values 114 as 1.8's; they come back,
+ * the six globals as 0; a byte past 191 there is refused; a FUN10 of 114 (1.8) loads with DUCK OFF, its engine values
+ * and their locks moved up by three; a sound load keeps the track's DUCK (the mix's: ui.c param_kept) */
+static int duck_fmt(void)
+{
+    int bad = 0, ok;
+    uint32_t i, k, j;
+    project_t a, b;
+    static project_store_t st, old;
+    for (k = 0; k < NTRK; k++) {
+        trk[k].p[P_DUCK] = (int16_t)(10 + 30 * k);
+        trk[k].p[P_DKSRC] = (int16_t)((k + 1u) % 5u);
+        trk[k].p[P_DKREL] = (int16_t)(127 - 20 * k);
+    }
+    motion_clear(&trk[1]);
+    motion_set_lock(&trk[1], 3, P_DUCK, 99);
+    motion_set_lock(&trk[1], 5, P_E0 + 2u, 7);
+    project_capture(&a);
+    ok = proj_pack(&st, &a) && st.raw[66] == 117u && P_COUNT == 117u && PROJ_NI(P_COUNT) == 114u &&
+         st.raw[68u + 114u] == a.t[0].engine && st.raw[68u + 114u + 1u] == a.t[0].preset;   /* (114 inline, then engine, preset) */
+    for (k = 0; k < NTRK; k++)
+        for (j = 0; j < 3u; j++)
+            ok &= st.raw[proj_dk_off(k, j)] == (uint8_t)(a.t[k].p[P_DUCK + j] + 64);
+    ok &= proj_import(&b, &st, sizeof st);
+    for (k = 0; k < NTRK; k++)
+        ok &= b.t[k].p[P_DUCK] == 10 + 30 * (int)k && b.t[k].p[P_DKSRC] == (int)((k + 1u) % 5u) && b.t[k].p[P_DKREL] == 127 - 20 * (int)k;
+    for (i = 0; i < 6u; i++)
+        ok &= !b.g[PROJ_DK_G[i]];
+    ok &= !memcmp(&a.motion, &b.motion, sizeof a.motion);
+    bad += check("DUCK (1.9): a FUN10 of 117, 114 values inline, DUCK's 12 in the header; round trip, the six globals 0, locks kept", ok);
+    old = st;
+    old.raw[proj_dk_off(2, 1)] = 192;
+    i = proj_hash(old.raw, PROJ_STORE_SIZE - 4u);
+    memcpy(old.raw + PROJ_STORE_SIZE - 4u, &i, 4);
+    bad += check("  a DUCK byte past 191 in the header (the hash right): refused", !proj_import(&b, &old, sizeof old));
+
+    /* as 1.8 wrote it: 114 parameters (P_E0 106), no DUCK, the six globals as they were (0), the engine lock at its id */
+    motion_clear(&trk[1]);
+    motion_set_lock(&trk[1], 5, P_E0 + 2u, 7);
+    project_capture(&a);
+    ok = proj_pack(&st, &a);
+    old = st;
+    old.raw[66] = 114u;
+    for (i = 0; i < 6u; i++)
+        memcpy(old.raw + 8u + 2u * PROJ_DK_G[i], &a.g[PROJ_DK_G[i]], 2);
+    {
+        uint32_t m0 = 68u + NTRK * (114u + 2u + NSTEP * 9u) + sizeof(chain_config_t);
+        for (i = 0; i < old.raw[m0]; i++) {
+            uint8_t *id = &old.raw[m0 + 4u + 3u * i + 1u];
+            if ((*id & 0x7Fu) >= P_E0)
+                *id = (uint8_t)(*id - 3u);              /* (1.8's ids: P_E0 106) */
+        }
+    }
+    i = proj_hash(old.raw, PROJ_STORE_SIZE - 4u);
+    memcpy(old.raw + PROJ_STORE_SIZE - 4u, &i, 4);
+    ok &= proj_import(&b, &old, sizeof old);
+    for (k = 0; k < NTRK; k++)
+        ok &= !b.t[k].p[P_DUCK] && !b.t[k].p[P_DKSRC] && b.t[k].p[P_DKREL] == 69 && b.t[k].engine == a.t[k].engine &&
+              !memcmp(b.t[k].p + P_E0, a.t[k].p + P_E0, 8u * sizeof a.t[k].p[0]) && !memcmp(b.t[k].p, a.t[k].p, P_DUCK * sizeof a.t[k].p[0]);
+    ok &= !memcmp(&a.motion, &b.motion, sizeof a.motion);
+    bad += check("  a FUN10 of 114 (1.8): DUCK OFF (DEPTH 0, SOURCE OFF, RELEASE 149 ms), the rest and the engine lock in place", ok);
+
+    trk[1].p[P_DUCK] = 77; trk[1].p[P_DKSRC] = 1; trk[1].p[P_DKREL] = 50;
+    apply_preset_to(&trk[1], 2);
+    ok = trk[1].p[P_DUCK] == 77 && trk[1].p[P_DKSRC] == 1 && trk[1].p[P_DKREL] == 50 && param_kept(P_DUCK) &&
+         param_kept(P_DKSRC) && param_kept(P_DKREL) && motion_param(P_DUCK) && motion_param(P_DKREL) && !motion_param(P_DKSRC);
+    bad += check("  a sound load keeps the track's DUCK (the mix's); DEPTH and RELEASE recordable, SOURCE not", ok);
+    motion_clear(&trk[1]);
+    for (k = 0; k < NTRK; k++)
+        for (j = 0; j < 3u; j++)
+            trk[k].p[P_DUCK + j] = TP[P_DUCK + j].def;
+    return bad;
+}
+
 int main(void)
 {
     int bad = 0;
@@ -794,6 +874,7 @@ int main(void)
     bad += motion128();
     bad += formats();
     bad += midi_track_fmt();
+    bad += duck_fmt();
     printf(bad ? "ui: 1.2 FORMAT (FUN10) TEST FAILED\n" : "1.2 format (FUN10) tests passed\n");
     return bad != 0;
 }

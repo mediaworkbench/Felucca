@@ -77,6 +77,8 @@ static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN",
 /* 1.8: AFTERTOUCH SENS, the keys' pressure (keytouch.c): OFF (the keys send none; the routing still takes MIDI's), 1 the
  * firmest lean for full pressure .. 10 the lightest */
 static const char *const N_ATSNS[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"};
+/* 1.9: DUCK's SOURCE (fx.c track_duck): OFF, or the track whose level ducks this one (a DRUM track: its KICK lane) */
+static const char *const N_DKSRC[] = {"OFF", "T1", "T2", "T3", "T4"};
 static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-", "PHASE",
                                              FELUCCA_LOFI ? "LOFI" : "-", FELUCCA_SAMPLE ? "SAMPLE" : "-",
                                              FELUCCA_VOICE ? "VOICE" : "-", "TRIO", "WHEEL", "GRAIN", "PHYS",
@@ -180,6 +182,11 @@ static const param_desc_t TP[P_COUNT] = {
     [P_ATSNS] = PE("AT", N_ATSNS, 0),
     [P_ATDST] = PE("ATDST", N_MDST, 0),
     [P_ATAMT] = PD("ATAMT", F_BIPCT, -64, 63, 0),
+    /* 1.9 DUCK (fx.c track_duck): the track pulled down under SOURCE's level, by DEPTH, back up over RELEASE (149 ms);
+     * DEPTH 0 or SOURCE OFF = as before */
+    [P_DUCK] = PD("DEPTH", F_PCT, 0, 127, 0),
+    [P_DKSRC] = PE("SRC", N_DKSRC, 0),
+    [P_DKREL] = PD("REL", F_TIME, 0, 127, 69),
 };
 
 /* the INSERT's A B C as its TYPE means them (TP's ranges and defaults): the drives DRIVE TONE LEVEL, CRUSH BITS RATE
@@ -469,7 +476,7 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_
        GR_SLCR, GR_MOD, GR_PATS, GR_SONG, GR_TOOLS, GR_CHORD, GR_SLICES, GR_EVENTS,
        GR_FMOP, GR_FMOP2, GR_FMENV, GR_INS,
        GR_TB3GEN, GR_TB3MUT, GR_TB3MOD, GR_TB3SHP, GR_TB3FRM, GR_TB3PLY, GR_TB3LNK, GR_DB1, GR_DB2,
-       GR_S1DRAW, GR_S1CHOP, GR_S1STEP };   /* (GR_STEPS: SEQ TOOLS' knobs; GR_FMOP..: FM6's operator pages, ui_fm6op.c; GR_TB3..:
+       GR_S1DRAW, GR_S1CHOP, GR_S1STEP, GR_DUCK };   /* (GR_STEPS: SEQ TOOLS' knobs; GR_FMOP..: FM6's operator pages, ui_fm6op.c; GR_TB3..:
                                   * TB-3PO's, ui_tb3po.c; GR_S1..: S1VAV's, ui_s1v.c) */
 
 typedef struct {
@@ -581,6 +588,8 @@ static const page_t PAGES[] = {
     {"LFO B", FAM_LFO, SC_TRACK, GR_NONE, {P_FM1_LEVEL, P_FM2_LEVEL, P_FM3_LEVEL, 0xFF}, ENGI_P600 + 1u},   /* P600's
                                                                      * second LFO: RATE DEPTH DEST (last: no page moves) */
 #endif
+    {"DUCK", FAM_FX, SC_TRACK, GR_DUCK, {P_DKSRC, P_DUCK, P_DKREL, 0xFF}},   /* 1.9: SOURCE DEPTH RELEASE (fx.c track_duck);
+                                                                     * FX's last tap (last: no page moves) */
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
 static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..3) KNOB 2..4 edit */

@@ -74,6 +74,12 @@ track's aftertouch, the keys' or MIDI's, routed as a modulation slot of its own.
 changed; an editor that takes P_COUNT and P_E0 from `INFO` keeps working. Projects stay FUN10 (114 at byte 66; 4 bytes
 to spare before MIDI IN TRACK's three).
 
+**1.9 (117 parameters, FUN10 as it was):** three track parameters went in before the engine parameters, which moved
+from 106..113 to 109..116: P_COUNT 117, P_E0 109. DUCK, on FX > DUCK: `DEPTH` (106), `SRC` (107) and `REL` (108), the
+track pulled down under another track's level. No command changed; an editor that takes P_COUNT and P_E0 from `INFO`
+keeps working. Projects stay FUN10: the three did not fit inline, so a FUN10 of 117 keeps them in its header (see
+"1.9: DUCK" below). Firmware before 1.9 shows a project of 117 as EMPTY and refuses it in a backup `PUT`.
+
 ## Framing
 
 A request is `F0 7D 46 4C <cmd> <args...> F7`:
@@ -99,7 +105,7 @@ watches (v2, `WATCH`), the device also sends push frames (cmds 23, 24, 26) at an
 | track | 0..3: tracks 1..4 (synth parts) |
 | engine byte | 0..NENGINES−1 (firmware before 1.0: NENGINES = its drum track, no engine). The numbers are fixed, new engines are appended: 0 ANALOG, 1 reserved (DIGITAL before 1.0: see below), 2 PHASE, 3 LOFI, 4 SAMPLE, 5 VOICE, 6 TRIO, 7 WHEEL, 8 GRAIN, 9 PHYS, 10 DRUM, 11 NOISE, 12 FM6, 13 SLICE, 14 DCO, 15 303, 16 S1VAV, 17 P600 (NENGINES 18; 17 with S1VAV, 16 with the 303, 15 with DCO alone, 14 up to 1.6.1; a build with `FELUCCA_SLICE=0` reserves 13, one with `FELUCCA_FM4=1` 14, 15, 16 and 17, one with `FELUCCA_303=0` 15, one with `FELUCCA_S1V=0` 16, one with `FELUCCA_P600=0` 17). The device and the editor list them in another order (ANALOG FM6 PHASE LOFI SAMPLE VOICE TRIO WHEEL GRAIN PHYS NOISE SLICE DRUM DCO 303 S1VAV P600: `ENGINE_ORDER`); the numbers stay |
 
-The engine parameters are `P_E0..P_E7`: P_COUNT−8 .. P_COUNT−1 (106..113 since 1.8; 103..110 in 1.5 .. 1.7; 96..103 in 1.2 .. 1.4; 91..98 in
+The engine parameters are `P_E0..P_E7`: P_COUNT−8 .. P_COUNT−1 (109..116 since 1.9; 106..113 in 1.8; 103..110 in 1.5 .. 1.7; 96..103 in 1.2 .. 1.4; 91..98 in
 1.1), and `INFO` gives `P_E0`.
 Their meaning, range and names depend on the current engine, so re-read `DESC` for them
 after an engine change.
@@ -760,6 +766,26 @@ older, user presets of 104 and fewer: the INSERT OFF, their engine values and mo
 before 1.5 shows a FUN10 of 111 parameters as EMPTY and refuses it in a backup `PUT` (its P_COUNT is larger than its
 own); a user preset record of 111 already in its flash it maps by count (the INSERT dropped, the engine values
 found). `UP_PUT` takes the device's own P_COUNT values, as always.
+
+## 1.9: DUCK
+
+Three track parameters before the engine parameters (P_COUNT 117, P_E0 109; take both from `INFO` as always):
+
+| id | label | values |
+| --- | --- | --- |
+| 106 | DEPTH | 0..127 (PCT), default 0: how far the track goes down at its source's full level (127: silent on a full kick); 0 = the track bit for bit as before |
+| 107 | SRC | enum: 0 OFF, 1 T1, 2 T2, 3 T3, 4 T4; default OFF: the track whose level ducks this one. A DRUM track is heard through its KICK lane only, any other through its whole sound; a track may name itself |
+| 108 | REL | 0..127 (TIME, as ENV's REL), default 69 (149 ms): how long the track takes to come back up |
+
+The ducking is complete within 0.7 .. 1.5 ms of the source's peak and acts before the track's LEVEL, PAN and sends. The
+three are the mix's, not the sound's: a factory or user preset load leaves them (as LEVEL and PAN), though a user
+preset stores them. DEPTH and REL can be recorded as motion and locks; SRC cannot (`MOTION` 3 / 5 refuse it).
+
+A project (FUN10) of 117 parameters keeps the three per track in its header, not inline: in the 2-byte slots of
+the globals `G_LOAD` `G_SAVE` `G_CLRSEQ` `G_INITSND` `G_ENGGO` `G_DRREV` (ids 18 19 22 23 21 26, in that order, which hold no
+state), as biased bytes (value + 64), byte 3 × track + k (k 0 DEPTH, 1 SRC, 2 REL) of the twelve, low byte of each slot
+first. Each track's inline values are the other 114, in id order, so the record is laid out as 1.8's. A FUN10 of 104 ..
+114 parameters, FUN9 and older, and user presets of 114 and fewer load with DUCK OFF.
 
 ## 1.2: song sections
 

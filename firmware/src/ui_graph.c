@@ -592,6 +592,28 @@ static void graph_insert(const track_t *t, uint16_t c)
         py = y;
     }
 }
+/* DUCK page (1.9, fx.c track_duck): the gain across a beat of the tempo after a full kick, down by DEPTH at once and
+ * back up over RELEASE (a straight line: the envelope falls linearly), unity a RAISE line at the top; at the right the
+ * track's reduction now, a bar hanging from the top on the curve's scale. SOURCE OFF or DEPTH 0: flat and dim */
+static void graph_duck(const track_t *t, uint16_t c)
+{
+    int32_t top = 8 * graph_ht / 100, bot = 88 * graph_ht / 100, h = bot - top, w = PANEL_W - 24, x, py = top;
+    int32_t on = t->p[P_DUCK] > 0 && t->p[P_DKSRC] > 0, dep = on ? ins_mixq(t->p[P_DUCK]) : 0;
+    int32_t r = dk[trk_index(t) % NTRK].r1, xm = PANEL_X0 + PANEL_W - 10;
+    uint32_t beat10 = 600000u / (uint32_t)clamp(song.g[G_BPM], 20, 400), rel10 = TIME_MS_X10[t->p[P_DKREL] & 127];
+    cv_rect(PANEL_X0, top, w, 1, T_RAISE);
+    for (x = 0; x < w; x++) {
+        uint32_t ms10 = beat10 * (uint32_t)x / (uint32_t)w;
+        int32_t env = ms10 >= rel10 ? 0 : 32768 - (int32_t)((ms10 << 15) / rel10), g = 32768 - ((dep * env) >> 15);
+        int32_t y = bot - g * h / 32768;
+        if (x)
+            cv_line_t(PANEL_X0 + x - 1, py, PANEL_X0 + x, y, on ? c : T_DIM, 2);
+        py = y;
+    }
+    cv_rrect(xm, top, 6, h, 2, T_RAISE, T_SURF);
+    if (r * h / 32768 > 2)
+        cv_rrect(xm, top, 6, r * h / 32768, 2, c, T_RAISE);
+}
 /* SLICER page: the pattern's 16 steps, a 'x' step a full bar; a '.' step: GATE a bar as high as it stays
  * open (DEPTH), STUT hatched (it repeats the last 'x'); the step playing underlined. Grey when OFF. */
 static void graph_slicer(const track_t *t, uint16_t c)
@@ -1311,6 +1333,8 @@ static uint32_t graph_signature(void)
         h = (h ^ (uint32_t)t->p[i]) * 16777619u;
     h ^= (uint32_t)TSEL->preset * 7u + (uint32_t)song.g[G_SLOT] * 13u + TSEL->user * 257u + up_gen * 7919u + ui.uslot * 104729u +
          ui.ppick * 1299709u;
+    if (pg->graph == GR_DUCK)                        /* 1.9: the reduction now (32 steps), the beat's length */
+        h = (h ^ ((uint32_t)dk[song.sel % NTRK].r1 >> 10) ^ (uint32_t)song.g[G_BPM] << 8) * 16777619u;
     if (pg->graph == GR_CHORD) {                     /* the last chord played */
         h = (h ^ (chord_last[song.sel].root + 131u * chord_last[song.sel].mask)) * 16777619u;
         for (i = 0; i < CHORD_MAX; i++)
@@ -2429,6 +2453,9 @@ static void draw_graph(void)
             break;
         case GR_INS:
             graph_insert(t, c);
+            break;
+        case GR_DUCK:
+            graph_duck(t, c);
             break;
         case GR_MOD:
             cv_oy = 0;

@@ -64,7 +64,10 @@
  * track parameters. 1.5 took seven of them (no format change, FUN10 as it was): the INSERT (P_ITYPE .. P_IMIX, 96..100),
  * ANALOG's filter TYPE (P_FTYPE, 101) and ENV SYNC (P_ESYNC, 102), before the engine values (P_COUNT 111, P_E0 103; 16
  * spare, room for 4). A FUN10 of 1.2 .. 1.4 (104) loads by count: the INSERT OFF, TYPE LP, ENV SYNC OFF (as they
- * played), its engine values and their motion moved up by seven.
+ * played), its engine values and their motion moved up by seven. 1.8 took three more (AFTERTOUCH, P_COUNT 114). 1.9's
+ * DUCK (P_DUCK P_DKSRC P_DKREL, P_COUNT 117, P_E0 109) did not fit: a FUN10 of np 117 keeps them in the header, its
+ * tracks' inline values 114 as 1.8's (PROJ_NP_DK, PROJ_NI, by proj_pack); a FUN10 of 104 .. 114 loads with DUCK OFF, its
+ * engine values and their motion moved up as always.
  * Firmware 1.2 .. 1.4 refuses a FUN10 of more parameters than its own (np > P_COUNT): a 1.5 project shows EMPTY there. FUN9 / FUN8 / FUN7 load as before (their 64 records of 4 bytes read by proj_motion_v9, every
  * step's nudge 0: the timing they always had; parameters mapped by count, the four new ones at their defaults:
  * SYNC OFF, TRIG NOTE, POL BI, QUANTIZE ON, SPREAD 0, which play as before 1.2), and so do FUN6..FUN1. Firmware before 1.2
@@ -624,6 +627,27 @@ static void proj_midi_unpack(project_t *q, const uint8_t *b)
         q->g[G_ROUTE] = ROUTE_OFF;
 }
 
+/* 1.9 DUCK (P_DUCK P_DKSRC P_DKREL, fx.c track_duck): FUN10 had room for one more value a track, not three. A FUN10 of
+ * np >= PROJ_NP_DK holds them in the header instead, in the 2-byte slots of six globals that hold no state (the
+ * actions LOAD SAVE CLRSQ INIT SET and the GM drum part's old reverb send, inert since 1.0; params.c), biased as the
+ * inline values (0..191): byte 3 x track + (id - P_DUCK) of the twelve, in PROJ_DK_G's order, low byte first. Its
+ * tracks' inline values are the np less those three (PROJ_NI), so the record is laid out as 1.8's (114): the same
+ * spare bytes. A FUN10 below PROJ_NP_DK (and FUN9..FUN1): DUCK at its defaults, OFF, as it played. Firmware before
+ * 1.9 refuses np 117 (np > its P_COUNT: EMPTY there), as with every parameter added. The slots load back as 0 */
+#define PROJ_NP_DK 117u                        /* the first P_COUNT with DUCK's three (P_COUNT of 1.9) */
+#define PROJ_NI(np) ((np) >= PROJ_NP_DK ? (np) - 3u : (np))   /* a track's inline values in a FUN10 of np */
+static const uint8_t PROJ_DK_G[6] = {G_LOAD, G_SAVE, G_CLRSEQ, G_INITSND, G_ENGGO, G_DRREV};
+_Static_assert(P_DUCK == 106 && P_DKSRC == P_DUCK + 1 && P_DKREL == P_DUCK + 2 && P_COUNT >= PROJ_NP_DK &&
+               P_DKREL < PROJ_NP_DK - 8u, "DUCK's three: the ids the FUN10 header holds");
+_Static_assert(68u + NTRK * (PROJ_NI(P_COUNT) + 2u + NSTEP * 9u) + sizeof(chain_config_t) + sizeof(motion_store_t) <=
+               PROJ_MIDI_OFF, "FUN10: the tracks' inline values, the chain and the motion before MIDI IN TRACK's bytes");
+static uint32_t proj_dk_off(uint32_t t, uint32_t j)    /* track t's DUCK value j (0..2): its byte in the header */
+{
+    uint32_t x = 3u * t + j;
+    return 8u + 2u * PROJ_DK_G[x >> 1] + (x & 1u);
+}
+static int proj_dk_inline(uint32_t np, uint32_t i) { return np < PROJ_NP_DK || i < P_DUCK || i > P_DKREL; }
+
 /* A stable serialized schema: first header retains FUN6's fields; at byte66
  * np, format flags, then four byte-param tracks and nine-byte steps; FUN8: the patches at PROJ_FM6_OFF. */
 static int proj_pack(project_store_t *out, const project_t *q)
@@ -638,7 +662,10 @@ static int proj_pack(project_store_t *out, const project_t *q)
     for (t = 0; t < NTRK; t++) {
         for (i = 0; i < P_COUNT; i++) {
             if (q->t[t].p[i] < -64 || q->t[t].p[i] > 127) return 0;
-            b[pos++] = (uint8_t)(q->t[t].p[i] + 64);
+            if (proj_dk_inline(P_COUNT, i))
+                b[pos++] = (uint8_t)(q->t[t].p[i] + 64);
+            else                                        /* (DUCK's three: in the header, see above) */
+                b[proj_dk_off(t, i - P_DUCK)] = (uint8_t)(q->t[t].p[i] + 64);
         }
         b[pos++] = q->t[t].engine; b[pos++] = q->t[t].preset;
         for (i = 0; i < NSTEP; i++) {
@@ -715,7 +742,8 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
     memcpy(&magic, b, 4); memcpy(&size, b + 4, 4); memcpy(&sum, b + st - 4u, 4);
     if (magic != (v7 ? PROJ_MAGIC_V7 : st == PROJ_STORE_V8 ? PROJ_MAGIC_V8 : st == PROJ_STORE_V9 ? PROJ_MAGIC_V9 : PROJ_MAGIC) ||
         size != st || sum != proj_hash(b, st - 4u) ||
-        np < 8u || np > P_COUNT || 68u + NTRK * (np + 2u + NSTEP * 9u) + chn + mot > end)
+        np < 8u || np > P_COUNT ||
+        68u + NTRK * (PROJ_NI(np) + 2u + NSTEP * 9u) + chn + mot > end)
         return 0;
     memset(q, 0, sizeof *q); q->magic = PROJ_MAGIC; q->size = sizeof *q;
     memcpy(q->g, b + 8, sizeof q->g); q->sel = b[62]; q->parts = b[63]; q->phys = b[64];
@@ -723,7 +751,11 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
         proj_rtype_room(q->g);
     for (t = 0; t < NTRK; t++) {
         int16_t values[P_COUNT], def[P_COUNT];
-        for (i = 0; i < np; i++) { if (b[pos] > 191u) return 0; values[i] = (int16_t)b[pos++] - 64; }
+        for (i = 0; i < np; i++) {                      /* (1.9: DUCK's three from the header, PROJ_NP_DK) */
+            uint32_t v = proj_dk_inline(np, i) ? b[pos++] : b[proj_dk_off(t, i - P_DUCK)];
+            if (v > 191u) return 0;
+            values[i] = (int16_t)v - 64;
+        }
         q->t[t].engine = b[pos++]; q->t[t].preset = b[pos++];
         if (!eng_stored_ok(q->t[t].engine)) return 0;
         for (i = 0; i < P_COUNT; i++) def[i] = param_desc_of(q->t[t].engine, i)->def;
@@ -761,6 +793,9 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
     if (!proj_motion_ids(&q->motion, np) || !chain_valid(&q->chain) || !motion_valid(&q->motion)) return 0;
     if (v10)
         proj_midi_unpack(q, b);                         /* (1.5.5: 0 in every FUN10 before, FUN9..FUN7 have none) */
+    if (np >= PROJ_NP_DK)
+        for (i = 0; i < 6u; i++)
+            q->g[PROJ_DK_G[i]] = 0;                     /* (1.9: DUCK's bytes, not those globals': PROJ_NP_DK) */
     for (t = 0; t < NTRK; t++) {
         if (v7)
             memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);

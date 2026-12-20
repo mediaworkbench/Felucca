@@ -913,6 +913,118 @@ static __attribute__((noinline)) void track_insert(track_t *t, int32_t *b, uint3
     t->ins_run = s->w != 0;                             /* (mix_part calls again while it fades) */
 }
 
+/* DUCK (1.9): a track pulled down under another's level, the sidechain pump. Per track (P_DUCK DEPTH, P_DKSRC SOURCE,
+ * P_DKREL RELEASE; params.c, EDIT > FX > DUCK): SOURCE names a track; a DRUM one is heard through its KICK lane only
+ * (eng_drum.c drum_render: after the lane's LEVEL and mute, DRV and the knee, before the track's DIST, INSERT, LEVEL),
+ * another through its whole block after the SLICER and the FX layer's mute, before LEVEL (sc_measure). Its peak in the
+ * block (sc_pk, over SC_REF: the default kit's kick at full lane LEVEL and velocity 100 is 1, tests/duck_test.c), the
+ * most of its last 35 .. 41 ms (DK_SUB, DK_NSUB; below DK_FLOOR: none), is the envelope's attack, held to the peak; the envelope falls
+ * back linearly over RELEASE (F_TIME, as ENV's REL) or with the source, whichever is slower. The gain
+ * is 1 - DEPTH x envelope (DEPTH 100 %: silent at a full kick, a volume shaper's), the reduction a ramp across the next
+ * block (no click): the track is down 0.7 .. 1.5 ms after the kick starts (a block is CTL, 32 samples). Applied after the SLICER and the mute, before
+ * LEVEL, PAN and the sends (the sends duck too; the buses' tails do not). A track may name itself: a DRUM track then
+ * pumps its hats under its own kick (and the kick's body, a block late); measured before it ducks, no feedback.
+ * The second core: core 0 alone computes the envelopes and the ramps (duck_block, between blocks, from the sc_pk the
+ * parts left), a part reads only those (dk[]) and writes only its own sc_pk: bit for bit one core's. DEPTH 0 or SOURCE
+ * OFF: the reduction back to 0 in a block, then nothing runs (the track bit for bit as before) */
+#define DK_FLOOR 512                    /* a source below 1/64 of SC_REF (-36 dB) is silence: the envelope falls from
+                                         * there over RELEASE, and the track comes back bit for bit (nothing runs) */
+#ifndef SC_REF
+#define SC_REF 29000                    /* the default kit's kick at velocity 100 peaks at ~29200 (tests/duck_test.c) */
+#endif
+typedef struct {
+    int32_t env;                        /* the envelope, Q15 of SC_REF */
+    int32_t r0, r1;                     /* the reduction at the block's start and end, Q15 (0: none; zero-filled = off) */
+} duck_t;
+static duck_t dk[NTRK] __attribute__((section(".pool")));   /* (zeroed at boot: main.c) */
+#define DK_SUB 8u                       /* a source's level is the most of its last DK_NSUB windows of DK_SUB blocks (35 .. 41 ms: */
+#define DK_NSUB 6u                      /* a whole cycle of a kick's 29 Hz and up, so its low cycles' block peaks (a block is CTL,
+                                         * 0.73 ms) do not ripple the gain) */
+static uint16_t sc_win[NPART][DK_NSUB] __attribute__((section(".pool")));   /* each window's most, Q15 */
+static uint8_t sc_wpos, sc_wcnt __attribute__((section(".pool")));   /* the window filling, its blocks so far */
+
+/* a source part's peak of its block b (mix_part, mix_spread: while some track ducks under it); a DRUM part's is its
+ * KICK lane's, kept in drum_render (the engine looked at here, out of mix_part's loop: the target budget) */
+static __attribute__((noinline)) void sc_measure(const track_t *t, const int32_t *b, uint32_t n)
+{
+    uint32_t i, k = (uint32_t)(t - trk) % NPART;
+    int32_t pk = sc_pk[k];
+    if (ENGINES[t->engine % NENGINES] == &ENG_DRUM)
+        return;
+    for (i = 0; i < n; i++) {
+        int32_t a = b[i] < 0 ? -b[i] : b[i];
+        if (a > pk)
+            pk = a;
+    }
+    sc_pk[k] = pk;
+}
+
+/* the reduction's ramp on the part's block b (and SPREAD's side d): r0 -> r1 across the n samples */
+static __attribute__((noinline)) void track_duck(const track_t *t, int32_t *b, int32_t *d, uint32_t n)
+{
+    const duck_t *s = &dk[(uint32_t)(t - trk) % NTRK];
+    int32_t g0 = 32768 - s->r0, st = ((s->r0 - s->r1) * 256) / (int32_t)(n ? n : 1u);   /* (the gain's step, Q8) */
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        uint32_t g = (uint32_t)(g0 + ((st * (int32_t)i) >> 8)) << 1;   /* Q16 (mulq16: b may pass 2^16) */
+        b[i] = mulq16(b[i], g);
+        if (d)
+            d[i] = mulq16(d[i], g);
+    }
+}
+
+/* the part's measure and duck (mix_part, mix_spread: after the SLICER and the mute, before LEVEL) */
+static inline void part_duck(track_t *t, int32_t *b, int32_t *d, uint32_t n)
+{
+    uint32_t k = (uint32_t)(t - trk) % NTRK;
+    if ((sc_need >> k) & 1u)
+        sc_measure(t, b, n);
+    if (dk[k].r0 | dk[k].r1)
+        track_duck(t, b, d, n);
+}
+
+/* between blocks, core 0 (mix_block, after every part is in): each track's envelope from its SOURCE's peak, the next
+ * block's ramp; which parts to measure next; the peaks cleared */
+static __attribute__((noinline)) void duck_block(uint32_t n)
+{
+    uint32_t k, j, need = 0, w = sc_wpos % DK_NSUB;
+    int32_t lvl[NPART];
+    for (k = 0; k < NPART; k++) {                       /* each part's level: the most of its last DK_NSUB windows */
+        int32_t lv = mulq16(sc_pk[k], (uint32_t)(0x80000000u / SC_REF)), m = 0;   /* Q15 of SC_REF */
+        lv = lv > 32768 ? 32768 : lv;
+        if (lv > sc_win[k][w])
+            sc_win[k][w] = (uint16_t)lv;
+        for (j = 0; j < DK_NSUB; j++)
+            m = sc_win[k][j] > m ? sc_win[k][j] : m;
+        lvl[k] = m < DK_FLOOR ? 0 : m;                  /* (a kick's long tail: below the floor, silence) */
+    }
+    if (++sc_wcnt >= DK_SUB) {                          /* the next window, from nothing */
+        sc_wcnt = 0;
+        sc_wpos = (uint8_t)((w + 1u) % DK_NSUB);
+        for (k = 0; k < NPART; k++)
+            sc_win[k][sc_wpos] = 0;
+    }
+    for (k = 0; k < NTRK; k++) {
+        const track_t *t = &trk[k];
+        duck_t *s = &dk[k];
+        int32_t dep = t->p[P_DUCK], src = t->p[P_DKSRC];
+        s->r0 = s->r1;
+        if (dep > 0 && src >= 1 && src <= (int32_t)NTRK) {
+            uint32_t rs = TIME_MS_X10[t->p[P_DKREL] & 127] * 441u / 100u;   /* RELEASE, samples (fm4_convert.c's) */
+            int32_t lv = lvl[src - 1], dec = (int32_t)((32768u * n) / (rs ? rs : 1u));
+            s->env = s->env - dec > lv ? s->env - dec : lv;
+            s->r1 = (ins_mixq(dep) * s->env) >> 15;
+            need |= 1u << (src - 1);
+        } else {
+            s->env = 0;
+            s->r1 = 0;
+        }
+    }
+    for (k = 0; k < NPART; k++)
+        sc_pk[k] = 0;
+    sc_need = (uint8_t)need;
+}
+
 /* one block of the whole mix (shared with hostsim.c): events -> each part (with its modulation matrix)
  * -> dist -> INSERT -> SLICER -> level / pan / sends -> buses -> master; out: stereo Q15 */
 static void events_block(uint32_t n);                    /* seq.c */
@@ -996,6 +1108,7 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
     slicer_track_sd(t, b, d, n);
     if ((pf.mute >> (t - trk)) & 1u)
         perf_mute_sd((uint32_t)(t - trk), b, d, n);
+    part_duck(t, b, d, n);                              /* 1.9 DUCK (above): off, a test */
     if (mix_gliding(t)) {                               /* (LEVEL or PAN on its way: mix_ramp) */
         mix_ramp(t, b, d, n SM_ARG(sm));
         return;
@@ -1081,7 +1194,8 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
     T_SPREAD(t) = t->p[P_SPRD] > 0 && (trk_vmode(t) == V_POLY || trk_vmode(t) == V_UNISON);   /* (SPREAD, mix_spread) */
 #if FELUCCA_CPU2
     nr = track_render(t, b, n);
-    part_cost[(uint32_t)(t - trk) % NTRK] = (uint16_t)(nr * (ENG_VCOST[eng_idx(t->engine)] + t303_xcost(t)) + (nr || t->tail ? 60u : 0u));
+    part_cost[(uint32_t)(t - trk) % NTRK] = (uint16_t)(nr * (ENG_VCOST[eng_idx(t->engine)] + t303_xcost(t)) + (nr || t->tail ? 60u : 0u) +
+                                                       (dk[(uint32_t)(t - trk) % NTRK].r1 ? 8u : 0u));   /* (1.9 DUCK) */
     if (nr)
 #else
     if (track_render(t, b, n))
@@ -1107,6 +1221,7 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         slicer_track(t, b, n);                          /* slicer.c: before the level, pan and sends */
         if ((pf.mute >> (t - trk)) & 1u)
             perf_mute((uint32_t)(t - trk), b, n);       /* perform.c: a black key in the FX layer */
+        part_duck(t, b, 0, n);                          /* 1.9 DUCK (above): off, a test */
     }
     if (T_SPREAD(t))
         ;                                               /* (mixed) */
@@ -1276,6 +1391,7 @@ static void mix_block(int32_t *out, uint32_t n)
     for (i = 0; i < NPART; i++)                         /* (one core: as 1.6) */
         mix_part(&trk[i], n);
 #endif
+    duck_block(n);                                      /* 1.9 DUCK: the next block's ramps (every part is in) */
     if (perf)
         perf_pre(mix_l, mix_r, send_d, send_r, n);
     fx_buses(send_c, send_d, send_r, wet, n);

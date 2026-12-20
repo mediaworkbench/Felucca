@@ -109,6 +109,10 @@
 #                   bit (POLY, SPREAD), each TYPE at its corners on 3 and 8 voices (no DC, bounded, MIX 50 % halfway
 #                   to the wet), the MIX glide and TYPE changes, MIX / TYPE as automation and locks, FUN10 and user
 #                   presets of 109 and 104, the pages' labels, the cost per type; demos in build/insert_demo/.
+# DUCK (tests/duck_test.c, 1.9): the per-track ducker under a source track's level (src/fx.c duck_block, a DRUM
+#                   source through its KICK lane only, eng_drum.c): DEPTH 0 / SOURCE OFF bit for bit, a full duck at
+#                   SC_REF, DEPTH halfway, the timing after the kick, RELEASE's order and the landing bit for bit on the
+#                   render without, a muted kick or a snare not ducking, a non-DRUM source, SPREAD, a track its own source.
 # SOUND 1.5 (tests/sound15_test.c; #104 #175): ANALOG's filter TYPE (LP bit for bit, every other engine ignores it, BP / HP
 #                   responses around the cutoff, RES, bounded at the corners), ENV SYNC (OFF bit for bit, the note values
 #                   on the knob, attack / decay / release times at 60 / 120 / 173 BPM and on the external clock), the cost;
@@ -480,6 +484,9 @@ if [ -f build/gen/felucca_tables.h ]; then
     mkdir -p build/insert_demo
     run "INSERT (1.5): OFF / MIX 0 bit for bit, each TYPE (no DC, bounded, dry / wet), MIX glide, automation, stored, cost, demos" \
         "$OUT/insert_test" build/insert_demo
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/duck_test" tests/duck_test.c -lm
+    run "DUCK (1.9): OFF bit for bit, depth, timing, RELEASE, kick lane only, non-DRUM source, SPREAD, self source" \
+        "$OUT/duck_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/sound15_test" tests/sound15_test.c -lm
     mkdir -p build/sound15_demo
     run "1.5 sound items: ANALOG filter TYPE LP / BP / HP (responses, LP and other engines bit for bit), ENV SYNC (times at several tempi), cost, demos" \

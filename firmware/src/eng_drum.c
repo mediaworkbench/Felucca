@@ -388,6 +388,26 @@ static int32_t drum_amp(track_t *t, voice_t *v, int32_t adsr)
     return 32767;
 }
 
+/* 1.9: drum_render's output loop for a measured KICK lane (fx.c duck_block), its peak kept in *pk; out of line so that
+ * drum_render's own loop and its target budget stay as they were */
+static __attribute__((noinline)) void drum_out_sc(const int32_t *y, int32_t *out, uint32_t n, int32_t g, int32_t mk,
+                                                  const vmod_t *m, int32_t *pk)
+{
+    int32_t p = *pk;
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        int32_t s = y[i], a;
+        if (g)
+            s = (softclip((s * g) >> 12) * mk) >> 15;
+        s = voice_amp(soft_knee(s + (s >> 2), 24000), m, i) << 1;
+        out[i] += s;
+        a = s < 0 ? -s : s;
+        if (a > p)
+            p = a;
+    }
+    *pk = p;
+}
+
 static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
@@ -440,6 +460,13 @@ lane_out:
     if (drv > 0) {                                       /* DRV: x1..x4 into the soft clip, the level kept (Q12) */
         g = 4096 + drv * 3 * 4096 / 127;
         mk = (int32_t)((19661u << 15) / (uint32_t)softclip((19661 * g) >> 12));
+    }
+    if (((uint32_t)v->s[0] & (DV_NLANE - 1u)) == DV_KICK && t >= &trk[0] && t < &trk[NPART] &&
+        ((sc_need >> (t - trk)) & 1u)) {                 /* 1.9: the KICK lane while a track ducks under this part (fx.c
+                                                          * track_duck): the same loop, its peak kept (after the lane's
+                                                          * LEVEL, DRV, the knee; before the track's DIST, INSERT, LEVEL) */
+        drum_out_sc(y, out, n, g, mk, m, &sc_pk[t - trk]);
+        return;
     }
     for (i = 0; i < n; i++) {                            /* x1.25 and the knee below, in 32 bits */
         int32_t s = y[i];

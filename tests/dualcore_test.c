@@ -4,7 +4,9 @@
  * (github.com/zednaked/jangada, GPL-3.0). Four parts of the same engine at once (every preset of every engine), and
  * mixes of different engines; every part with something that keeps state of its own while it renders: an INSERT, the
  * SLICER (part 1), SPREAD (part 2), the matrix with LFO S&H, which draws from the shared generator (parts 0 and 3),
- * ENV SYNC (part 0); and PHYS's model changed under a sounding note. Each scene is rendered on one core, and again with
+ * ENV SYNC (part 0); DUCK (1.9, fx.c track_duck: part 0 under part 3, part 1 under part 0, part 3 under itself; a DRUM
+ * part's KICK lane struck, eng_drum.c drum_render: one part's level read by another, maybe on the other core); and
+ * PHYS's model changed under a sounding note. Each scene is rendered on one core, and again with
  * a thread as core 1 (tests/c1_host.h) taking every split of the parts in turn, the firmware's own choice
  * (mix_split) and fixed splits. The outputs must be bit for bit the same; built with -fsanitize=thread
  * (run_tests.sh TSAN=1), nothing two parts share may be touched by both at once.
@@ -39,6 +41,11 @@ static void part_setup(track_t *t, uint32_t k, uint32_t e)
     }
     if (k == 2u)
         t->p[P_SPRD] = 100;                         /* SPREAD: t->spread_on, spread_buf[2] */
+    if (k != 2u) {                                  /* 1.9 DUCK: 0 under 3, 1 under 0, 3 under itself (sc_pk, dk[]) */
+        t->p[P_DUCK] = (int16_t)(k == 1u ? 127 : 90);
+        t->p[P_DKSRC] = (int16_t)(k == 0u ? 4 : k == 1u ? 1 : 4);
+        t->p[P_DKREL] = (int16_t)(k == 1u ? 40 : 75);
+    }
     if (k == 3u) {
         t->p[P_LWAVE] = 4;                          /* S&H (part 3: its own generator) into the matrix */
         t->p[P_LRATE] = 100;
@@ -69,9 +76,12 @@ static uint64_t render(const scen_t *sc, int dual, const char *mask)
         uint32_t ms = f / (FS / 1000u);
         for (k = 0; k < NPART; k++) {
             uint32_t on = 100u + 330u * k, off = on + 1400u, base = 48u + 5u * k;
-            if (ms == on || ms == on + 700u)
+            if (ms == on || ms == on + 700u) {
                 for (i = 0; i < 2u; i++)
                     trk_note_on(&trk[k], base + CH[i + (ms != on)], 90 + 10 * k);
+                if (sc->eng[k] == ENGI_DRUM)
+                    trk_note_on(&trk[k], 36, 100);  /* (the KICK lane: DUCK's source, drum_render) */
+            }
             if (ms == off)
                 for (i = 0; i < 3u; i++)
                     trk_note_off(&trk[k], base + CH[i]);

@@ -80,7 +80,7 @@ static int projects(void)
                      !project_restore_runtime(&d) && song.g[G_CTYPE] == 3 && trk[1].p[P_DRNG] == 8);
         reset();
     }
-    pos = 68u + st.raw[66];                                 /* track 1's engine byte (after its parameters) */
+    pos = 68u + PROJ_NI(st.raw[66]);                               /* track 1's engine byte (after its parameters) */
     for (e0 = NENGINES; e0 < 256u; e0 += 37u) {
         st.raw[pos] = (uint8_t)e0;
         sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u);
