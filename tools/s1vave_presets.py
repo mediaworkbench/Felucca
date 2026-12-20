@@ -35,7 +35,7 @@ PICK = [(27, "COPPER", "K", 6), (18, "PWM KEYS", "K", 6), (4, "CHOP KEYS", "K", 
 OCT_UP = {53: 1, 50: 1}     # RANGE raised: 64' puts the FM-1's own keys below 45 Hz
 RES = {5: 112}              # RES: at 127 its filter whistles on one note under every key (KEY 22)
 # the oscillator levels' factor per program: the presets even in loudness (tests/s1v_test.c prints each one's)
-LEVEL = {27: 0.96, 18: 0.57, 4: 2.67, 28: 2.08, 7: 1.00, 2: 0.58, 20: 0.70, 21: 0.81, 13: 0.43, 53: 2.35, 50: 2.04, 6: 1.00, 19: 2.13, 60: 0.78, 5: 0.22, 17: 0.98, 31: 1.44, 8: 1.20, 51: 0.86, 40: 0.34}
+LEVEL = {27: 0.927, 18: 0.551, 4: 2.579, 28: 2.009, 7: 0.966, 2: 0.560, 20: 0.676, 21: 0.782, 13: 0.415, 53: 2.270, 50: 1.971, 6: 0.966, 19: 2.058, 60: 0.753, 5: 0.213, 17: 0.947, 31: 1.391, 8: 1.159, 51: 0.831, 40: 0.328}
 FS, CTL = 44100, 16
 REL_MAX = 118           # a voice ends within 12 s of its note-off (tests/regress.c FREE_CAP_S)
 CUT_ST = 127 / (12 * math.log2(16000 / 30))     # CUT's steps a semitone
@@ -83,7 +83,7 @@ def main(src_dir, out_path):
     for n, name, cat, pat in PICK:
         p = prog[n]
         wave, mask = waves[n - 1]
-        lev = min(LEVEL.get(n, 1.0), 127 / max(p[k + "_LVL"] for k in ("PULSE", "SAW", "SUB", "NOISE")) * 1.25)   # (the mix kept)
+        lev = min(LEVEL.get(n, 1.0), 127 / max(p[k + "_LVL"] for k in ("PULSE", "SAW", "SUB", "NOISE")))   # (the mix kept: none clips)
         # the filter, in semitones
         base = taper[p["CUTOFF"]] / 256
         fa = p["FENV_AMT"]
