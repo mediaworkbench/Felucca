@@ -322,8 +322,8 @@ static void menu_put(uint32_t row, uint32_t v)
             ui_message(v ? "2ND CORE ON: RESTART" : "2ND CORE OFF: RESTART");
 #endif
 #if FELUCCA_BLE
-        if (row == MI_BLE && !ble_midi_set(v))         /* (at once: the radio started the first time ON) */
-            ui_message("BLUETOOTH: 2ND CORE ON");     /* (kept ON: on at a power-on with 2ND CORE OFF) */
+        if (row == MI_BLE)
+            ble_midi_set(v);                           /* (at once: the radio started the first time ON) */
 #endif
         return;
     }

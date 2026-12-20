@@ -23,6 +23,9 @@ void fm1_timer5_irq(void)
     uint32_t t0 = fm1_ticks(), usb_due = sub % 5u == 0u;
     fm1_timer5_ack();
     felucca_dbg.timer_irqs++;
+#if FELUCCA_BLE
+    if (!ble_quiet)                             /* the radio's first start, ~1 s (midi_ble.c): the milliseconds only */
+#endif
     fm1_input_tick();
     {   /* milliseconds from the 24 MHz TIMER4 (robust to a late tick) */
         static uint32_t last, acc;
@@ -33,6 +36,10 @@ void fm1_timer5_irq(void)
             fm1_ms++;
         }
     }
+#if FELUCCA_BLE
+    if (ble_quiet_poll())
+        return;                                 /* (no USB, TRS or Bluetooth in until the radio's start is over) */
+#endif
     if (usb_due)
         owed |= 1u;                             /* 2 kHz: all USB SIE traffic lives here */
 #if FELUCCA_UART

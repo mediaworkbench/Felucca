@@ -5,7 +5,8 @@
  * (connection events, L2CAP, ATT), after fm1-base's tests/bt/ble_stack_test.c (GPL-3.0-only OR MPL-2.0):
  *   start      OFF from boot: nothing started; ON: the radio started once (held while it starts, our own calibration),
  *              advertising as "Felucca XXXX"; OFF / ON again: advertising stops / starts, the radio not started again;
- *              ON refused while the second core runs (FELUCCA_CPU2)
+ *              ON beside the second core too (FELUCCA_CPU2); the first start held silent (ble_quiet: set before the
+ *              radio starts, ended by TIMER5's ble_quiet_poll 1 s after, not before; not again at OFF / ON)
  *   in         a central's writes (notes, running status, a CC, a program change) into midi_in_q as source 3, in order;
  *              SysEx, clock and transport left out; nothing while OFF; 8 slots of midi_in_q kept (TRS): the rest waits
  *   out        midi_out_event (seq.c's) to USB as before and to a listening central: a notification with the notes and
@@ -26,13 +27,12 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #include "../firmware/bsp/chip/usb.c"
 
 /* ---- what midi_ble.c takes from felucca-bsp's radio headers and the real driver (ble_hw_wl82.c) */
-static int c1_on;
-#define C1_ON() c1_on
 struct ble_rf_trims {
     uint8_t x106[2], x107[7], x108[20], x187[68];
 };
 static uint8_t fm1_rf_cal_on;
-static int held, attached, radio_starts, held_at_start;
+static int held, attached, radio_starts, held_at_start, quiet_at_start;
+static volatile uint8_t ble_quiet;                /* (midi_ble.c's, declared again: the fake start reads it) */
 static void fm1_ble_irqs_hold(int hold) { held = hold; }
 static void ble_hw_wl82_attach(void)
 {
@@ -44,6 +44,8 @@ static void ble_hw_wl82_start(const struct ble_rf_trims *t)
     (void)t;
     radio_starts++;
     held_at_start = held;
+    quiet_at_start = ble_quiet;
+    fm1_ms += 600;                                /* (the calibration's time) */
 }
 #include "../firmware/src/midi_ble.c"
 
@@ -253,12 +255,17 @@ int main(void)
     /* ---- start */
     ble_midi_attach();
     check("boot: the vectors attached and held, no radio started", attached == 1 && held == 1 && !radio_starts && !ble_up);
-    c1_on = 1;
-    check("ON while the second core runs: refused, nothing started", !ble_midi_set(1) && !radio_starts && !ble_on);
-    c1_on = 0;
-    ok = ble_midi_set(1);
-    check("ON: the radio started once, held while it starts, our own calibration",
-          ok && radio_starts == 1 && held_at_start == 1 && fm1_rf_cal_on == 1 && ble_up && ble_on && held == 0);
+    check("boot: no hold", !ble_quiet && !ble_quiet_poll());
+    {
+        uint32_t t0 = fm1_ms;
+        ble_midi_set(1);
+        check("ON: the radio started once, held while it starts, our own calibration",
+              radio_starts == 1 && held_at_start == 1 && fm1_rf_cal_on == 1 && ble_up && ble_on && held == 0);
+        check("ON: silent before the radio draws, still 1 ms short of 1 s after it began",
+              quiet_at_start && (fm1_ms = t0 + BLE_QUIET_MS - 1u, ble_quiet_poll()) && ble_quiet);
+        fm1_ms = t0 + BLE_QUIET_MS;
+        check("ON: the hold over 1 s after the start began (TIMER5's ble_quiet_poll)", !ble_quiet_poll() && !ble_quiet);
+    }
     /* SCAN_RSP: header, AdvA, then the AD: length, 0x09 (complete local name), the name */
     check("ON: advertising as \"Felucca 2211\" (the address's last four digits)",
           hw.adv_on && hw.sr_len == 22 && !memcmp(hw.sr + 2, ADDR, 6) && hw.sr[8] == 13 && hw.sr[9] == 0x09 &&
@@ -267,7 +274,7 @@ int main(void)
     tick(1);                                   /* (TIMER5 runs between: the release, nothing held) */
     check("OFF: advertising stopped, nothing to release", !hw.adv_on && !ble_on && !ble_release && mi_w == mi_r);
     ble_midi_set(1);
-    check("ON again: advertising, the radio not started again", hw.adv_on && radio_starts == 1);
+    check("ON again: advertising, the radio not started again, no hold", hw.adv_on && radio_starts == 1 && !ble_quiet);
 
     /* ---- in */
     check("a central connects", connect() && hw.conn_on && ble_connected());

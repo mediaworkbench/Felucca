@@ -176,10 +176,11 @@ static void fm1_main(void)
         master_poll();
     }
 #if FELUCCA_BLE
-    if ((fork_prefs & (PREF_BLE_ON >> 24)) && !bootguard.failed && !ble_midi_set(1))   /* BLUETOOTH ON saved: the radio,
-                                                         * under the splash; not after a crash in the last boot's first
-                                                         * 30 s (a start-up that hung), the setting kept */
-        ui_message("BLUETOOTH: 2ND CORE ON");
+    if ((fork_prefs & (PREF_BLE_ON >> 24)) && !bootguard.failed)   /* BLUETOOTH ON saved: the radio, under the splash
+                                                         * (its first second silent: midi_ble.c ble_quiet); not after a
+                                                         * crash in the last boot's first 30 s (a start-up that hung),
+                                                         * the setting kept */
+        ble_midi_set(1);
 #endif
     kb_boot_hold = 0;
     lcd_fill(0, 0, 240, 240, T_BG);
@@ -308,6 +309,13 @@ void fm1_cstart(void)
                                                  * core 0 crashed here in drum_render (DBG_MSG bit 20, TANH_Q15's address
                                                  * bad) within seconds with 2ND CORE ON, never OFF. After X0X 1.0.9
                                                  * (fm1-x0x#21) and SLOOP 2.7, which run both cores clean at these */
+#if FELUCCA_BLE
+    (void)fm1_power_stock();                    /* the rest of M-VAVE's power setup (felucca-bsp chip/fm1_sys.h): the 1.3 V
+                                                 * supply on its DC-DC, VDDIO 3.2 V, the Wi-Fi regulator automatic. As
+                                                 * Guru-600 1.7 and fm1-base before the radio runs beside the second
+                                                 * core (Arctic Scream crashed at the boot loader's, flash fetches wrong
+                                                 * under the radio's load); interrupts still off here */
+#endif
     fm1_reset_reason();
     p3 = fm1_boot.p3_rst;
     src = fm1_boot.rst_src;

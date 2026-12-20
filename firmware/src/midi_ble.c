@@ -19,9 +19,12 @@
  * boot = the radio never started (no RF register written). ON: started after the splash (main.c; not when the last boot
  * crashed in its first 30 s) or when the menu turns it ON, then advertising as "Felucca XXXX". OFF after that: advertising stopped, a central let go, the notes
  * it left sounding ended. The radio is calibrated at every start by felucca-bsp's own measurement (chip/fm1_rf_cal.h),
- * so nothing stored is read. Not with MENU > SYSTEM > 2ND CORE running: Optimist found BLE beside the second core needs
- * other supply rails (docs/DUAL-CORE.md there), so the radio stays off while core 1 runs. No pairing (BLE_SMP_LEGACY 0:
- * macOS and iOS connect without), no central role (connecting out to devices), one link. */
+ * so nothing stored is read. Beside MENU > SYSTEM > 2ND CORE too, as Guru-600 1.7 runs its radio beside its second core
+ * (github.com/MarcGoudy/guru-600, src/radio_guru.c, GPL-3.0): the radio is core 0's alone (its interrupts, the main loop;
+ * core 1 only renders the parts the audio ISR hands it, waiting from RAM, and is never busy under a flash write:
+ * fm1_cpu1.h), the supplies are M-VAVE's own (main.c fm1_cstart: VDC14, SYSVDD and, in a FELUCCA_BLE build, the rest of
+ * its power setup, fm1_power_stock), and the radio's first start is held silent (ble_quiet below). No pairing
+ * (BLE_SMP_LEGACY 0: macOS and iOS connect without), no central role (connecting out to devices), one link. */
 #define BLE_DEVICE_NAME "Felucca"                     /* "Felucca XXXX", XXXX the address's last four hex digits */
 #define BLE_NAME_SEP " "
 #define BLE_BARRIER() RING_PUBLISH()
@@ -46,7 +49,15 @@ static volatile uint8_t ble_out_on;                   /* a central has the MIDI 
 static volatile uint8_t ble_release;                  /* the link is gone or OFF: end the notes it left (TIMER5) */
 static uint8_t ble_was_conn;                          /* (the BLE interrupts') */
 static uint8_t ble_on;                                /* advertising or connected (the menu's ON, the radio up) */
-static uint8_t ble_up;                                /* the radio and the stack started (once per boot) */
+static volatile uint8_t ble_up;                       /* the radio and the stack started (once per boot; TIMER5 reads it) */
+/* the radio's first start (ble_radio_start) and 1 s from it: its calibration draws ~500 ms of high current, and what is
+ * read from the flash meanwhile can come back wrong (fm1-base radio.c radio_quiet; Guru-600 1.7 holds its render and
+ * its timer so). Meanwhile the audio ISR writes silence (audio.c: no render, nothing read from the flash, no job for core
+ * 1) and TIMER5 only counts fm1_ms (timer5.c: no scan, USB, TRS or Bluetooth in): the sequencer pauses that second.
+ * Once per power-on: OFF / ON again start nothing */
+#define BLE_QUIET_MS 1000u
+static volatile uint8_t ble_quiet;
+static uint32_t ble_quiet_t0;
 static uint8_t ble_held[16][16] BLE_POOL;             /* the notes the central has on, a bit each (TIMER5's) */
 static volatile uint32_t ble_in_lost;                 /* (ble_in_q full: the console) */
 
@@ -196,15 +207,6 @@ static void ble_addr_make(uint8_t a[6])
  * device/bt_own.c gives them (RF-CALIBRATION.md §3.1, §3.3, §3.4 there); 187 (the BT trims) measured, fm1_rf_cal_on */
 static const struct ble_rf_trims BLE_TRIMS = {{0x0B, 0x0B}, {1, 7, 4, 7, 11, 1, 7}, {0}, {0}};
 
-static int ble_core1_busy(void)                       /* the second core runs: no radio beside it (above) */
-{
-#if FELUCCA_CPU2
-    return C1_ON() != 0;
-#else
-    return 0;
-#endif
-}
-
 /* the radio, its calibration and the stack, the first time BLUETOOTH is ON (main loop, the interrupts on: the crystal
  * ramp runs from RAM with them off, fm1_ble_rf.h). The two BLE interrupts stay held: the caller lets them go */
 static void ble_radio_start(void)
@@ -212,21 +214,31 @@ static void ble_radio_start(void)
     uint8_t a[6];
     ble_addr_make(a);
     ble_init(a, 1);
+    ble_quiet_t0 = fm1_ms;
+    RING_PUBLISH();                                   /* (its start before the hold: TIMER5 reads both) */
+    ble_quiet = 1;                                    /* silence from the next half buffer, before the radio draws */
     fm1_rf_cal_on = 1;                                /* (our own measurement, not a stored record) */
     ble_hw_wl82_start(&BLE_TRIMS);
     ble_up = 1;
 }
 
+/* TIMER5, every tick, after fm1_ms: 1 while the radio's first start holds (above), its end 1 s after it began and not
+ * before the start returned */
+static int ble_quiet_poll(void)
+{
+    if (ble_quiet && ble_up && fm1_ms - ble_quiet_t0 >= BLE_QUIET_MS)
+        ble_quiet = 0;
+    return ble_quiet;
+}
+
 /* MENU > MIDI > BLUETOOTH (menu_items.c menu_put) and main.c at power-on, main loop. ON: advertise (the radio started
  * the first time). OFF: stop advertising, or ask a connected central to go (LL_TERMINATE_IND), and end what it left on.
- * -> 0: ON refused while the second core runs (the setting stays: on at a power-on with 2ND CORE OFF) */
-static int ble_midi_set(uint32_t on)
+ * With or without the second core */
+static void ble_midi_set(uint32_t on)
 {
     on = on != 0u;
     if (on == ble_on)
-        return 1;
-    if (on && ble_core1_busy())
-        return 0;
+        return;
     fm1_ble_irqs_hold(1);
     if (on && !ble_up)
         ble_radio_start();
@@ -235,7 +247,6 @@ static int ble_midi_set(uint32_t on)
     if (!on)
         ble_release = 1;
     fm1_ble_irqs_hold(0);
-    return 1;
 }
 
 static void ble_midi_attach(void)                     /* main.c, before fm1_guard_lock_top: the two vectors, held */
