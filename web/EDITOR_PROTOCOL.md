@@ -303,7 +303,7 @@ numbered 0..31 (the device shows U01..U32).
 - `UP_PUT`: rc 1 for a slot ≥ 32, an engine ≥ NENGINES, a name that is empty, longer than 12 or has
   bytes outside 32..126, or an incomplete or oversized frame. Values are clamped to their ranges for that
   engine. A note with flag 4 is stored as a tie (note 0); flags on a rest are dropped.
-  1.9: rc 1 too for an engine the build reserves (this fork's 3 LOFI, 4 SAMPLE, 5 VOICE, 13 SLICE; `DESC`
+  1.9: rc 1 too for an engine the build reserves (this fork's 3 LOFI, 4 SAMPLE, 5 VOICE, 6 TRIO, 13 SLICE; `DESC`
   names it "-"), after the rewrites below (SAMPLE SET 4 is DRUM, taken). A slot already holding such a record
   is empty to `UP_LIST`, `UP_GET` and `UP_LOAD`, as a project with such a track is; it keeps its bytes (a
   backup has them) and a save overwrites it.

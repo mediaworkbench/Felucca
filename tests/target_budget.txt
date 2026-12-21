@@ -4,8 +4,6 @@
 analog_render 614
 phase_render 77
 phase_render_f 107
-trio_render 341
-trio_pass 175
 wheel_render 267
 wheel_block 86
 grain_render 1723

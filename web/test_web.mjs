@@ -54,7 +54,7 @@ async function editorMock() {
   const rq = async (r, o) => link.request(r, o);
   const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
   ok(info.nengines === 18 && info.engines[1] === "-" && info.engines[12] === "FM6" && info.engines[13] === "-" && info.engines[14] === "DCO" && info.engines[15] === "303" && info.engines[16] === "S1VAV" && info.engines[17] === "P600"
- && info.engines[5] === "-" && info.engines[6] === "TRIO" && info.engines[7] === "WHEEL" && info.engines[8] === "GRAIN" && info.engines[9] === "PHYS" && info.engines[10] === "DRUM" && info.engines[11] === "NOISE" && info.pcount === 117 && info.pe0 === 109 && info.engines[4] === "-" && info.engines[3] === "-",   /* (this fork: LOFI SAMPLE VOICE SLICE reserved) */
+ && info.engines[5] === "-" && info.engines[6] === "-" && info.engines[7] === "WHEEL" && info.engines[8] === "GRAIN" && info.engines[9] === "PHYS" && info.engines[10] === "DRUM" && info.engines[11] === "NOISE" && info.pcount === 117 && info.pe0 === 109 && info.engines[4] === "-" && info.engines[3] === "-",   /* (this fork: LOFI SAMPLE VOICE TRIO SLICE reserved) */
     "editor: INFO");
   let descs = 0;
   for (let i = 0; i < info.pcount; i++) if (E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))).label) descs++;
@@ -158,8 +158,8 @@ async function editorMock() {
   ok(!prefs.favorites[info.nengines][31] && !E.devicePresetRows(info, names, prefs).some((r) => r.user), "editor: erased slot disappears and loses star");
   {   /* the lists in the device's order (engines.c ENGINE_ORDER): FM6 second, DRUM, DCO, 303, S1VAV, P600 last, "-" never; the numbers stay */
     const shown = E.engineOrder(info.engines).map((i) => info.engines[i]);
-    ok(shown.join() === "ANALOG,FM6,PHASE,TRIO,WHEEL,GRAIN,PHYS,NOISE,DRUM,DCO,303,S1VAV,P600" &&   /* (this fork: no LOFI SAMPLE VOICE SLICE) */
-       E.engineOrder(info.engines)[1] === 12 && E.engineOrder(info.engines)[8] === 10,
+    ok(shown.join() === "ANALOG,FM6,PHASE,WHEEL,GRAIN,PHYS,NOISE,DRUM,DCO,303,S1VAV,P600" &&   /* (this fork: no LOFI SAMPLE VOICE TRIO SLICE) */
+       E.engineOrder(info.engines)[1] === 12 && E.engineOrder(info.engines)[7] === 10,
        "editor: engines listed FM6 second, DRUM, DCO, 303, S1VAV, P600 last (indices kept)");
     ok(E.engineOrder(["ANALOG", "X", "-", "DRUM", "FM6"]).join() === "0,4,3,1", "editor: an unknown engine follows the known ones");
     m.state.favorites[10][0] = m.state.favorites[12][0] = true;

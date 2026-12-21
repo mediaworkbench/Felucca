@@ -13,6 +13,9 @@
  * 4. cost: instructions per sample (kernel-counted) of the heaviest PHYS preset and of a 4-part mix with every
  *    slot of every part active, against the same with the matrix off; fails above MOD_COST_MAX.
  * 5. demos: LFO -> CUT, VEL -> AMP, MODW -> VIB, LFO -> TRIO PW, AT -> WHEEL DRV as WAVs in DEMO_DIR. */
+#ifndef FELUCCA_TRIO
+#define FELUCCA_TRIO 1           /* TRIO is the fixture here (this fork leaves it out by default: core.h) */
+#endif
 #define main hostsim_main
 #include "hostsim.c"
 #undef main

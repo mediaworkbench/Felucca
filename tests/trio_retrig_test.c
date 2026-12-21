@@ -2,6 +2,9 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* TRIO retrigger (#321): a note that retriggers a voice still in its release keeps the filter (engine_t.keep,
  * voice.c voice_start), so the output goes on without a jump; with CUT about half the filter's restart clicked. */
+#ifndef FELUCCA_TRIO
+#define FELUCCA_TRIO 1           /* TRIO is the fixture here (this fork leaves it out by default: core.h) */
+#endif
 #define main hostsim_main
 #include "hostsim.c"
 #undef main

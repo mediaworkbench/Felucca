@@ -1935,10 +1935,10 @@ function makeMockDevice(opt = {}) {
         P("CHOIR PAD", [2, 24, 4, 24, 37, 124, 65, 0], [80, 0, 93, 118], 0, 5), P("STRINGS", [6, 12, 5, 11, 83, 0, 77, 7], [69, 101, 123, 93], 0, 5),
         P("PULSE MOD", [4, 31, 4, 24, 0, 26, 69, 70], [0, 65, 79, 115], 0, 5)] },  /* (firmware/src/eng_p600.c, p600_presets.h: tools/p600_presets.py) */
   ];
-  /* this fork (firmware src/core.h: FELUCCA_SAMPLE, FELUCCA_LOFI, FELUCCA_VOICE, FELUCCA_SLICE = 0): their numbers
+  /* this fork (firmware src/core.h: FELUCCA_SAMPLE, FELUCCA_LOFI, FELUCCA_VOICE, FELUCCA_TRIO, FELUCCA_SLICE = 0): their numbers
      reserved ("-", as engines.c ENG_GONE), and without SAMPLE's built-in sets GRAIN's SRC is NONE and the user slots,
      its factory sounds on USR1 (eng_grain.c GR_SRC) */
-  for (const n of ["LOFI", "SAMPLE", "VOICE", "SLICE"]) {
+  for (const n of ["LOFI", "SAMPLE", "VOICE", "TRIO", "SLICE"]) {
     const k = ENG.findIndex((e) => e.name === n);
     if (k >= 0) ENG[k] = { name: "-", titles: ["-", "-"], edit: Array.from({ length: 8 }, () => NONE), presets: [] };
   }

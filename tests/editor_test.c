@@ -793,10 +793,10 @@ static int live_sync(void)
         bad += check("PRESET of a reserved engine: refused, the track's sound as it was",
                      e == NENGINES || (!n && TSEL->eng_req == eng && TSEL->preset == pre));
     }
-    a[0] = 1; a[1] = G_ENGSEL; a[2] = (8192 + 6) & 127; a[3] = (8192 + 6) >> 7;   /* TRIO (VOICE, 5, until this fork
-                                                                                   * left it out: FELUCCA_VOICE=0) */
+    a[0] = 1; a[1] = G_ENGSEL; a[2] = (8192 + 7) & 127; a[3] = (8192 + 7) >> 7;   /* WHEEL (VOICE, 5, then TRIO, 6,
+                                                                                   * until this fork left them out) */
     request(ED_SET, a, 4);
-    bad += check("SET of G_ENGSEL: no RELOAD", ed_eng(TSEL) == 6u && !sync_pass());
+    bad += check("SET of G_ENGSEL: no RELOAD", ed_eng(TSEL) == 7u && !sync_pass());
     sync_reload = 1;                                     /* a load on the device, not pushed yet */
     a[0] = 0; a[1] = 1;
     request(ED_PRESET, a, 2);

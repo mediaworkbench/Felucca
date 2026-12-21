@@ -4198,7 +4198,7 @@ static int test_quick_layers(void)
     bad += check("  the first 13 engines in PRESETS order have their white keys from F3 (ADPCM, the 14th, only with ENG; never DIGITAL)",
                  ok && a == LY_INIT && LY_INIT == NENG_SHOWN - FELUCCA_ADPCM);
     set_engine_of(TSEL, 0);
-#define LY_ENG (FELUCCA_LOFI ? 3u : 6u)                /* LOFI (this fork without it, FELUCCA_LOFI=0: TRIO) */
+#define LY_ENG (FELUCCA_LOFI ? 3u : 7u)                /* LOFI (this fork without it, FELUCCA_LOFI=0: WHEEL) */
     lay_combo(B_EDIT, white(eng_rank(LY_ENG))); key_up(white(eng_rank(LY_ENG))); frame();
     turn(EN_K2, 1);
     ok = TSEL->eng_req == LY_ENG && TSEL->preset == 1u;
@@ -5184,7 +5184,7 @@ static int test_fm4_retired(void)
             seen |= 1u << e;
     }
     bad += check("PRESETS: the list holds every engine's presets but DIGITAL's", seen == all && NENG_SHOWN == NENGINES - 1u - !T303_ON - !S1V_ON - !P600_ON -
-                 !FELUCCA_SLICE - !FELUCCA_SAMPLE - !FELUCCA_LOFI - !FELUCCA_VOICE);   /* (this fork's switches: core.h) */
+                 !FELUCCA_SLICE - !FELUCCA_SAMPLE - !FELUCCA_LOFI - !FELUCCA_VOICE - !FELUCCA_TRIO);   /* (this fork's switches: core.h) */
     go_page(GR_BROWSE);
     set_engine_of(TSEL, 0);
     for (i = 0, seen = 0; i < NENG_SHOWN; i++) {
@@ -5205,7 +5205,10 @@ static int test_fm4_retired(void)
 #if FELUCCA_VOICE
                                             "VOICE",
 #endif
-                                            "TRIO", "WHEEL", "GRAIN", "PHYS", "NOISE",
+#if FELUCCA_TRIO
+                                            "TRIO",
+#endif
+                                            "WHEEL", "GRAIN", "PHYS", "NOISE",
 #if FELUCCA_SLICE
                                             "SLICE",
 #endif

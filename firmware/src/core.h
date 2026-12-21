@@ -32,6 +32,10 @@ static int16_t tb3_tw[NTRK];     /* TWIST (tb3po.c tb3_twist): each 303 track's 
 #ifndef FELUCCA_VOICE
 #define FELUCCA_VOICE 0          /* the VOICE engine (eng_formant.c), engine 5 */
 #endif
+#ifndef FELUCCA_TRIO
+#define FELUCCA_TRIO 0           /* the TRIO engine (Felucca-Engines eng_trio.c), engine 6: its basses and leads are DCO's and
+                                  * P600's here, its bells PHASE's and FM6's (this fork's default since its 1.9 line) */
+#endif
 #ifndef FELUCCA_FM4
 #define FELUCCA_FM4 0            /* the DIGITAL engine (eng_digital.c, four-operator FM): kept in the tree, not built
                                   * by default; replaced by FM6, its sounds convert (fm4_convert.c) */
@@ -66,6 +70,7 @@ static int16_t tb3_tw[NTRK];     /* TWIST (tb3po.c tb3_twist): each 303 track's 
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
 #define ENGI_LOFI 3u             /* reserved with FELUCCA_LOFI=0, as SLICE */
 #define ENGI_VOICE 5u            /* reserved with FELUCCA_VOICE=0, as SLICE (ENGI_SAMPLE 4: below) */
+#define ENGI_TRIO 6u             /* reserved with FELUCCA_TRIO=0, as SLICE */
 #define ENGI_SLICE 13u           /* reserved with FELUCCA_SLICE=0: never selectable, never stored (eng_stored_ok) */
 #define ENGI_303 15u             /* reserved with FELUCCA_303=0 (and FELUCCA_FM4), as SLICE */
 #define T303_ON (FELUCCA_303 && !FELUCCA_FM4)   /* the 303 can be picked */
@@ -100,9 +105,9 @@ static int16_t tb3_tw[NTRK];     /* TWIST (tb3po.c tb3_twist): each 303 track's 
  * (14), 303 (15), S1VAV (16) and P600 (17) not with FELUCCA_FM4 (a test build of the retired DIGITAL: the EDIT layer's keys hold 15 engines at
  * most, ui_layer.c) */
 #define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - !FELUCCA_SLICE - FELUCCA_FM4 - !T303_ON - !S1V_ON - !P600_ON - \
-                    !FELUCCA_SAMPLE - !FELUCCA_LOFI - !FELUCCA_VOICE)
+                    !FELUCCA_SAMPLE - !FELUCCA_LOFI - !FELUCCA_VOICE - !FELUCCA_TRIO)
 #if NENG_SHOWN > 15
-#error "more than 15 engines: the EDIT layer has no key for INIT (SAMPLE, LOFI, VOICE and SLICE all on: two of them, the 303, S1VAV or P600 off; three on: one)"
+#error "more than 15 engines: the EDIT layer has no key for INIT (SAMPLE, LOFI, VOICE, TRIO and SLICE: at most two of them on beside the 303, S1VAV and P600; each more one of those off)"
 #endif
 #define UP_SLOTS 32u             /* user presets (upreset.c) */
 

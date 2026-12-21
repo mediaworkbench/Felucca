@@ -81,7 +81,7 @@ static const char *const N_ATSNS[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", 
 static const char *const N_DKSRC[] = {"OFF", "T1", "T2", "T3", "T4"};
 static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-", "PHASE",
                                              FELUCCA_LOFI ? "LOFI" : "-", FELUCCA_SAMPLE ? "SAMPLE" : "-",
-                                             FELUCCA_VOICE ? "VOICE" : "-", "TRIO", "WHEEL", "GRAIN", "PHYS",
+                                             FELUCCA_VOICE ? "VOICE" : "-", FELUCCA_TRIO ? "TRIO" : "-", "WHEEL", "GRAIN", "PHYS",
                                              "DRUM", "NOISE", "FM6", FELUCCA_SLICE ? "SLICE" : "-",
                                              FELUCCA_FM4 ? "-" : "DCO", T303_ON ? "303" : "-",
                                              S1V_ON ? "S1VAV" : "-", P600_ON ? "P600" : "-"};   /* (engines.c ENGINES[]: 13 ..

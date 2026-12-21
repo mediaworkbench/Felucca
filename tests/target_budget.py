@@ -46,8 +46,9 @@ OPTIONAL = {"digital_render": 12, "digital_render_legacy": 333, "digital_render_
                                         # 14610bd (#16) put each multiply-accumulate out of line, a call a tap)
             "mix_part": 1754,
             "adp_render": 2577, "adp_block": 102, "adp_post": 309,   # (ADPCM: built only with FELUCCA_ADPCM=1)
-            # this fork's engine switches (src/core.h, off by default): LOFI, SAMPLE, VOICE, SLICE when built
+            # this fork's engine switches (src/core.h, off by default): LOFI, SAMPLE, VOICE, TRIO, SLICE when built
             "lofi_render": 123, "sample_render": 128, "formant_render": 312, "slice_render": 436, "slc_rev": 120,
+            "trio_render": 341, "trio_pass": 175,
             "a303_render": 6935, "t303_atek": 269}   # (the 303's A.SAW / A.SQR, FELUCCA_ATEK303=1: off in this fork)   # (ADPCM: built only with FELUCCA_ADPCM=1)           # (bsp/chip/libc.c: the word-wise memset / memcpy, longer loops, faster; FELUCCA_CPU2=1, the default since 1.6.1: out of line, either core may run it)
 # a FELUCCA_CPU2=0 build (no mix_part: inlined into the audio ISR, as 1.6) has the one-core ISR, checked against this
 ONE_CORE = {"fm1_alnk0_irq": 13782}
