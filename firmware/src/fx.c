@@ -941,7 +941,9 @@ static duck_t dk[NTRK] __attribute__((section(".pool")));   /* (zeroed at boot: 
 #define DK_NSUB 6u                      /* a whole cycle of a kick's 29 Hz and up, so its low cycles' block peaks (a block is CTL,
                                          * 0.73 ms) do not ripple the gain) */
 static uint16_t sc_win[NPART][DK_NSUB] __attribute__((section(".pool")));   /* each window's most, Q15 */
-static uint8_t sc_wpos, sc_wcnt __attribute__((section(".pool")));   /* the window filling, its blocks so far */
+static uint8_t sc_wpos __attribute__((section(".pool"))), sc_wcnt __attribute__((section(".pool")));   /* the window filling,
+                                                                                * its blocks so far (an attribute each:
+                                                                                * it binds to one declarator) */
 
 /* a source part's peak of its block b (mix_part, mix_spread: while some track ducks under it); a DRUM part's is its
  * KICK lane's, kept in drum_render (the engine looked at here, out of mix_part's loop: the target budget) */
