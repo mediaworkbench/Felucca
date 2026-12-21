@@ -16,8 +16,8 @@ S1V_PX[] for the programs listed in PICK; prints their PRESET_CAT string (catego
          ENV -> FLT (x 2 in the engine) is what is left of the way. RESO x 2 (as S1Vave plays it). KEY as it is
   ENV    by time: the attack's length, the decay's and release's time constants (x 1.08, x 1.25 on the knob as S1Vave
          plays them); its attack is an exponential, Felucca's a line. SUSTAIN through its taper
-  LFO    its Hz (SYNC at the program's tempo, FAST x 2.75) -> RATE, 40 Hz at most; the inverse saw is SAW with its depths
-         turned round; -> PIT 3/16 semitone a step, -> FLT as ENV's
+  LFO    its Hz (SYNC at the program's tempo, FAST x 2.75) -> RATE, 40 Hz at most; RND and NOISE are S&H; the inverse
+         saw is SAW with its depths turned round; -> PIT 3/16 semitone a step, -> FLT as ENV's
   FX     CHORUS on -> the CHORUS send, DELAY and REVERB levels -> their sends at about half
 Not carried over: the noise's CHOP mask, VOLUME (LEVEL has the sounds even), the bender, glide, chord memory."""
 import math
@@ -31,11 +31,18 @@ PICK = [(27, "COPPER", "K", 6), (18, "PWM KEYS", "K", 6), (4, "CHOP KEYS", "K", 
         (2, "SAW DRIFT", "B", 1), (20, "DRAWN BASS", "B", 1), (21, "KNOCK BASS", "B", 2), (13, "SLICE SUB", "B", 2),
         (53, "SWARM BASS", "B", 5), (50, "BUZZ BASS", "B", 5), (6, "SPLINTER", "U", 3), (19, "CLAY PLUCK", "U", 13),
         (60, "DROP PLUCK", "U", 13), (5, "SINGING", "L", 4), (17, "WARM BED", "P", 5), (31, "PWM RISE", "P", 5),
-        (8, "CHALK PAD", "P", 5), (51, "MOSAIC PAD", "P", 5), (40, "SMOKE PAD", "P", 5)]
+        (8, "CHALK PAD", "P", 5), (51, "MOSAIC PAD", "P", 5), (40, "SMOKE PAD", "P", 5),
+        (29, "BRIGHT BED", "P", 5), (45, "PWM CHOIR", "P", 5), (52, "RESO STRNG", "P", 5), (56, "GLASS PAD", "P", 5),
+        (58, "WIDE PAD", "P", 5), (61, "HALO PAD", "P", 5), (62, "BREATH PAD", "P", 5), (22, "BOW SWELL", "P", 5),
+        (33, "PULSE EP", "K", 6), (26, "HOLLOW KEY", "K", 6), (49, "CHORUS KEY", "K", 6), (54, "SAW KEYS", "K", 6),
+        (10, "STAB KEYS", "K", 6), (12, "NIGHT KEYS", "K", 6), (15, "SOFT PIANO", "K", 6), (63, "THIN KEYS", "K", 6),
+        (34, "PWM PLUCK", "U", 13), (55, "CHIME", "U", 13)]
 OCT_UP = {53: 1, 50: 1}     # RANGE raised: 64' puts the FM-1's own keys below 45 Hz
 RES = {5: 112}              # RES: at 127 its filter whistles on one note under every key (KEY 22)
 # the oscillator levels' factor per program: the presets even in loudness (tests/s1v_test.c prints each one's)
-LEVEL = {27: 0.927, 18: 0.551, 4: 2.579, 28: 2.009, 7: 0.966, 2: 0.560, 20: 0.676, 21: 0.782, 13: 0.415, 53: 2.270, 50: 1.971, 6: 0.966, 19: 2.058, 60: 0.753, 5: 0.213, 17: 0.947, 31: 1.391, 8: 1.159, 51: 0.831, 40: 0.328}
+LEVEL = {27: 0.927, 18: 0.551, 4: 2.579, 28: 2.009, 7: 0.966, 2: 0.560, 20: 0.676, 21: 0.782, 13: 0.415, 53: 2.270, 50: 1.971, 6: 0.966, 19: 2.058, 60: 0.753, 5: 0.213, 17: 0.947, 31: 1.391, 8: 1.159, 51: 0.831, 40: 0.328,
+         29: 0.753, 45: 0.821, 52: 0.186, 56: 1.464, 58: 0.423, 61: 0.763, 62: 0.925, 22: 0.392, 33: 0.707, 26: 0.754,
+         49: 0.420, 54: 2.311, 10: 0.793, 12: 1.154, 15: 0.605, 63: 0.910, 34: 0.512, 55: 1.110}
 FS, CTL = 44100, 16
 REL_MAX = 118           # a voice ends within 12 s of its note-off (tests/regress.c FREE_CAP_S)
 CUT_ST = 127 / (12 * math.log2(16000 / 30))     # CUT's steps a semitone
@@ -106,7 +113,7 @@ def main(src_dir, out_path):
             hz = lfo_hz[p["LFO_RATE"]] / 100 * (2.75 if p["LFO_MODE"] else 1)
         sign = -1 if p["LFO_WAVE"] == 1 else 1
         lfo = [clip(127 * math.log(max(hz, 0.05) / 0.05) / math.log(800), 0, 127),
-               {0: 2, 1: 2, 2: 1, 3: 3, 4: 4}[p["LFO_WAVE"]],
+               {0: 2, 1: 2, 2: 1, 3: 3, 4: 4, 5: 4}[p["LFO_WAVE"]],
                sign * clip(pitch[p["LFO_PITCH"]] / 256 / (3 / 16), 0, 63),
                sign * clip((p["FLFO_AMT"] * 38 + (p["FLFO_AMT"] ** 2 * 70 >> 7)) / 256 * CUT_ST / 2, 0, 63),
                half if src_pw == 2 and not (p["DRAW_SW"] or not p["PULSE_LVL"]) else 0,

@@ -12,7 +12,8 @@
  * 8. the borrowed ids: every one has its own descriptor on S1VAV, the defaults are a plain square; off S1VAV they are the
  *    other engines' (param_desc_of), MULT OVTN COMB alone record as motion.
  * 9. determinism: the same state renders the same samples again (every preset).
- * 10. level: every preset within 3 dB of the presets' median on the ACID phrase, that within 3 dB of DCO's.
+ * 10. level: every preset within 3 dB of the presets' median on the ACID phrase (a pad whose attack is over 1 s: from its
+ *    end), that within 3 dB of DCO's.
  * 11. cost: host instructions per sample and voice, every preset and the heaviest corner; fails above S1V_COST_MAX.
  * 12. demos into DEMODIR: every preset playing its suggested pattern. */
 #define main hostsim_main
@@ -473,24 +474,30 @@ static void determinism(void)
 }
 
 /* --------------------------------------------------------------- level --- */
-static double phrase_db(uint32_t e, uint32_t pi)         /* a held chord's notes one after the other, dry, LEVEL 80 */
+/* a held chord's notes one after the other, dry, LEVEL 80, 3/8 s each. A pad whose attack takes longer than a second
+ * (S1VAV: ATK > 96, F_TIME: 10^(ATK / 31.75) ms; GLASS PAD ..) is held through its attack as well and measured from
+ * its end: 3/8 s of it would be its rise alone */
+static double phrase_db(uint32_t e, uint32_t pi)
 {
     static const uint8_t N[8] = {48, 60, 55, 63, 67, 51, 72, 58};
     static int32_t o[2 * CTL];
-    uint32_t s, i, j, n = 0;
+    uint32_t s, i, j, a = 0, n = 0;
     double sum = 0;
     fresh(0);
     host_preset(&trk[0], e, pi);
     trk[0].p[P_DIST] = trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
     trk[0].p[P_LEVEL] = 80;
+    if (e == ENGI_S1V && trk[0].p[P_ATK] > 96)
+        a = (uint32_t)(FS / 1000.0 * pow(10, trk[0].p[P_ATK] / 31.75)) / CTL * CTL;
     for (s = 0; s < 8u; s++) {
         trk_note_on(&trk[0], N[s], 100);
-        for (i = 0; i < FS / 2u; i += CTL) {
-            if (i / CTL == FS * 3u / 8u / CTL)
+        for (i = 0; i < a + FS / 2u; i += CTL) {
+            if (i / CTL == (a + FS * 3u / 8u) / CTL)
                 trk_note_off(&trk[0], N[s]);
             mix_block(o, CTL);
-            for (j = 0; j < 2u * CTL; j++, n++)
-                sum += (double)o[j] * o[j];
+            if (i >= a)
+                for (j = 0; j < 2u * CTL; j++, n++)
+                    sum += (double)o[j] * o[j];
         }
     }
     return 10 * log10(sum / n + 1e-9);

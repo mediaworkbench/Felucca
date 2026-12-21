@@ -43,8 +43,9 @@ static const char *const PRESET_CAT[NENGINES] = {
     "PLBKKPPLPUUPUFLKPPUP"       /* 14 DCO: the first 20 (STRINGS .. ETHEREAL), then 50 more (BRASS SWEL ..    */
     "LLLLLLLLLLLLLLLPPPPPPKKKKKKKKKKKKKKBBBUUUUUUUUUUUU",   /* GLASSY WAH): as tools/fm106_presets.py prints it */
     "BBBBBBBL",                  /* 15 303: ACID, CLASSIC, SQUELCH, SQR BASS, RUBBER, DIST ACID, DEEP, SCREAM */
-    "KKKKKBBBBBBUUULPPPPP",      /* 16 S1VAV: COPPER .. DUSK KEYS, SAW DRIFT .. BUZZ BASS, SPLINTER .. DROP PLUCK, SINGING,
-                                  * WARM BED .. SMOKE PAD (as tools/s1vave_presets.py prints it) */
+    "KKKKKBBBBBBUUULPPPPPPPPPPPPPKKKKKKKKUU",    /* 16 S1VAV: COPPER .. DUSK KEYS, SAW DRIFT .. BUZZ BASS, SPLINTER ..
+                                  * DROP PLUCK, SINGING, WARM BED .. SMOKE PAD; 18 more: BRIGHT BED .. BOW SWELL, PULSE EP
+                                  * .. THIN KEYS, PWM PLUCK, CHIME (as tools/s1vave_presets.py prints it) */
     "KKKKKKKKBBBBPPPPPPPPPPPPPPLLLLUU",   /* 17 P600: SYNTH PNO .. CHIFF ORGN, ATK BASS .. DBL BASS, POLY GLIDE .. VOX
                                   * HUMANA and the strings, HORNS .. SAD BRASS, SOFT STAB HARMONICS (tools/p600_presets.py) */
 };
