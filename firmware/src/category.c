@@ -22,7 +22,12 @@ static const char *const PRESET_CAT[NENGINES] = {
     "LPBPBKLBULLP",              /* 0 ANALOG: SAW LEAD, SOFT PAD, SQR BASS, PWM STR, ACID, SINE KEY, RAVE, SUB BASS,
                                   * PLUCK, BRASS, WIND, STRINGS */
     "",                          /* 1 DIGITAL (retired) */
+#if FELUCCA_PHASEX
+    "LKPLUUKUPPPPLLLBB",         /* 2 PHASE: BRASS, ORGAN, STRING, RESO, BELL, WIRE; this fork's SOFT KEYS, PD BELL, PD PAD ..
+                                  * RESO SWEEP, PD LEAD SYN BRASS RESO TRI, RESO BASS PD BASS (phase_more.c) */
+#else
     "LKPLUU",                    /* 2 PHASE: BRASS, ORGAN, STRING, RESO, BELL, WIRE */
+#endif
     "LBLLL",                     /* 3 LOFI: PULSE LD, WAVE BASS, ARP 8BIT, WAVE LEAD, STEP LEAD */
     "KKLL",                      /* 4 SAMPLE: PIANO, (PIANO: the retired TRANH's alias), FLUTE, SAX */
     "PLBF",                      /* 5 VOICE: CHOIR AAH, VOX LEAD, WOW BASS, WHISPER */

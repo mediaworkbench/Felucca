@@ -27,6 +27,7 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 
 #include "../engines/src/eng_analog.c"   /* Felucca-Engines (MIT): ANALOG LOFI TRIO WHEEL NOISE */
 #include "../engines/src/eng_phase.c"   /* Felucca-Engines (MIT): PHASE */
+#include "phase_more.c"                 /* this fork: PHASE with 11 more presets (FELUCCA_PHASEX; SLOOP's, after Ravel's) */
 #if FELUCCA_LOFI
 #include "../engines/src/eng_lofi.c"
 #endif
@@ -102,7 +103,7 @@ static const engine_t *const ENGINES[NENGINES] = {
 #else
     &ENG_FM4_GONE,               /* 1: reserved (DIGITAL, retired: its sounds convert to FM6, fm4_convert.c) */
 #endif
-    &ENG_PHASE,                  /* 2 */
+    &ENG_PHASE_PLAYS,            /* 2 (phase_more.c: ENG_PHASE with this fork's presets after its six) */
 #if FELUCCA_LOFI
     &ENG_LOFI,                   /* 3 (ENGI_LOFI) */
 #else

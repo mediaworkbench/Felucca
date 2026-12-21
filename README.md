@@ -80,6 +80,11 @@ On top of upstream Felucca 1.8.5 (the version string is upstream's, 1.8.5); buil
   leads (BRASS 2, SYNC LEAD, FLUTE, SAW LEAD), basses (SOLID BASS, SAW BASS, SLAP BASS, SUB BASS, 808 SUB, REESE) and
   struck and plucked sounds (MARIMBA 2, HARP, KALIMBA, KOTO, BELLS, TUBULAR, STEEL DRUM). SLOT names them F9..F32 and
   puts them after the voice bank (values 41..64), so OWN and B1..B32 keep their numbers in projects, presets and motion.
+- **11 more PHASE sounds.** PHASE's presets go on after WIRE: [SLOOP](https://github.com/isod89/sloop-fm1)'s five
+  (isod89, GPL-3.0; SOFT KEYS, PD PAD, PD LEAD, RESO TRI, RESO BASS) and six after the phase distortion tones of
+  [Ravel](https://github.com/De-Pattern/Ravel_FM1) (GPL-3.0), set up on PHASE's controls: PD BELL, FOAM PAD, SOFT STRNG,
+  RESO SWEEP, SYN BRASS, PD BASS. Keys, pads and synths first; levels within the six's. PHASE itself (Felucca-Engines)
+  is unchanged: the fork plays the same engine with the longer list (`src/phase_more.c`, `FELUCCA_PHASEX`).
 
 - **Fewer engines, more room.** SAMPLE (4), SLICE (13), LOFI (3) and VOICE (5) and the built-in sample sets (PIANO,
   FLUTE, SAX, SLICE's BREAK) are left out of the build by default (`FELUCCA_SAMPLE`, `FELUCCA_SLICE`, `FELUCCA_LOFI`,

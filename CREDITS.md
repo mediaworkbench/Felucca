@@ -16,6 +16,8 @@ thanks the work below; each keeps its own licence (see [LICENSE](LICENSE), [LICE
 - FM6 engine: msfa from [Dexed](https://github.com/asb2m10/dexed) by Google Inc. and Pascal Gauthier ([Apache-2.0](LICENSES/Apache-2.0-msfa.txt))
 - FM6's factory patches F9..F32: 16 from [Melodee](https://github.com/keremimo/melodee) by Kerem Kilic (Ellic Studio) and 8 from
   [sloopDX](https://github.com/zvenson/dxsloop) by Sven Trogus ([zvenson](https://github.com/zvenson)), the patches they made for their firmwares (GPL-3.0)
+- PHASE's presets SOFT KEYS, PD PAD, PD LEAD, RESO TRI, RESO BASS: [SLOOP](https://github.com/isod89/sloop-fm1)'s by [isod89](https://github.com/isod89) (GPL-3.0);
+  PD BELL, FOAM PAD, SOFT STRNG, RESO SWEEP, SYN BRASS, PD BASS after the tones of [Ravel](https://github.com/De-Pattern/Ravel_FM1) by [De-Pattern](https://github.com/De-Pattern) (GPL-3.0)
 - DCO engine and the BBD chorus (CHORUS TYPE I, II, I+II): the Juno-106 models of [Ultramaster KR-106](https://github.com/kayrockscreenprinting/ultramaster_kr106) by Kayrock Screenprinting,
   through [fm-106](https://github.com/PatttF/fm-106) by [PatttF](https://github.com/PatttF), their fixed-point port to the FM-1 (both GPL-3.0); its presets are Juno-106 factory patches as they carry them
 - 303 engine and TB-3PO: [Open303](https://github.com/RobinSchmidt/Open303) by Robin Schmidt ([MIT](LICENSES/MIT-Open303.txt)), with the

@@ -87,6 +87,10 @@ static int16_t tb3_tw[NTRK];     /* TWIST (tb3po.c tb3_twist): each 303 track's 
                                   * felucca_dbrain.h, tools/gen_dbrain.py); 0: no such pages */
 #endif
 #define DBRAIN_ON FELUCCA_DBRAIN
+#ifndef FELUCCA_PHASEX
+#define FELUCCA_PHASEX 1         /* PHASE's 11 more presets (phase_more.c: SLOOP's 5, 6 after Ravel's CZ tones), after its six;
+                                  * 0: Felucca-Engines' six only */
+#endif
 #ifndef FELUCCA_DKITS
 #define FELUCCA_DKITS 1          /* the DRUM engine's kits 808 .. JAZZ (KIT 12 .., eng_drum.c DK_SYN): SLOOP's synthesised kits
                                   * and their voice (drum_synth.c; build/gen felucca_drumkits.h, tools/gen_drumkits.py),
