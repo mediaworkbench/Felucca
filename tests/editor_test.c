@@ -921,6 +921,7 @@ static uint32_t menu_set(uint32_t id, int32_t v)            /* -> rc; host_wire[
     return n == 10u && host_wire[4] == ED_MENU_SET ? host_wire[5] : 99u;
 }
 #define TCH_NAMES "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,OMNI,OFF"
+#define SU (PREF_SEL_UP >> 24)                           /* (this fork: SELECT one of upstream's, bit 4 of fork_prefs) */
 static int menu_protocol(void)
 {
     static const char *const WANT[35][2] = {
@@ -934,13 +935,13 @@ static int menu_protocol(void)
         {"MIDI IN", "CH1-4,SEL,CH5-8,CH9-12,CH13-16,TRACK,OFF"}, {"TUNE", 0},   /* (1.2: the project's ROUT and TUNE; TUNE a number) */
         {"HOME", "SCOPE,TRACKS,LEVELS"},                                                       /* (1.3; 1.5: LEVELS) */
         {"HELP", "OFF,ON"},                                                                          /* (1.5) */
-        {"SELECT", "BPM,PAGE,MODW,VEL"},                                                             /* (1.5.5; 1.5.6 MODW VEL) */
+        {"SELECT", "BPM,PAGE,MODW,VEL,ENGINE"},                                                      /* (1.5.5; 1.5.6 MODW VEL; this fork ENGINE) */
         {"T1 CHANNEL", TCH_NAMES}, {"T2 CHANNEL", TCH_NAMES}, {"T3 CHANNEL", TCH_NAMES}, {"T4 CHANNEL", TCH_NAMES},   /* (1.5.5) */
         {"AUTO SELECT", "OFF,ON"}, {"SCREEN WAKE", "+MIDI,PANEL"},                                   /* (1.5.5) */
         {"2ND CORE", "OFF,ON (BETA)"},                                                            /* (1.6.1; OFF the default) */
         {"SPEAKER", "OFF,AUTO,ON"},                                                               /* (this fork, id 96; ON the default) */
         {"BLUETOOTH", "OFF,ON"}};                                                                 /* (this fork, id 97, FELUCCA_BLE; OFF the default) */
-    static const int32_t DEF[35] = {-1, 0, 0, 0, 2, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 0, 0, 2, 0};   /* (COLOR: the default palette) */
+    static const int32_t DEF[35] = {-1, 0, 0, 0, 2, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 1, 2, 3, 0, 0, 0, 2, 0};   /* (COLOR: the default palette; this fork: SELECT ENGINE) */
     static const uint8_t TAB[35] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 4, 2, 2, 2, 4, 1, 0, 0, 1, 1, 3, 2, 0, 4, 1, 3, 3, 3, 3, 3,
                                     FELUCCA_BLE ? 2 : 3, 4, 2, 3};   /* DISPLAY CONTROL AUDIO MIDI SYSTEM (1.2); SCREEN WAKE in AUDIO
                                                                        * beside BLUETOOTH (MIDI's 8th row) */
@@ -1030,7 +1031,8 @@ static int menu_protocol(void)
                                                          * project's, rc 0: in the music, no settings record) */
     ok &= menu_set(23, 1) == 3 && ui_home_view == HV_TRACKS && ui_prefs2 == 7u && ui_scr == 1u;   /* (1.3: its own byte) */
     ok &= menu_set(24, 1) == 3 && ui_prefs2 == 15u && help_on();                                  /* (1.5: HELP, bit 3) */
-    ok &= menu_set(25, 1) == 3 && ui_prefs2 == 31u;                                               /* (1.5.5: SELECT, bit 4) */
+    ok &= menu_set(25, 1) == 3 && ui_prefs2 == 31u &&                                             /* (1.5.5: SELECT, bit 4; */
+          fork_prefs == SU;                                                                        /* this fork: bit 4 of its byte) */
     ok &= menu_set(26, 9) == 0 && mch_get(0) == 9u && song.mch[0] == 9u && menu_set(27, MCH_OMNI) == 0 &&   /* (1.5.5: */
           mch_get(1) == MCH_OMNI && menu_set(28, MCH_OFF) == 0 && mch_get(2) == MCH_OFF && menu_set(29, 0) == 0 &&   /* the */
           mch_get(3) == 0u && song.mch[3] == 13u;           /* project's T1..T4 CHANNEL, rc 0, as MIDI IN) */
@@ -1044,17 +1046,18 @@ static int menu_protocol(void)
 #else
     ok &= menu_set(32, 1) == 1 && ui_prefs2 == 0x3Fu;   /* (no 2ND CORE in a FELUCCA_CPU2=0 build: an unknown id, nothing set) */
 #endif
-    ok &= fork_prefs == 0u && fx_spk_mode == 0u &&       /* (this fork: SPEAKER, stored 2 - value in its own byte) */
-          menu_set(96, 0) == 3 && fork_prefs == 2u && fx_spk_mode == 2u && menu_set(96, 1) == 3 && fork_prefs == 1u &&
-          fx_spk_mode == 1u && menu_set(96, 9) == 3 && ed_rv(host_wire + 7) == 2 && fork_prefs == 0u &&   /* (clamped: ON) */
-          menu_set(96, 1) == 3 && favorites.ext[0][31] == 1u && ui_prefs2 == (FELUCCA_CPU2 ? 0xBFu : 0x3Fu);
+    ok &= fork_prefs == SU && fx_spk_mode == 0u &&       /* (this fork: SPEAKER, stored 2 - value in its own byte) */
+          menu_set(96, 0) == 3 && fork_prefs == (2u | SU) && fx_spk_mode == 2u && menu_set(96, 1) == 3 &&
+          fork_prefs == (1u | SU) && fx_spk_mode == 1u && menu_set(96, 9) == 3 && ed_rv(host_wire + 7) == 2 &&
+          fork_prefs == SU && menu_set(96, 1) == 3 && favorites.ext[0][31] == (1u | SU) &&   /* (clamped: ON) */
+          ui_prefs2 == (FELUCCA_CPU2 ? 0xBFu : 0x3Fu);
     fork_prefs = 0xFFu;                                  /* (stored 3, a later firmware's bits: reads ON, the bits kept) */
     ok &= menu_get(MI_SPEAKER) == 2u && menu_set(96, 1) == 3 && fork_prefs == 0xFDu && menu_set(96, 2) == 3 &&
           fork_prefs == 0xFCu && menu_set(96, 1) == 3 && fork_prefs == 0xFDu;
-    fork_prefs = 1u;
+    fork_prefs = 1u | SU;
 #if FELUCCA_BLE
-    ok &= menu_set(97, 1) == 3 && ble_set_n == 1 && ble_set_v == 1 && fork_prefs == (1u | PREF_BLE_ON >> 24) &&   /* (this */
-          menu_set(97, 0) == 3 && ble_set_n == 2 && ble_set_v == 0 && fork_prefs == 1u &&   /* fork: BLUETOOTH, bit 3 of */
+    ok &= menu_set(97, 1) == 3 && ble_set_n == 1 && ble_set_v == 1 && fork_prefs == (1u | SU | PREF_BLE_ON >> 24) &&   /* (this */
+          menu_set(97, 0) == 3 && ble_set_n == 2 && ble_set_v == 0 && fork_prefs == (1u | SU) &&   /* fork: BLUETOOTH, bit 3 of */
           menu_set(97, 5) == 3 && ed_rv(host_wire + 7) == 1 && ble_set_v == 1;              /* its byte; the radio at once) */
 #endif
     for (i = 0; i < MENU_N; i++) {                         /* MENU_DESC reads them back */

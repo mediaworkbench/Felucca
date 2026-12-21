@@ -351,8 +351,9 @@ static int select_play(void)
     int16_t b0;
     uint32_t mo, pk;
     ui_power_on();
-    ok = menu_n(MI_SELECT) == 4u && str_eq(menu_vname(MI_SELECT, 0), "BPM") && str_eq(menu_vname(MI_SELECT, 1), "PAGE") &&
-         str_eq(menu_vname(MI_SELECT, 2), "MODW") && str_eq(menu_vname(MI_SELECT, 3), "VEL") && menu_get(MI_SELECT) == 0u;
+    ok = menu_n(MI_SELECT) == 5u && str_eq(menu_vname(MI_SELECT, 0), "BPM") && str_eq(menu_vname(MI_SELECT, 1), "PAGE") &&
+         str_eq(menu_vname(MI_SELECT, 2), "MODW") && str_eq(menu_vname(MI_SELECT, 3), "VEL") &&
+         str_eq(menu_vname(MI_SELECT, 4), "ENGINE") && menu_get(MI_SELECT) == SEL_ENG;   /* (this fork: ENGINE, the default) */
     menu_put(MI_SELECT, 1);
     ok &= ui_prefs2 == 0x10u && sel_mode() == SEL_PAGE;     /* (PAGE: 1.5.5's bit) */
     menu_put(MI_SELECT, 2);
@@ -368,7 +369,7 @@ static int select_play(void)
         p.favorites.factory[15][24] = 0;
         ok &= settings_import(&p, (int)sizeof p) == 1 && menu_get(MI_SELECT) == 0u;
     }
-    bad += check("SELECT (#84): BPM PAGE MODW VEL; PAGE bit 4 as 1.5.5, MODW / VEL bit 6 too; saved, older settings BPM", ok);
+    bad += check("SELECT (#84): BPM PAGE MODW VEL (this fork: + ENGINE, the default); PAGE bit 4 as 1.5.5, MODW / VEL bit 6 too; saved, upstream's bits clear: BPM", ok);
 
     menu_put(MI_SELECT, SEL_MODW);
     go_home(); frame();

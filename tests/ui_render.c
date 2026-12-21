@@ -2068,6 +2068,7 @@ static void roll_frames(const char *dir)
         memset(bimg, 90, sizeof bimg);
         memset(cimg, 90, sizeof cimg);
         state(); song.playing = 0; pal(p);
+        fork_prefs |= (uint8_t)(PREF_SEL_UP >> 24);  /* (this fork: SELECT ENGINE by default; the tempo's roll: BPM) */
         song.g[G_BPM] = 129; song.g[G_TUNE] = 19;
         go_title("CLOCK"); page_over = &ROLL_PG;
         snprintf(name, sizeof name, "%s/roll", UI_PALETTES[p].name);

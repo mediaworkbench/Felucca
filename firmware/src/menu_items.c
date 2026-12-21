@@ -219,8 +219,9 @@ static const menu_flag_t *menu_flag(uint32_t row)
 #define LEDS_ROWS (LEDS_COUNT + 2u)
 static const char *const LEDS_ROW_N[LEDS_ROWS] = {"OFF", "DIM LO", "DIM HI", "INV", "INV LO", "INV HI"};
 
-/* MENU > CONTROL > SELECT (ui.c sel_mode): BPM, PAGE (1.5.5, #188), MODW, VEL (1.5.6, #84), append-only */
-static const char *const SELECT_N[SEL_N] = {"BPM", "PAGE", "MODW", "VEL"};
+/* MENU > CONTROL > SELECT (ui.c sel_mode): BPM, PAGE (1.5.5, #188), MODW, VEL (1.5.6, #84), this fork's ENGINE (its
+ * default), append-only */
+static const char *const SELECT_N[SEL_N] = {"BPM", "PAGE", "MODW", "VEL", "ENGINE"};
 
 /* a row's value as 0..menu_n(row) - 1 in the order the menu steps it (LEDS: OFF DIM LO DIM HI INV INV LO INV HI) */
 static uint32_t menu_n(uint32_t row)
@@ -347,8 +348,14 @@ static void menu_put(uint32_t row, uint32_t v)
         ui_home_view = (uint8_t)(v < HV_COUNT ? v : HV_SCOPE);
         ui.force = 1;
         break;
-    case MI_SELECT:                                    /* (1.5.5 PAGE bit 4; 1.5.6 MODW VEL bit 6 too: ui.c sel_mode) */
-        ui_prefs2 = (uint8_t)((ui_prefs2 & ~((PREF_SEL_PAGE | PREF_SEL_HI) >> 16)) | (v & 1u) << 4 | (v & 2u) << 5);
+    case MI_SELECT:                                    /* (1.5.5 PAGE bit 4; 1.5.6 MODW VEL bit 6 too: ui.c sel_mode; this
+                                                        * fork: ENGINE, PREF_SEL_UP clear and upstream's bits too: BPM there) */
+        ui_prefs2 = (uint8_t)(ui_prefs2 & ~((PREF_SEL_PAGE | PREF_SEL_HI) >> 16));
+        fork_prefs = (uint8_t)(fork_prefs & ~(PREF_SEL_UP >> 24));
+        if (v < SEL_ENG) {
+            ui_prefs2 = (uint8_t)(ui_prefs2 | (v & 1u) << 4 | (v & 2u) << 5);
+            fork_prefs = (uint8_t)(fork_prefs | PREF_SEL_UP >> 24);
+        }
         break;
     case MI_LEDS:                                      /* (INV LO / INV HI: INV and its level, ui.c ui_leds_inv) */
         settings_leds = LEDS_MENU[v < LEDS_COUNT ? v : LEDS_COUNT - 1u];

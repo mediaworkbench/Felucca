@@ -93,17 +93,26 @@ static uint32_t up_gen;                      /* bumped on every user bank change
  * older setting = the defaults (append-only, as ui_prefs). Bits 0-1: MENU > AUDIO > SPEAKER, 0 ON, 1 AUTO, 2 OFF (3
  * unknown: ON; menu_items.c spk_get, fx.c fx_spk_mode). Bit 2: MENU > CONTROL > KNOB ACCEL OFF (ON is this fork's
  * default, as SLOOP's: 0 in every older setting, whatever upstream's own bit, 4 of ui_prefs, says). Bit 3: MENU > MIDI >
- * BLUETOOTH ON (FELUCCA_BLE builds, midi_ble.c; 0 = OFF, the default). Bits 4-7 free */
+ * BLUETOOTH ON (FELUCCA_BLE builds, midi_ble.c; 0 = OFF, the default). Bit 4: SELECT is upstream's value (PREF_SEL_UP:
+ * ui_prefs2's bits say which); 0 = ENGINE, this fork's default (sel_mode). Bits 5-7 free */
 #define fork_prefs (favorites.ext[0][31])
 #define PREF_FORK 0xFF000000u                  /* (menu_items.c MENU_FLAGS: a bit of fork_prefs, << 24) */
 #define PREF_ACCEL_OFF (0x04u << 24)
 #define ACCEL_OFF (PREF_ACCEL_OFF >> 24)       /* .. in fork_prefs */
 #define PREF_BLE_ON (0x08u << 24)              /* MENU > MIDI > BLUETOOTH ON (FELUCCA_BLE: midi_ble.c, main.c) */
+#define PREF_SEL_UP (0x10u << 24)              /* MENU > CONTROL > SELECT is one of upstream's (clear: ENGINE) */
 /* MENU > CONTROL > SELECT: 0 BPM, 1 PAGE (1.5.5, #188), 2 MODW, 3 VEL (1.5.6, #84: ui_input.c sel_play), bit 4 and bit 6 of
  * ui_prefs2 (0 in every older setting = BPM; 1.5.5's PAGE keeps its bit; firmware before 1.5.6 reads MODW as BPM and
- * VEL as PAGE (its bit 4), before 1.5.5 both as BPM) */
-enum { SEL_BPM, SEL_PAGE, SEL_MODW, SEL_VEL, SEL_N };
-static uint32_t sel_mode(void) { return ((ui_prefs2 >> 4) & 1u) | ((ui_prefs2 >> 5) & 2u); }
+ * VEL as PAGE (its bit 4), before 1.5.5 both as BPM). This fork: 4 ENGINE, SELECT jumps the sound to the next / previous
+ * engine (preset_eng_jump), the default: fork_prefs' PREF_SEL_UP clear (every older setting), ui_prefs2's bits clear
+ * with it (upstream reads BPM) */
+enum { SEL_BPM, SEL_PAGE, SEL_MODW, SEL_VEL, SEL_ENG, SEL_N };
+static uint32_t sel_mode(void)
+{
+    if (!(fork_prefs & (PREF_SEL_UP >> 24)))
+        return SEL_ENG;
+    return ((ui_prefs2 >> 4) & 1u) | ((ui_prefs2 >> 5) & 2u);
+}
 /* 1.3 (Discussions #112, #134): MENU > DISPLAY > HOME, what the HOME page shows under its four cards: 0 SCOPE (the
  * oscilloscope, as before), 1 TRACKS (the four tracks as rows: ui_graph.c draw_home_tracks), 2 LEVELS (1.5, #134: the
  * rows of TRACKS, and KNOB 1..4 the LEVEL of T1..T4 in place of the engine's four: home_param). A byte of its own no
@@ -1774,9 +1783,8 @@ static void preset_hinted(void)                     /* after a sound load: SAVE 
     ui.force = 1;
 }
 
-static void preset_go(uint32_t n)                    /* load list index n into the selected track (the sound only) */
+static void sound_load(uint32_t e, uint32_t k)      /* list entry e, k (preset_all_at) into the selected track */
 {
-    uint32_t k, e = preset_at(n, &k);
     if (e == NENGINES) {
         up_load(k);
     } else {
@@ -1785,6 +1793,12 @@ static void preset_go(uint32_t n)                    /* load list index n into t
         apply_preset(k);
     }
     preset_hinted();
+}
+
+static void preset_go(uint32_t n)                    /* load list index n into the selected track (the sound only) */
+{
+    uint32_t k, e = preset_at(n, &k);
+    sound_load(e, k);
 }
 
 /* the EDIT layer's KNOB 2 (ui_layer.c): the selected track's engine only: its factory presets, then the used user presets
@@ -1826,12 +1840,77 @@ static void eng_list_step(int32_t direction)         /* the next / previous soun
     preset_hinted();
 }
 
-static void preset_step(int32_t direction)
+static int32_t accel(uint32_t role, int32_t s, int32_t range);   /* (ui_input.c) */
+
+static void list_empty_say(void) { ui_message(list_mode() == 1u ? "NO FAVORITES" : "NO SOUNDS IN LIST"); }
+
+/* this fork: s sounds on (a turn's detents), accelerated by role's turn speed (ui_input.c accel, a role < NE; NE:
+ * as it comes), and one load where it lands: a fast turn skips sounds instead of loading each (KNOB ACCEL OFF and a
+ * list of 16 or fewer: one a detent). Up to now one sound a turn event, whatever its detents */
+static void preset_step(int32_t s, uint32_t role)
 {
     uint32_t total, cur = preset_pos(&total);
-    if (!total) { ui_message(list_mode() == 1u ? "NO FAVORITES" : "NO SOUNDS IN LIST"); return; }
-    preset_go(cur >= total ? (direction > 0 ? 0 : total - 1) :
-              (cur + (direction > 0 ? 1u : total - 1u)) % total);
+    int32_t n;
+    if (!total) { list_empty_say(); return; }
+    if (cur >= total) {                              /* (the sound playing is not in the list: its ends) */
+        preset_go(s > 0 ? 0 : total - 1);
+        return;
+    }
+    if (role < NE)
+        s = accel(role, s, (int32_t)total);
+    n = ((int32_t)cur + s) % (int32_t)total;
+    preset_go((uint32_t)(n < 0 ? n + (int32_t)total : n));
+}
+
+/* this fork: MENU > CONTROL > SELECT ENGINE (ui.c sel_mode, its default) and PRESETS > KNOB 2: the list (PRESETS > LIST
+ * honoured) in groups, each engine's presets in ENGINE_ORDER then the user presets as one more group (NENG_SHOWN);
+ * group g's first sound in the list -> its engine (NENGINES: user preset *k), NENGINES + 1 none */
+#define EG_NONE (NENGINES + 1u)
+static uint32_t group_first(uint32_t g, uint32_t *k)
+{
+    uint32_t i, e;
+    const engine_t *en;
+    if (g >= NENG_SHOWN) {
+        for (i = 0; i < up_count(); i++)
+            if (list_keep(NENGINES, *k = up_nth(i)))
+                return NENGINES;
+        return EG_NONE;
+    }
+    en = ENGINES[e = eng_vis(g)];
+    for (i = 0; i < en->npresets; i++)
+        if (preset_orig(en, i) == i && list_keep(e, i)) {
+            *k = i;
+            return e;
+        }
+    return EG_NONE;
+}
+
+/* s groups on (left: back), wrapping; the first sound of the group it lands on, one load. A group with nothing in the
+ * list is skipped; the current one comes last, so a list with sounds in this group only lands on its first */
+static void preset_eng_jump(int32_t s)
+{
+    const uint32_t G = NENG_SHOWN + 1u;
+    uint32_t u = user_of(TSEL), g = u < UP_SLOTS ? NENG_SHOWN : eng_rank(TSEL->eng_req), e = EG_NONE, k = 0, i, n;
+    const engine_t *en;
+    for (n = (uint32_t)(s > 0 ? s : -s); n; n--) {
+        for (i = 1; i <= G; i++) {
+            uint32_t h = (g + (s > 0 ? i : G - i)) % G;      /* (left: g - i, i <= G) */
+            if ((e = group_first(h, &k)) != EG_NONE) {
+                g = h;
+                break;
+            }
+        }
+        if (e == EG_NONE) { list_empty_say(); return; }
+    }
+    en = ENGINES[TSEL->eng_req % NENGINES];
+    if (e == NENGINES ? k == u :
+        u >= UP_SLOTS && e == TSEL->eng_req && en->npresets && k == preset_orig(en, TSEL->preset % en->npresets)) {
+        ui_message("NO OTHER ENGINE");
+        return;
+    }
+    sound_load(e, k);
+    if (e == NENGINES)                                 /* (an engine says its name: select_engine) */
+        ui_message("USER PRESETS");
 }
 
 /* Seven display rows. FAV and a category use a bounded window, not a repeating carousel.

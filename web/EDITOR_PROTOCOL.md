@@ -1289,7 +1289,7 @@ before MIDI IN the first 21, 1.2 the first 23, 1.3 / 1.4 the first 24, 1.5 / 1.5
 | 22 | 22 | TUNE | 1 | -50..50, unit "ct" (1.2: the project's `G_TUNE`, global 3, cents) | 0 | 2 AUDIO |
 | 23 | 23 | HOME | 0 | 0 SCOPE, 1 TRACKS (1.3), 2 LEVELS (1.5; before: max 1) | SCOPE | 0 DISPLAY |
 | 24 | 24 | HELP | 0 | 0 OFF, 1 ON (1.5) | OFF | 4 SYSTEM |
-| 25 | 25 | SELECT | 0 | 0 BPM, 1 PAGE (1.5.5); 1.5.6 (#84): 2 MODW (the selected track's mod wheel, CC1 out), 3 VEL (the keys' velocity) | BPM | 1 CONTROL |
+| 25 | 25 | SELECT | 0 | 0 BPM, 1 PAGE (1.5.5); 1.5.6 (#84): 2 MODW (the selected track's mod wheel, CC1 out), 3 VEL (the keys' velocity); this fork: 4 ENGINE (the next / previous engine's first sound) | ENGINE (this fork; upstream BPM) | 1 CONTROL |
 | 26 | 26 | T1 CHANNEL | 0 | 0..15 "1".."16", 16 OMNI, 17 OFF (1.5.5: the project's, MIDI IN TRACK's) | 1 | 3 MIDI |
 | 27 | 27 | T2 CHANNEL | 0 | as T1 CHANNEL | 2 | 3 MIDI |
 | 28 | 28 | T3 CHANNEL | 0 | as T1 CHANNEL | 3 | 3 MIDI |
@@ -1403,6 +1403,13 @@ sets the tempo (BPM LOCK as it says); PAGE steps the pages of the family shown, 
 back (left), round; HOME, MIXER and CLOCK are one round. With PAGE the tempo is GLO + SELECT, HOME > CLOCK's KNOB 1 and
 GLO's TAP; BPM LOCK does nothing then. A bit of the settings record (MENU's 1.2 flags byte, bit 4; older firmware keeps
 it and ignores it). Applied at once.
+
+This fork: 4 ENGINE, the default (older settings read it too). On HOME and the pages where the PRESETS knob loads
+sounds, a SELECT detent loads the first sound of the next (right) or previous (left) engine in ENGINE_ORDER, round,
+the user presets one more group after the last engine; PRESETS > LIST is honoured (an engine with no sound in the
+list is skipped). PRESETS > KNOB 2 does the same. Elsewhere SELECT does nothing; the tempo is GLO + SELECT, HOME >
+CLOCK's KNOB 1 and GLO's TAP, as with PAGE. Stored in the fork's settings byte (`favorites.ext[0][31]`, bit 4 clear;
+BPM..VEL set it), with the flags byte's two bits clear, so upstream firmware reads BPM.
 
 **USB SERIAL (id 11).** The menu applies it when it closes; a MENU_SET applies it about 200 ms after its reply
 (`usb_serial_apply`), so the reply leaves first (if the device shows the MENU at that moment: when it closes).

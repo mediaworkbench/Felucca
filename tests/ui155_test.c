@@ -129,14 +129,16 @@ static int select_page(void)
     uint32_t i;
     ui_power_on();
     memcpy(before, favorites.factory[15], 32);
-    ok = menu_get(MI_SELECT) == 0u && str_eq(MI_NAME[MI_SELECT], "SELECT") && MI_TAB[MI_SELECT] == MTAB_CONTROL &&
+    ok = menu_get(MI_SELECT) == SEL_ENG && str_eq(MI_NAME[MI_SELECT], "SELECT") && MI_TAB[MI_SELECT] == MTAB_CONTROL &&
          MI_SELECT < MI_VALUES && str_eq(menu_vname(MI_SELECT, 0), "BPM") && str_eq(menu_vname(MI_SELECT, 1), "PAGE") &&
          mtab_rows(MTAB_CONTROL) <= MTAB_ROWS;
+    menu_put(MI_SELECT, 0);                             /* (this fork: ENGINE by default; BPM as upstream's) */
+    ok &= menu_get(MI_SELECT) == 0u && favorites.factory[15][24] == before[24];
     go_title("ENV"); frame();
     b0 = song.g[G_BPM];
     turn(EN_SELECT, 2);
     ok &= song.g[G_BPM] == b0 + 2 && title_is("ENV");
-    bad += check("SELECT (#188): MENU > CONTROL > SELECT, BPM by default: SELECT sets the tempo as before", ok);
+    bad += check("SELECT (#188): MENU > CONTROL > SELECT, BPM (this fork: ENGINE by default): SELECT sets the tempo as before", ok);
 
     menu_put(MI_SELECT, 1);
     ok = menu_get(MI_SELECT) == 1u && favorites.factory[15][24] == (uint8_t)(before[24] | 0x10u);

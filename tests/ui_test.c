@@ -2144,6 +2144,10 @@ static int test_mono_screens(void)
  * change mid-roll retargets; a fast turn, another shape, a page / track / palette change and ui.force snap. */
 static uint16_t roll_shot[240 * 240];
 static const page_t ROLL_PG = {"CLOCK", FAM_TRK, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_CLOCK, G_TUNE}};
+/* this fork: SELECT is ENGINE by default (ui.c sel_mode; ui_power_on clears the favorites record, fork_prefs with it):
+ * the tests of SELECT as the tempo set BPM first */
+static void sel_bpm(void) { fork_prefs |= (uint8_t)(PREF_SEL_UP >> 24); }
+
 static void roll_settle(void)                     /* CLOCK + TUNE, nothing rolling, no knob hot */
 {
     uint32_t k;
@@ -2246,7 +2250,7 @@ static int test_roll(void)
 
     /* BPM 120 -> 121 (SELECT): the header rolls, the digits 1 and 2 stay; the BPM card too (no unit:
      * the label says BPM: set in M, it rolls like any number) */
-    ui_power_on(); roll_settle();
+    ui_power_on(); sel_bpm(); roll_settle();
     turn(EN_SELECT, 1);
     ok = song.g[G_BPM] == 121 && str_eq(ui.roll[ROLL_BPM].from, "120") && ui.roll[ROLL_BPM].dir == 1 &&
          str_eq(ui.roll[0].from, "120") && ui.roll[0].dir == 1;
@@ -2322,7 +2326,7 @@ static int test_roll(void)
         frame();
         ok &= !ui.roll[3].from[0] && !ui.roll[ROLL_BPM].from[0];
     }
-    ui_power_on(); roll_settle();
+    ui_power_on(); sel_bpm(); roll_settle();
     turn(EN_SELECT, 1);
     ok &= ui.roll[ROLL_BPM].from[0] != 0;
     ui.force = 1; frame();
@@ -2331,7 +2335,7 @@ static int test_roll(void)
     palette_set(UI_GREY_INDEX);
 
     /* MONO: every roll frame is gray */
-    ui_power_on(); roll_settle();
+    ui_power_on(); sel_bpm(); roll_settle();
     ok = 1;
     turn(EN_SELECT, 9);
     turn(EN_K4, -1);
@@ -8313,6 +8317,145 @@ static int test_usb_serial(void)
     return bad;
 }
 
+/* this fork: MENU > CONTROL > SELECT ENGINE (the default, older settings too): SELECT jumps the selected track's sound to
+ * the first of the next / previous engine (PRESETS > LIST honoured), the user presets one more group at the end, where
+ * PRESETS loads sounds; GLO + SELECT the tempo. PRESETS > KNOB 2 the same. The PRESETS knob accelerates (one load) */
+static void enc_raw(uint32_t role, int32_t s) { host_enc[panel.enc[role]] += s * panel.dir[role]; frame(); }
+static int sel_at(uint32_t e, uint32_t k) { return TSEL->eng_req == e && TSEL->preset == k && user_of(TSEL) == UP_SLOTS; }
+static uint32_t first_of(uint32_t e, uint32_t cat)   /* engine e's first shown preset of category cat (CAT_N: any) */
+{
+    const engine_t *en = ENGINES[e];
+    uint32_t k;
+    for (k = 0; k < en->npresets; k++)
+        if (preset_orig(en, k) == k && (cat >= CAT_N || preset_cat(e, k) == cat))
+            return k;
+    return 0xFFu;
+}
+static int test_sel_eng(void)
+{
+    int bad = 0, ok;
+    uint32_t e0, eL, r, k, total, pos, d, cur;
+    int16_t b0;
+    ui_power_on(); frame();
+    e0 = eng_vis(0);
+    eL = eng_vis(NENG_SHOWN - 1u);
+    ok = sel_mode() == SEL_ENG && menu_get(MI_SELECT) == SEL_ENG && str_eq(SELECT_N[SEL_ENG], "ENGINE") && !up_count();
+    select_engine(e0);
+    apply_preset(ENGINES[e0]->npresets > 2u ? 2u : 0u);
+    b0 = song.g[G_BPM];
+    turn(EN_SELECT, 1);
+    ok &= sel_at(eng_vis(1), first_of(eng_vis(1), CAT_N)) && song.g[G_BPM] == b0;
+    turn(EN_SELECT, -1);
+    ok &= sel_at(e0, first_of(e0, CAT_N));
+    turn(EN_SELECT, 3);
+    ok &= sel_at(eng_vis(3), first_of(eng_vis(3), CAT_N));
+    turn(EN_SELECT, -3);
+    turn(EN_SELECT, -1);                                  /* (no user presets: round to the last engine) */
+    ok &= sel_at(eL, first_of(eL, CAT_N));
+    turn(EN_SELECT, 1);
+    ok &= sel_at(e0, first_of(e0, CAT_N)) && song.g[G_BPM] == b0;
+    bad += check("this fork: SELECT ENGINE, the default: a detent the next / previous engine's first sound, round; no tempo", ok);
+
+    up_ui(2, 3);                                          /* (a user preset: slot 3) */
+    select_engine(eL);
+    turn(EN_SELECT, 1);
+    ok = up_count() == 1u && user_of(TSEL) == 3u && msg_is("USER PRESETS");
+    turn(EN_SELECT, 1);
+    ok &= sel_at(e0, first_of(e0, CAT_N));
+    turn(EN_SELECT, -1);
+    ok &= user_of(TSEL) == 3u;
+    turn(EN_SELECT, -1);
+    ok &= sel_at(eL, first_of(eL, CAT_N));
+    up_ui(1, 3);                                          /* (erased) */
+    bad += check("  the user presets: one more group after the last engine, both ways", ok && !up_count());
+
+    list_set(1u + CAT_BASS);                              /* a category: engines without one skipped */
+    select_engine(e0);
+    for (r = 1; r < NENG_SHOWN && first_of(eng_vis(r), CAT_BASS) == 0xFFu; r++)
+        ;
+    turn(EN_SELECT, 1);
+    ok = r < NENG_SHOWN && sel_at(eng_vis(r), first_of(eng_vis(r), CAT_BASS)) && track_cat(TSEL) == CAT_BASS;
+    list_set(1u);                                         /* FAV: none */
+    ui.msg_t = 0;
+    turn(EN_SELECT, 1);
+    ok &= msg_is("NO FAVORITES") && sel_at(eng_vis(r), first_of(eng_vis(r), CAT_BASS));
+    if (ENGINES[e0]->npresets > 5u) {                     /* favourites in one engine only, the sound playing not one */
+        favorite_set(e0, 3, 1); favorite_set(e0, 5, 1);
+        select_engine(e0);
+        turn(EN_SELECT, 1);
+        ok &= sel_at(e0, 3);
+        ui.msg_t = 0;
+        turn(EN_SELECT, -1);
+        ok &= sel_at(e0, 3) && msg_is("NO OTHER ENGINE");
+        favorite_set(e0, 3, 0); favorite_set(e0, 5, 0);
+    }
+    list_set(0);
+    bad += check("  LIST honoured: a category skips the engines without one; FAV empty: NO FAVORITES; one engine's: its first", ok);
+
+    select_engine(e0);
+    go_title("STEP"); frame();
+    turn(EN_SELECT, 1);
+    ok = sel_at(e0, first_of(e0, CAT_N)) && song.g[G_BPM] == b0;  /* (a SEQ page: PRESETS is the cursor there) */
+    go_title("ENV"); frame();
+    turn(EN_SELECT, 1);
+    ok &= sel_at(eng_vis(1), first_of(eng_vis(1), CAT_N));     /* (a sound page: as HOME) */
+    btn_down(B_GLO); frame();
+    turn(EN_SELECT, 3);
+    ok &= song.g[G_BPM] == b0 + 3 && sel_at(eng_vis(1), first_of(eng_vis(1), CAT_N));
+    btn_up(B_GLO); frame();
+    frames(LY_QUIET_MS + 50u);                            /* (#39: a layer let go, its knobs quiet a while; SELECT too) */
+    go_page(GR_BROWSE); frame();
+    turn(EN_K2, 1);
+    ok &= sel_at(eng_vis(2), first_of(eng_vis(2), CAT_N));
+    turn(EN_K2, -2);
+    ok &= sel_at(e0, first_of(e0, CAT_N));
+    bad += check("  not on a SEQ page; a sound page as HOME; GLO + SELECT the tempo; PRESETS > KNOB 2 the same jump", ok);
+
+    menu_put(MI_SELECT, SEL_PAGE);
+    ok = sel_mode() == SEL_PAGE && (fork_prefs & PREF_SEL_UP >> 24) && (ui_prefs2 & PREF_SEL_PAGE >> 16) &&
+         !(ui_prefs2 & PREF_SEL_HI >> 16);
+    menu_put(MI_SELECT, SEL_VEL);
+    ok &= sel_mode() == SEL_VEL && (ui_prefs2 & PREF_SEL_PAGE >> 16) && (ui_prefs2 & PREF_SEL_HI >> 16);
+    go_home(); frame();
+    d = kb_vel;
+    select_engine(e0);
+    turn(EN_SELECT, 1);
+    ok &= kb_vel == d + 1u && sel_at(e0, first_of(e0, CAT_N));    /* (VEL plays, as before) */
+    menu_put(MI_SELECT, SEL_BPM);
+    ok &= sel_mode() == SEL_BPM && (fork_prefs & PREF_SEL_UP >> 24) && !(ui_prefs2 & (PREF_SEL_PAGE | PREF_SEL_HI) >> 16);
+    menu_put(MI_SELECT, SEL_ENG);
+    ok &= sel_mode() == SEL_ENG && !(fork_prefs & PREF_SEL_UP >> 24) && !(ui_prefs2 & (PREF_SEL_PAGE | PREF_SEL_HI) >> 16);
+    turn(EN_SELECT, 1);
+    ok &= kb_vel == d + 1u && sel_at(eng_vis(1), first_of(eng_vis(1), CAT_N));
+    bad += check("  MENU: BPM PAGE MODW VEL set the fork's bit 4 (upstream's bits as before), ENGINE clears all three", ok);
+
+    select_engine(e0);
+    cur = preset_pos(&total);
+    for (k = 0; k < 8u; k++)
+        enc_raw(EN_PRESET, 1);                            /* 8 detents, 16 ms apart: accelerated */
+    pos = preset_pos(&total);
+    ok = total > 16u && pos > cur + 8u && pos < cur + 8u * 8u;
+    ui.enc_t[EN_PRESET] = 0; fm1_ms += 1000u;
+    fork_prefs |= ACCEL_OFF;
+    cur = pos;
+    for (k = 0; k < 8u; k++)
+        enc_raw(EN_PRESET, 1);
+    ok &= preset_pos(&total) == cur + 8u;
+    fork_prefs &= (uint8_t)~ACCEL_OFF;
+    ui.enc_t[EN_PRESET] = 0; fm1_ms += 1000u;
+    preset_go(1);
+    for (k = 0; k < 8u; k++)
+        enc_raw(EN_PRESET, -1);                           /* (back past the start: round to the end) */
+    pos = preset_pos(&total);
+    ok &= pos > total / 2u && pos < total;
+    ui.enc_t[EN_PRESET] = 0; fm1_ms += 1000u;
+    turn(EN_PRESET, -1);
+    ok &= preset_pos(&total) == pos - 1u;
+    bad += check("  PRESETS accelerates (one load where it lands); KNOB ACCEL OFF 1 a detent; left round the start", ok);
+    ui_power_on(); frame();
+    return bad;
+}
+
 /* #58 MENU > BPM LOCK: OFF by default (and in every older setting): SELECT sets the tempo on every page. ON: SELECT
  * leaves it on the pages ("BPM LOCKED" once per turn burst); HOME > CLOCK's BPM knob, GLO + SELECT (a combo: the map
  * opens, no GLO page; OCT- puts it back) and GLO's F4 TAP still set it; the menu never takes SELECT as the tempo */
@@ -8323,6 +8466,7 @@ static int test_bpm_lock(void)
     uint32_t i, page;
     ui_power_on();
     ui_prefs = 0;
+    sel_bpm();
     frame();
     b0 = song.g[G_BPM];
     turn(EN_SELECT, 2);
@@ -8408,6 +8552,8 @@ static int test_bpm_lock(void)
         ok &= settings_import(&p, (int)(sizeof p - sizeof p.favorites)) == 2 && !ui_prefs;
         q = p;
         ok &= settings_import(&q, (int)sizeof q) == 1 && !ui_prefs;
+        ok &= sel_mode() == SEL_ENG;                                  /* (this fork: older settings read ENGINE) */
+        sel_bpm();
         frame();
         b0 = song.g[G_BPM];
         go_home(); frame();
@@ -8571,7 +8717,7 @@ static int test_menu_prefs(void)
     ui_power_on(); roll_settle();
     turn(EN_K4, 1);
     ok = song.g[G_TUNE] == 1 && ui.roll[3].from[0];              /* ON: TUNE 0 -> 1 rolls */
-    ui_power_on(); ui_prefs = PREF_ANIM_OFF; roll_settle();      /* (ui_power_on clears the favorites record) */
+    ui_power_on(); ui_prefs = PREF_ANIM_OFF; sel_bpm(); roll_settle();   /* (ui_power_on clears the favorites record) */
     turn(EN_K4, 1);
     ok &= song.g[G_TUNE] == 1 && !ui.roll[3].from[0] && roll_static_now();   /* OFF: the value at once, static */
     turn(EN_SELECT, 1);
@@ -9552,7 +9698,7 @@ static int test_help(void)
         else ok &= help_fits(help_page());
         ui.home = h; ui.page = pg;
     }
-    ok &= help_fits(H_HOME) && help_fits(H_LEVELS) && help_fits(H_GRID);
+    ok &= help_fits(H_HOME) && help_fits(H_HOME_ENG) && help_fits(H_LEVELS) && help_fits(H_GRID);
     for (l = LAYER_FX; l < LAYER_N; l++)
         ok &= help_fits(HELP_LAYER[l]);
     bad += check("1.5 HELP: a hint for every page, HOME, LEVELS, the grid and every layer; each fits its row, no word dropped", ok);
@@ -9566,7 +9712,10 @@ static int test_help(void)
     press(B_SAVE);
     ok &= ui.help_t > 0u && cur_page()->graph == GR_USER && str_eq(help_page(), "[K1]SLOT[OCT+]SAVE[SAVE]PRESETS");
     press(B_HOME);
-    ok &= ui.home && ui.help_t > 0u && str_eq(help_page(), H_HOME);
+    ok &= ui.home && ui.help_t > 0u && str_eq(help_page(), H_HOME_ENG);   /* (this fork: SELECT ENGINE, the default) */
+    menu_put(MI_SELECT, SEL_BPM);
+    ok &= str_eq(help_page(), H_HOME);
+    menu_put(MI_SELECT, SEL_ENG);
     menu_put(MI_HOME, HV_LEVELS);
     ok &= str_eq(help_page(), H_LEVELS);
     menu_put(MI_HOME, HV_SCOPE);
@@ -10514,6 +10663,7 @@ int main(void)
     bad += test_click_menu();
     bad += test_usb_serial();
     bad += test_bpm_lock();
+    bad += test_sel_eng();
     bad += test_large();
     bad += test_browse_no_pattern();
     bad += test_name();

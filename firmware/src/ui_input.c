@@ -1039,9 +1039,10 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
     if (pg->graph == GR_BROWSE) {                         /* KNOB 1: one preset, KNOB 2: the next / previous engine */
         if (slot == 0u) {
-            preset_step(steps);
-        } else if (slot == 1u) {
-            select_engine(eng_step(TSEL->eng_req, steps));
+            preset_step(steps, EN_K1);                    /* (this fork: accelerated, as the PRESETS knob) */
+        } else if (slot == 1u) {                          /* (this fork: the first sound of the next engine in the
+                                                           * LIST, USER after the last one: as SELECT ENGINE) */
+            preset_eng_jump(steps);
         } else if (slot == 2u) {
             preset_mark(steps > 0);
         } else if (slot == 3u) {                          /* LIST: ALL FAV BASS .. OTHER (ui.c list_mode), no wrap */
@@ -1353,10 +1354,20 @@ static void seq_entry(uint32_t pressed)
  *   HOME, PRESETS and every other page (EDIT, ENV, LFO, FX, SCL, ARP, MIXER, CLOCK, ...): the selected track's
  *     sound, one list over every engine, then the used user presets (preset_step). A sound load keeps the steps
  *     (SAVE held undoes it). Up to 1.0.3 it did that on HOME and PRESETS only */
+/* the page's PRESETS knob loads sounds (presets_turn: not DETAIL, the list and SEQ pages, TOOLS, SLICES); this fork:
+ * SELECT ENGINE jumps engines on those pages only */
+static int list_page(uint32_t g)
+{
+    return g == GR_ROLL || g == GR_USER || g == GR_SLOTS || g == GR_PATS || g == GR_SONG || g == GR_EVENTS;
+}
+static int sound_page(void)
+{
+    uint32_t g = cur_page()->graph;
+    return !detail_on() && (ui.home || g == GR_BROWSE || (!list_page(g) && g != GR_TOOLS && g != GR_SLICES));
+}
+
 static void presets_turn(int32_t s)
 {
-    const page_t *pg = cur_page();
-    uint32_t g = pg->graph;
     uint64_t held = lock_held();
     if (detail_on()) {                                    /* DETAIL (1.5.1): the cursor (its KNOB 1 is CHANCE) */
         if (chain_busy())
@@ -1369,14 +1380,12 @@ static void presets_turn(int32_t s)
         nudge_turn(held, s);
         return;
     }
-    if (ui.home || g == GR_BROWSE) {
-        preset_step(s);
-    } else if (g == GR_ROLL || g == GR_USER || g == GR_SLOTS || g == GR_PATS || g == GR_SONG || g == GR_EVENTS) {
+    if (sound_page()) {
+        preset_step(s, EN_PRESET);                        /* (this fork: accelerated, one load) */
+    } else if (!ui.home && list_page(cur_page()->graph)) {
         edit_param(0, s);                                 /* KNOB 1's (STEP: STOP TO EDIT while a song plays) */
         ui.hot_col = 0;
         ui.hot_t = 40;
-    } else if (g != GR_TOOLS && g != GR_SLICES) {
-        preset_step(s);
     }
 }
 
@@ -1873,8 +1882,15 @@ static void ui_input(void)
     if (!lay && (s = panel_enc(EN_ALGO)) != 0)     /* ALGORITHM: the selected track, on every page */
         track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
     if ((s = glo ? sel : panel_enc(EN_SELECT)) != 0) {   /* SELECT knob = global tempo; */
-        if (!glo && sel_mode() >= SEL_MODW) {         /* MENU > SELECT MODW / VEL (1.5.6, #84): it plays */
+        if (!glo && (sel_mode() == SEL_MODW || sel_mode() == SEL_VEL)) {   /* MENU > SELECT MODW / VEL (1.5.6, #84):
+                                                                             * it plays */
             sel_play(sel_mode(), s);
+        } else if (!glo && sel_mode() == SEL_ENG) {    /* this fork: MENU > SELECT ENGINE (the default): the sound
+                                                         * jumps a group a detent, one load (ui.c preset_eng_jump), where
+                                                         * PRESETS loads sounds; not while a layer, LFO (MOMENTARY) or
+                                                         * steps are held. The tempo: GLO + SELECT, CLOCK's KNOB 1, TAP */
+            if (!lay && !kq && !mom_down() && !lock_held() && sound_page())
+                preset_eng_jump(s);
         } else if (!glo && sel_mode() == SEL_PAGE) {   /* MENU > SELECT PAGE (1.5.5, #188): the pages, a detent
                                                          * each (ui.c page_turn); the tempo is GLO + SELECT, CLOCK's
                                                          * KNOB 1 and TAP. Not while a layer's button is down or
