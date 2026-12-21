@@ -40,8 +40,9 @@ static const char *const PRESET_CAT[NENGINES] = {
     "FFFF",                      /* 11 NOISE: WIND, RAIN, ARCADE, METAL */
     "KUBLPUKU",                  /* 12 FM6: TINE EP, BELL, FM BASS, BRASS, PAD, MARIMBA, ORGAN, PLUCK */
     "DD",                        /* 13 SLICE: CHOP, STUTTER */
-    "PLBKKPPLPUUPUFLKPPUP"       /* 14 DCO: the first 20 (STRINGS .. ETHEREAL), then 50 more (BRASS SWEL ..    */
-    "LLLLLLLLLLLLLLLPPPPPPKKKKKKKKKKKKKKBBBUUUUUUUUUUUU",   /* GLASSY WAH): as tools/fm106_presets.py prints it */
+    "PLBKKPPLPUUPUFLKPPUP"       /* 14 DCO: the first 20 (STRINGS .. ETHEREAL), then 50 more (BRASS SWEL ..   */
+    "LLLLLLLLLLLLLLLPPPPPPKKKKKKKKKKKKKKBBBUUUUUUUUUUUU"    /* GLASSY WAH), 19 more (ORGAN III .. PICCOLO TR): as */
+    "KKKKKKKKKPPUULLLLLL",       /* tools/fm106_presets.py prints it */
     "BBBBBBBL",                  /* 15 303: ACID, CLASSIC, SQUELCH, SQR BASS, RUBBER, DIST ACID, DEEP, SCREAM */
     "KKKKKBBBBBBUUULPPPPPPPPPPPPPKKKKKKKKUU",    /* 16 S1VAV: COPPER .. DUSK KEYS, SAW DRIFT .. BUZZ BASS, SPLINTER ..
                                   * DROP PLUCK, SINGING, WARM BED .. SMOKE PAD; 18 more: BRIGHT BED .. BOW SWELL, PULSE EP

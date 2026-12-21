@@ -55,7 +55,15 @@ PICK = [("B11", "STRINGS", "P", 5), ("A11", "BRASS", "L", 6), ("A48", "SYNTH BAS
         ("A37", "PIZZICATO", "U", 3), ("A45", "KOTO", "U", 3), ("A46", "DARK PLUCK", "U", 3),
         ("A75", "PLUCK BELL", "U", 7), ("B17", "PERC PLUCK", "U", 3), ("B22", "NYLON GTR", "U", 3),
         ("B33", "LUTE", "U", 3), ("B21", "SPACE BELL", "U", 7), ("B77", "PING BELL", "U", 7),
-        ("A57", "THUD WAH", "U", 3), ("B46", "GLASSY WAH", "U", 3)]
+        ("A57", "THUD WAH", "U", 3), ("B46", "GLASSY WAH", "U", 3),
+        # (19 more: the factory bank's keys and pads left, then its leads; no FX, drums or deep vibrato)
+        ("B14", "ORGAN III", "K", 6), ("B52", "SAW ORGAN", "K", 6), ("B64", "REEDY ORG", "K", 6),
+        ("B88", "OWGAN", "K", 6), ("B42", "HARPSICHRD", "K", 3), ("A47", "FUNKY I", "K", 6),
+        ("A54", "FUNKY II", "K", 6), ("A56", "FUNKY III", "K", 6), ("B34", "CHORUS FNK", "K", 6),
+        ("B84", "HI STRINGS", "P", 5), ("A77", "SUSTAINER", "P", 5), ("B24", "BRT PLUCK", "U", 3),
+        ("B57", "BELL II", "U", 7), ("B55", "BRASS SECT", "L", 6), ("B65", "FLUTE HORN", "L", 4),
+        ("B74", "VIOLIN II", "L", 4), ("A53", "LEAD III", "L", 4), ("B31", "SAW BRASS", "L", 6),
+        ("B82", "PICCOLO TR", "L", 4)]
 CHO_SEND = 70           # the chorus send of a patch with its chorus on
 REV_SEND = 24           # a little room (the Juno has none; Felucca's presets mostly have some)
 REL_MAX = 118           # a voice ends within 12 s of its note-off (tests/regress.c FREE_CAP_S): REL at most ~5 s
