@@ -226,6 +226,16 @@ static void rec_release(track_t *t, uint32_t note);
 static int rec_on(const track_t *t) { return (((song.rec & ~step_record_mask) >> trk_index(t)) & 1u) && song.playing && !chain.running; }
 
 #include "motion.c"
+
+/* the main loop's request to release track k's notes (a sound load: ui.c, upreset.c). seq_tick takes panic_req and
+ * clears it in the audio ISR: an unguarded |= there could write back bits it had just taken (those tracks released
+ * again a block later). motion_guard saves and restores, so a caller with the IRQs off (set_engine_of) stays so */
+static void panic_track(uint32_t k)
+{
+    uint32_t f = motion_guard();
+    panic_req |= (uint8_t)(1u << (k % NTRK));
+    motion_unguard(f);
+}
 #include "tb3po.c"               /* TB-3PO: the 303 engine's line generator (its ARP), auto MUTATE in seq_enter */
 #include "dbrain.c"              /* DrumBrain: a DRUM track's pattern generator (its ARP's BRAIN pages) */
 

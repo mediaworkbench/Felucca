@@ -8331,6 +8331,38 @@ static uint32_t first_of(uint32_t e, uint32_t cat)   /* engine e's first shown p
             return k;
     return 0xFFu;
 }
+/* 1.9: a sound load asks the audio ISR to release the track's notes (seq.c panic_track): every load path sets the
+ * track's bit, and a request still pending for another track stays (the main loop's OR is guarded against seq_tick's
+ * take-and-clear, which could otherwise land between its load and store) */
+static int test_panic_loads(void)
+{
+    int bad = 0, ok;
+    track_t *t;
+    ui_power_on(); frame();
+    song.sel = 2;
+    t = TSEL;
+    panic_req = 1u << 0;
+    apply_preset_to(t, 1);
+    ok = panic_req == (1u << 0 | 1u << 2);
+    panic_req = 1u << 1;
+    set_engine_of(t, ENGI_DRUM);
+    ok &= panic_req == (1u << 1 | 1u << 2);
+    up_store(5, "PANIC");
+    ok &= up_used(5);
+    panic_req = 1u << 3;
+    ok &= up_load(5) == 0;
+    ok &= panic_req == (1u << 3 | 1u << 2);
+#if !FELUCCA_FM4
+    panic_req = 0;
+    fm4_load_preset(t, 0);
+    ok &= panic_req == 1u << 2;
+#endif
+    panic_req = 0;
+    memset(up_rec(5), 0, sizeof *up_rec(5));
+    bad += check("sound loads (preset, engine, user preset, DIGITAL) release the track, another's request kept", ok);
+    return bad;
+}
+
 static int test_sel_eng(void)
 {
     int bad = 0, ok;
@@ -10664,6 +10696,7 @@ int main(void)
     bad += test_usb_serial();
     bad += test_bpm_lock();
     bad += test_sel_eng();
+    bad += test_panic_loads();
     bad += test_large();
     bad += test_browse_no_pattern();
     bad += test_name();
