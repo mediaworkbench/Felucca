@@ -42,7 +42,11 @@ PICK = [(103, "SYNTH PNO", "K", 6), (104, "TAP KEYS", "K", 6), (105, "PWM PIANO"
         (194, "FOG STRING", "P", 5), (198, "ROOM STRNG", "P", 5), (138, "ORCHESTRA", "P", 5), (139, "ORCHESTRA2", "P", 5),
         (140, "ORCHESTRA3", "P", 5),
         (135, "HORNS", "L", 5), (136, "MILD BRASS", "L", 5), (133, "TROMBONES", "L", 5), (137, "SAD BRASS", "L", 5),
-        (179, "SOFT STAB", "U", 3), (177, "HARMONICS", "U", 3)]
+        (179, "SOFT STAB", "U", 3), (177, "HARMONICS", "U", 3),
+        # (8 more: what is left in tune and within the level window with a dB to spare (a UNISON one's level moves
+        # ~1 dB with its voices' phases); keys and pads first. The EPs, PW PAD and the like lie 5..8 dB out)
+        (199, "SHADE PAD", "P", 5), (165, "VOICE PAD", "P", 5), (150, "PERF KEYS", "K", 6), (152, "WIND ORGAN", "K", 5),
+        (149, "DEEP SQR", "B", 2), (147, "SYNC BASS", "B", 2), (121, "SWELL LEAD", "L", 5), (148, "UNISON LD", "L", 4)]
 # (chosen among the collection's 100 for a level within ~5 dB of their median, tests/p600_test.c: the Prophet-600 keeps
 # no volume per program, and the collection's programs lie 40 dB apart)
 

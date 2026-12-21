@@ -47,8 +47,10 @@ static const char *const PRESET_CAT[NENGINES] = {
     "KKKKKBBBBBBUUULPPPPPPPPPPPPPKKKKKKKKUU",    /* 16 S1VAV: COPPER .. DUSK KEYS, SAW DRIFT .. BUZZ BASS, SPLINTER ..
                                   * DROP PLUCK, SINGING, WARM BED .. SMOKE PAD; 18 more: BRIGHT BED .. BOW SWELL, PULSE EP
                                   * .. THIN KEYS, PWM PLUCK, CHIME (as tools/s1vave_presets.py prints it) */
-    "KKKKKKKKBBBBPPPPPPPPPPPPPPLLLLUU",   /* 17 P600: SYNTH PNO .. CHIFF ORGN, ATK BASS .. DBL BASS, POLY GLIDE .. VOX
-                                  * HUMANA and the strings, HORNS .. SAD BRASS, SOFT STAB HARMONICS (tools/p600_presets.py) */
+    "KKKKKKKKBBBBPPPPPPPPPPPPPPLLLLUUPPKKBBLL",   /* 17 P600: SYNTH PNO .. CHIFF ORGN, ATK BASS .. DBL BASS, POLY GLIDE
+                                  * .. VOX HUMANA and the strings, HORNS .. SAD BRASS, SOFT STAB HARMONICS; 8 more: SHADE PAD
+                                  * VOICE PAD, PERF KEYS WIND ORGAN, DEEP SQR SYNC BASS, SWELL LEAD UNISON LD
+                                  * (tools/p600_presets.py) */
 };
 static uint32_t preset_cat(uint32_t e, uint32_t k)    /* factory preset k of engine e */
 {
