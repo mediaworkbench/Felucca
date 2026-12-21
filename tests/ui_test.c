@@ -779,7 +779,6 @@ static uint32_t gated_notes(const track_t *t)
 static int test_midi(void)
 {
     int bad = 0;
-    track_t *a, *b;
     ui_power_on();
     song.sel = 2;
     midi_hint = 0;
@@ -861,7 +860,7 @@ static int test_midi(void)
     }
     {   /* #192: PRESETS loads into the selected track for good (no preview): MIDI IN SEL plays it on any channel;
          * CH1-4 (the default) keeps channel 1 on track 1 whatever is selected, so browsing on T3 is not heard there */
-        uint8_t e1 = trk[0].eng_req, p1 = trk[0].preset, e3, p3;
+        uint8_t e1, p1, e3, p3;                          /* (e1, p1: after the power-on, below) */
         int ok;
         ui_power_on();
         song.sel = 2;
@@ -1208,7 +1207,7 @@ static int test_grid(void)
     ok = !(leds >> key_at(0, 4) & 1u);
     t->seq_idx = 6;
     leds = grid_leds();
-    ok &= (leds >> key_at(0, 6) & 1u) && !(leds >> key_at(0, 4) & 1u) == 0u;
+    ok &= (leds >> key_at(0, 6) & 1u) && (leds >> key_at(0, 4) & 1u);   /* (step 4's hit lit again) */
     song.playing = 0;
     bad += check("LEDs: the step playing inverted (a hit goes dark, an empty step lights)", ok);
     tap_key(key_at(0, 4));
@@ -2374,7 +2373,8 @@ static int test_soak_cards(void)
         else if (r < 31u) transport_req = song.playing ? 2u : 1u;
         else if (r == 31u && SOAK_RND(3u) == 0u) rec_tap();
         else if (r == 32u) { host_enc[panel.enc[EN_ALGO]] += SOAK_RND(2u) ? 1 : -1; quiet = 0; }
-        else if (r == 33u) trk[SOAK_RND(NTRK)].p[P_LRATE] = (int16_t)SOAK_RND(128u);
+        else if (r == 33u) { uint32_t k = SOAK_RND(NTRK); trk[k].p[P_LRATE] = (int16_t)SOAK_RND(128u); }   /* (one seed
+                                                                                * step at a time) */
         fm1_ms += SOAK_RND(50u) ? 16u : 1u + SOAK_RND(200u);
         host_ticks += 16000u + SOAK_RND(3u) * 4000u;
         ui_input();
@@ -6227,7 +6227,7 @@ static int test_screen_off(void)
     scr_idle(20u * 60000u);
     ok = host_pw_n == n && host_bl;
     ui.confirm = 0; ui.force = 1;
-    cin_left = 1000u;                                 /* the count-in */
+    cin_left = 4u;                                    /* the count-in (a uint8_t: 1000 was 232) */
     scr_idle(20u * 60000u);
     ok &= host_pw_n == n && host_bl;
     cin_left = 0;
@@ -6747,7 +6747,7 @@ static void rc_take(rc_state_t *st)
         st->mot[i] = motion_count(&trk[i]);
     }
     memcpy(st->g, song.g, sizeof st->g);
-    memcpy(st->k, perf_k, sizeof st->k);
+    memcpy(st->k, (const void *)perf_k, sizeof st->k);   /* (perf_k: volatile, the ISR's; read here at rest) */
     st->sel = song.sel;
     st->home = ui.home;
     st->page = ui.page;
