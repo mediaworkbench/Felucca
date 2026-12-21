@@ -23,6 +23,15 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
     return 0;
 }
 #include "../firmware/src/storage.c"
+#define ENGI_FM6 12u                    /* (eng_fm6.c, not built here) */
+/* engines.c's eng_ok || DIGITAL (this part of upreset.c is built without engines.c: up_used, up_parse) */
+static int eng_stored_ok(uint32_t e)
+{
+    return e < NENGINES && (FELUCCA_SLICE || e != ENGI_SLICE) &&
+           (!FELUCCA_FM4 || e != ENGI_DCO) && (T303_ON || e != ENGI_303) && (S1V_ON || e != ENGI_S1V) &&
+           (P600_ON || e != ENGI_P600) && (FELUCCA_LOFI || e != ENGI_LOFI) &&
+           (FELUCCA_SAMPLE || e != ENGI_SAMPLE) && (FELUCCA_VOICE || e != ENGI_VOICE);
+}
 #include "../firmware/src/upreset.c"
 
 static int check(const char *what, int ok)
@@ -107,8 +116,8 @@ int main(void)
     }
 
     /* bank round trip through storage.c */
-    n = put_frame(a, 17, 3, "Keys", 7);
-    up_parse(a, n, &r, &slot);
+    n = put_frame(a, 17, ENGI_FM6, "Keys", 7);   /* (was engine 3, LOFI: this fork refuses it, up_used) */
+    bad += check("UP_PUT of FM6 for the round trip", up_parse(a, n, &r, &slot) == 0 && r.engine == ENGI_FM6);
     up_bank[1].magic = UP_BANK_MAGIC;
     up_bank[1].rsize = sizeof(up_rec_t);
     up_bank[1].nslot = UP_PER_BANK;
@@ -238,7 +247,10 @@ int main(void)
         st_save(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]);
         memset(up_bank, 0, sizeof up_bank);
         up_bank_check(1, st_load(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]));
-        ok = up_used(19) && up_rec(19)->engine == ENGI_DRUM && up_used(20) && up_rec(20)->engine == ENGI_SAMPLE &&
+        /* FLUTE stays SAMPLE: listed where the build has SAMPLE, EMPTY where it reserves it (1.9, up_used), its
+         * bytes kept either way */
+        ok = up_used(19) && up_rec(19)->engine == ENGI_DRUM && up_used(20) == !!FELUCCA_SAMPLE &&
+             up_valid(up_rec(20)) && up_rec(20)->engine == ENGI_SAMPLE &&
              !memcmp(up_rec(20)->p, m.p, sizeof m.p) && up_used(21) && up_rec(21)->engine == ENGI_DRUM &&
              !memcmp(up_rec(19)->note, d.note, sizeof d.note) && !memcmp(up_rec(19)->flags, d.flags, sizeof d.flags);
         for (k = 0; k < 8u; k++)
@@ -259,6 +271,36 @@ int main(void)
         for (k = 0; k < 8u; k++)
             ok &= up_value(&got, P_E0 + k) == KIT[k];
         bad += check("UP_PUT of SAMPLE PERC -> DRUM kit", ok);
+    }
+
+    /* 1.9: a record of an engine this build reserves is EMPTY, as such a project is (before: listed as FM6, its load
+     * a silent "-" track); UP_PUT of one is refused; DIGITAL (1) is kept (its load converts) */
+    {
+        uint32_t e, k;
+        for (e = 0; e < NENGINES && eng_stored_ok(e); e++)
+            ;
+        if (e < NENGINES) {
+            up_rec_t x = r, keep;
+            x.engine = (uint8_t)e;
+            ok = eng_stored_ok(ENGI_DIGITAL) && eng_stored_ok(ENGI_FM6) && up_valid(&x);
+            *up_rec(22) = x;
+            st_save(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]);
+            memset(up_bank, 0, sizeof up_bank);
+            up_bank_check(1, st_load(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]));
+            keep = *up_rec(22);
+            ok &= !up_used(22) && !memcmp(&keep, &x, sizeof x) && up_used(19);
+            for (k = 0; k < NENGINES; k++)
+                if (!eng_stored_ok(k)) {
+                    n = put_frame(a, 3, k, "Gone", 0);
+                    got = r;
+                    ok &= up_parse(a, n, &got, &slot) == 1 && !memcmp(&got, &r, sizeof r);
+                }
+            n = put_frame(a, 3, ENGI_DIGITAL, "Old FM", 0);
+            ok &= up_parse(a, n, &got, &slot) == 0 && got.engine == ENGI_DIGITAL;
+            bad += check("reserved engine: EMPTY (bytes kept), UP_PUT refused", ok);
+            memset(up_rec(22), 0, sizeof(up_rec_t));
+        } else
+            bad += check("reserved engine: none in this build", 1);
     }
 
     /* map by count: a record from a build with 2 parameters fewer */

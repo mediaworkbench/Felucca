@@ -115,7 +115,12 @@ static int up_valid(const up_rec_t *r)
     return 1;
 }
 
-static int up_used(uint32_t k) { return k < UP_SLOTS && up_valid(up_rec(k)); }
+/* 1.9: a record of an engine this build reserves (this fork's 3 4 5 13: engines.c eng_stored_ok) is EMPTY, as such a
+ * project is (project.c proj_engines_ok): not listed, not loaded, a save overwrites it; its bytes stay in the bank (a
+ * backup keeps it, a build with the engine lists it again). Before, it was listed as FM6 and loaded a silent "-"
+ * track. up_valid stays the record's shape only: up_migrate turns SAMPLE PERC into DRUM first */
+static int eng_stored_ok(uint32_t e);           /* (engines.c; the host test of this part has its own) */
+static int up_used(uint32_t k) { return k < UP_SLOTS && up_valid(up_rec(k)) && eng_stored_ok(up_rec(k)->engine); }
 
 static int up_grid(const up_rec_t *r) { return r->ver == 3u || r->ver == UP_VER_GRID; }
 static int16_t up_value(const up_rec_t *r, uint32_t k) { return r->ver >= 4u ? (int16_t)r->packed[k] - 64 : r->p[k]; }
@@ -257,6 +262,8 @@ static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
         }
         if (na == end + 18u)
             up_set_cat(r, a[end + 17u]);
+        if (!eng_stored_ok(r->engine))           /* 1.9: a reserved engine's sound (up_used): refused */
+            return 1;
         *target = *r;
         return 0;
     }
@@ -268,6 +275,9 @@ static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
     if (na == end + 18u)
         up_set_cat(r, a[end + 17u]);
     up_migrate(r);                               /* (an editor of before the DRUM engine) */
+    if (!eng_stored_ok(r->engine))               /* 1.9: a reserved engine's sound (up_used): refused, after SAMPLE
+                                                  * PERC became DRUM */
+        return 1;
     *target = *r;
     return 0;
 }

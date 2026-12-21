@@ -8363,6 +8363,33 @@ static int test_panic_loads(void)
     return bad;
 }
 
+/* 1.9: a user preset of an engine this build reserves (this fork's 3 4 5 13) is EMPTY, as such a project is: not
+ * counted or listed (before: listed as FM6), not loaded (before: a silent "-" track), a save overwrites it */
+static int test_up_reserved(void)
+{
+    int bad = 0, ok;
+    uint32_t e, eng, pre;
+    track_t *t;
+    for (e = 0; e < NENGINES && eng_stored_ok(e); e++)
+        ;
+    if (e == NENGINES)
+        return check("user preset of a reserved engine: none in this build", 1);
+    ui_power_on(); frame();
+    t = TSEL;
+    set_engine_of(t, ENGI_DRUM);
+    up_store(6, "GONE");
+    ok = up_used(6) && up_count() == 1u;
+    up_rec(6)->engine = (uint8_t)e;
+    eng = t->eng_req;
+    pre = t->preset;
+    ok &= !up_used(6) && up_count() == 0u && up_load(6) == 1 && t->eng_req == eng && t->preset == pre;
+    up_store(6, "NEW");
+    ok &= up_used(6) && up_rec(6)->engine == ENGI_DRUM && !memcmp(up_rec(6)->name, "NEW", 4);
+    memset(up_rec(6), 0, sizeof *up_rec(6));
+    bad += check("user preset of a reserved engine: EMPTY (no list, no load), a save overwrites it", ok);
+    return bad;
+}
+
 static int test_sel_eng(void)
 {
     int bad = 0, ok;
@@ -10697,6 +10724,7 @@ int main(void)
     bad += test_bpm_lock();
     bad += test_sel_eng();
     bad += test_panic_loads();
+    bad += test_up_reserved();
     bad += test_large();
     bad += test_browse_no_pattern();
     bad += test_name();
