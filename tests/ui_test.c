@@ -10594,8 +10594,8 @@ static int test_p600(void)
             n++;
         }
     TSEL->engine = TSEL->eng_req;                         /* (the audio side's switch: trk_nvoice reads it) */
-    ok &= n == 24u && TSEL->p[P_FM4_LEVEL] == 1 && trk_nvoice(TSEL) == 6u;
-    bad += check("P600: CLEAN INIT: its own defaults (24 ids), six voices", ok);
+    ok &= n == 25u && TSEL->p[P_FM4_LEVEL] == 1 && trk_nvoice(TSEL) == 6u;
+    bad += check("P600: CLEAN INIT: its own defaults (25 ids), six voices", ok);
 
     go_title("PW SYNC");
     turn(EN_K4, 1); ok = TSEL->p[P_FM2_REL] == 1;
@@ -10618,10 +10618,10 @@ static int test_p600(void)
             ok &= ev_id_ok(TSEL, i) == mv && (motion_put(TSEL, 0, i, (int16_t)p600_desc(i)->min, 0) == 0) == mv;
             n += mv;
         }
-    ok &= n == 17u && motion_count(TSEL) == 17u;
+    ok &= n == 18u && motion_count(TSEL) == 18u;
     set_engine(ENGI_DRUM);
     ok &= motion_count(TSEL) == 0u;                       /* (the engine's own ids: gone with it) */
-    bad += check("P600: its 17 continuous ids record and show as AUTOMATION, not its 7 switches, and go with the engine", ok);
+    bad += check("P600: its 18 continuous ids record and show as AUTOMATION, not its 7 switches, and go with the engine", ok);
 
     /* stored: a project, a user preset; and off the engine nothing is left of it */
     ui_power_on();

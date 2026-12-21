@@ -521,7 +521,7 @@ static const page_t PAGES[] = {
     /* P600 only (eng_p600.c's borrowed ids; Guru-600's pages, their own titles here: OSC 2, SHAPE, FILTER are others') */
     {"PW SYNC", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, P_FM2_REL}, ENGI_P600 + 1u},   /* A PW B PW
                                                                              * B FIN SYNC */
-    {"WAVE SHP", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, 0xFF, 0xFF}, ENGI_P600 + 1u},   /* A SHP B SHP */
+    {"WAVE SHP", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, 0xFF}, ENGI_P600 + 1u},   /* A SHP B SHP GAIN */
     {"FLT ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_REL}, ENGI_P600 + 1u},
     {"POLY MOD", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM3_ATK, P_FM3_DEC, P_FM3_SUS, P_DRNG}, ENGI_P600 + 1u},   /* PM EN PM B
                                                                              * PM DS PM D2 */

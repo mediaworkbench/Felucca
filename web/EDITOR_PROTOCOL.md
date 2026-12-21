@@ -939,7 +939,7 @@ and settings formats.
 
 - **Engine 17, P600**: Guru-600's Prophet-600 voice (Marc Massé, GPL-3.0-only): E1..E8 A WAV, A FRQ, B WAV, B FRQ, CUT,
   RES, MIX, FENV (A WAV / B WAV: OFF SAW TRI SAW+T PLS SAW+P TRI+P ALL; A FRQ / B FRQ 0..63 semitones, 24 the original's
-  middle); 32 factory presets; six voices a track, or eight (POLY below). Last in `ENGINE_ORDER`. Reserved (silent, never
+  middle); 53 factory presets; six voices a track, or eight (POLY below). Last in `ENGINE_ORDER`. Reserved (silent, never
   stored) with `FELUCCA_P600=0` or `FELUCCA_FM4=1`. Firmware before it (NENGINES 17 or less) refuses a P600 engine byte:
   `UP_PUT` rc 1, a project holding one shows EMPTY there, a user preset of one reads as an empty slot.
 - **Track parameters it borrows.** As S1VAV's (above): ids no other engine of that track reads, whose label, range, default
@@ -962,6 +962,7 @@ and settings formats.
   | `P_FM1_LEVEL`, `P_FM2_LEVEL` | LFO B's RATE (LFO Hz) and DEPTH (0 off) |
   | `P_FM3_LEVEL` | LFO B's DEST: PITCH, PW A, PW B, FILT, AMP, OFF (default OFF) |
   | `P_LN0`, `P_LN1` | A SHP, B SHP: each oscillator's continuous SHAPE (0 off: A WAV / B WAV as they are) |
+  | `P_LN2` | GAIN: the sound's own level, LEVEL's scale (1..126: (v - 112) / 2 dB, 112 = 0 dB the default, 0 OFF); a factory sound sets it. 127 (a track stored before GAIN) plays as 0 dB |
   | `P_DRNG` | PM D2: POLY-MOD's further destinations, OFF RES FRQ B RES+B NOISE RES+N B+NOIS ALL |
   | `P_FTYPE` | SLOPE: 24 dB, 12 dB |
 

@@ -46,9 +46,17 @@ PICK = [(103, "SYNTH PNO", "K", 6), (104, "TAP KEYS", "K", 6), (105, "PWM PIANO"
         # (8 more: what is left in tune and within the level window with a dB to spare (a UNISON one's level moves
         # ~1 dB with its voices' phases); keys and pads first. The EPs, PW PAD and the like lie 5..8 dB out)
         (199, "SHADE PAD", "P", 5), (165, "VOICE PAD", "P", 5), (150, "PERF KEYS", "K", 6), (152, "WIND ORGAN", "K", 5),
-        (149, "DEEP SQR", "B", 2), (147, "SYNC BASS", "B", 2), (121, "SWELL LEAD", "L", 5), (148, "UNISON LD", "L", 4)]
+        (149, "DEEP SQR", "B", 2), (147, "SYNC BASS", "B", 2), (121, "SWELL LEAD", "L", 5), (148, "UNISON LD", "L", 4),
+        # (13 more, keys and pads 5..12 dB off the median, brought to it by GAIN)
+        (101, "CLAV", "K", 6), (102, "CHORUS EP", "K", 6), (107, "TREMOLO EP", "K", 6), (108, "PIANORGAN", "K", 6),
+        (110, "REED PIANO", "K", 6), (154, "SPINET", "K", 6), (119, "NIGHT POLY", "K", 6), (120, "NOIR PAD", "P", 5),
+        (127, "PW PAD", "P", 5), (171, "FIFTHS PAD", "P", 5), (192, "CHOIR PAD", "P", 5), (193, "STRINGS", "P", 5),
+        (196, "PULSE MOD", "P", 5)]
 # (chosen among the collection's 100 for a level within ~5 dB of their median, tests/p600_test.c: the Prophet-600 keeps
-# no volume per program, and the collection's programs lie 40 dB apart)
+# no volume per program, and the collection's programs lie 40 dB apart. Since 1.9.x a program's GAIN (eng_p600.c P6_GAIN,
+# LEVEL's scale: 112 0 dB, a step 0.5 dB, 126 at most) brings one nearer: the level test prints each, LEVELS=1)
+GAIN_0DB = 112
+GAIN = {101: 100, 102: 122, 107: 126, 108: 123, 110: 100, 154: 124, 119: 90, 120: 122, 127: 120, 171: 103, 192: 93, 193: 102, 196: 122}
 
 PRE = re.compile(r'\{"(\d+) ([^"]*)", \{([^}]*)\}, \{([^}]*)\}, (-?\d+), (\d+), FX\(([^)]*)\)\}')
 
@@ -220,6 +228,9 @@ def main(src_dir, out):
         print(f"  {name:10} {off * 100:+4.0f} ct off, A-B {mis * 100:+4.0f} ct   {how}")
         if abs(off) > OFF_MAX or abs(mis) > MIS_MAX:
             bad.append(name)
+        x.append(GAIN.get(num, GAIN_0DB))
+        if not 1 <= x[-1] <= 126:
+            raise SystemExit(f"GAIN {num}: 1..126")
         rows.append((num, name, pat, m, e, env, fenv, mono, x))
     if bad:
         raise SystemExit(f"out of tune (> {OFF_MAX * 100:.0f} ct off, or A and B > {MIS_MAX * 100:.0f} ct off an "
@@ -228,7 +239,7 @@ def main(src_dir, out):
         L.append(f'    {{"{name}", {{{", ".join(map(str, e))}}}, {{{", ".join(map(str, env))}}}, {fenv}, {mono}, '
                  f'FX(0, 0, 0, 0), PAT({pat})}},   /* {num} {m.group(2)} */')
     L += ["};", "", "/* the rest of each (eng_p600.c p600_ext_t): FLT ENV, PW, B FINE, SYNC, POLY MOD, KBD, LFO, LFO ->, GLIDE, UNISON,",
-          " * LFO -> AMP, VEL -> CUT, DETUNE, WHEEL; in PICK's order */",
+          " * LFO -> AMP, VEL -> CUT, DETUNE, WHEEL, GAIN; in PICK's order */",
           "static const p600_ext_t P600_PX[] = {"]
     for num, name, pat, m, e, env, fenv, mono, x in rows:
         g = [x[0:4], x[4:6], x[6:7], x[7:8], x[8:11], x[11:12], x[12:14], x[14:17], x[17:]]

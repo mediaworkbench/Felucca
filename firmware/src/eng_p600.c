@@ -15,7 +15,7 @@
  * RANGE, ANALOG's filter TYPE), so every store has them already (projects, user presets, undo, backups); p600_desc names
  * them on a P600 track (params.c), and a sound load takes its defaults from param_desc_of:
  *   PW SYNC   P_FM2_ATK DEC SUS REL      A PW, B PW, B FINE, SYNC
- *   WAVE SHP  P_LN0 P_LN1                A SHP, B SHP (0: OFF, A WAV / B WAV as they are)
+ *   WAVE SHP  P_LN0 P_LN1, P_LN2         A SHP, B SHP (0: OFF, A WAV / B WAV as they are), GAIN (the sound's own level)
  *   FLT ENV   P_FM1_ATK DEC SUS REL      the filter envelope
  *   POLY MOD  P_FM3_ATK DEC SUS, P_DRNG  PM ENV (amount), PM B (amount), PM DS (OFF FRQ A, FILT, BOTH, PW A ..), PM D2
  *   EXTRAS    P_FM4_ATK, P_FM3_REL, P_FM4_LEVEL, P_DETUNE   VINTAGE, KBD tracking, POLY (8 / 6), the unison's detune
@@ -60,6 +60,11 @@ enum { P6L2_PITCH, P6L2_PWA, P6L2_PWB, P6L2_FILT, P6L2_AMP, P6L2_OFF };
 #define P6_SLOPE P_FTYPE         /* EXTRAS 2 > SLOPE: 0 24 dB (the original's), 1 12 dB (the ladder's second stage) */
 #define P6_ASHP P_LN0            /* OSC A's continuous SHAPE: 0 OFF (A WAV), 1..127 the saw through the triangle and the saw */
 #define P6_BSHP P_LN1            /* with the pulse to the pulse (as the later Prophets' wave shape); OSC B's */
+#define P6_GAIN P_LN2            /* 1.9.x: the sound's own level, LEVEL's scale (F_DB: 112 0 dB, 0.5 dB a step) up to 126
+                                  * (+7 dB): the Prophet-600 keeps no volume per program and the v2022 collection's lie
+                                  * 40 dB apart (tools/p600_presets.py GAIN). 127, DRUM's lane default, is what a P600 track
+                                  * stored before it holds: played as 0 dB (p6_gain) */
+#define P6_GAIN_0DB 112
 
 /* the waves an oscillator sums: bit 0 saw, 1 triangle, 2 pulse */
 static const char *const N_P6_WAVE[] = {"OFF", "SAW", "TRI", "SAW+T", "PLS", "SAW+P", "TRI+P", "ALL"};
@@ -100,6 +105,7 @@ static const param_desc_t P6_D_FM[P_FM4_LEVEL - P_FM1_ATK + 1] = {
 static const param_desc_t P6_D_PMD2 = P6E("PM D2", N_P6_PMD2, 0);
 static const param_desc_t P6_D_SLOPE = P6E("SLOPE", N_P6_SLOPE, 0);
 static const param_desc_t P6_D_SHP[2] = {P6D("A SHP", F_PCT, 127, 0), P6D("B SHP", F_PCT, 127, 0)};
+static const param_desc_t P6_D_GAIN = P6D("GAIN", F_DB, 126, P6_GAIN_0DB);
 #undef P6D
 #undef P6E
 static const param_desc_t *p600_desc(uint32_t id)
@@ -108,6 +114,8 @@ static const param_desc_t *p600_desc(uint32_t id)
         return &P6_D_FM[id - P_FM1_ATK];
     if (id == P6_ASHP || id == P6_BSHP)
         return &P6_D_SHP[id - P6_ASHP];
+    if (id == P6_GAIN)
+        return &P6_D_GAIN;
     return id == P6_PMD2 ? &P6_D_PMD2 : id == P6_SLOPE ? &P6_D_SLOPE : 0;
 }
 /* a borrowed id that is a setting, not a movement (a switch): no motion (motion.c), not in the EVENTS list */
@@ -115,6 +123,14 @@ static int p600_static(uint32_t id)
 {
     return id == P6_SYNC || id == P6_PMDST || id == P6_KBD || id == P6_L2DST || id == P6_POLY || id == P6_PMD2 ||
            id == P6_SLOPE;
+}
+
+/* GAIN as the output's factor, Q12 with the x 1.5 that puts P600 at DCO's level: 6144 at 0 dB (and at 127, a store's of
+ * before GAIN: p6_gain's (x * 6144) >> 12 is then the (x * 3) >> 1 of before, bit for bit) */
+static inline int32_t p6_gain(const int16_t *p)
+{
+    int32_t g = p[P6_GAIN];
+    return g >= 127 ? 6144 : (int32_t)LEVEL_Q12[clamp(g, 0, 126)] * 3 >> 1;
 }
 
 /* G = g / (1 + g) of the one-pole stages for a cutoff 0..127 << 8 (Q15; P6_GT: tools/gen_tables.py, from SVF_G's g) */
@@ -311,6 +327,7 @@ static void p600_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     p6x_t *x = p6x_of(t, v);
     int32_t hg = p[P6_HPF] ? p6_g(p[P6_HPF] * 96 / 127 << 8) : 0;   /* (Q15; 0: no high-pass, nothing computed) */
     int32_t sub = clamp(p[P6_SUB], 0, 127) * 129, nzl = p[P6_NOIS] * 129;   /* 0..16383 */
+    int32_t gq = p6_gain(p);                          /* (GAIN and the x 1.5, Q12) */
     int32_t pbq = 0, bfx = 0, nzb = nzl;              /* (PM D2 > FRQ B from OSC B: B's pitch, its fine factor) */
     if (dst & 1u)
         pa += (((pmenv * 960) >> 15) * wf) >> 8;      /* PM ENV -> FRQ A: up to 5 octaves */
@@ -425,8 +442,8 @@ static void p600_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         s = soft_knee(s, 16000);
         x->dc2 += (shl(s, 8) - x->dc2) >> 10;         /* (and the knee's own, a lopsided wave's, as DCO's dcv) */
         s -= x->dc2 >> 8;
-        out[i] += (voice_amp(s, m, i) * 3) >> 1;      /* (x 1.5: the level of DCO's sounds; Guru-600's x 4 is 8.5 dB
-                                                         * louder) */
+        out[i] += (voice_amp(s, m, i) * gq) >> 12;    /* (x 1.5 at GAIN 0 dB: the level of DCO's sounds; Guru-600's x 4
+                                                         * is 8.5 dB louder) */
     }
     x->sub = (x->sub & 1) | (int32_t)(two << 1);      /* (the slope this block ended on) */
     v->ph[0] = ph0;
@@ -443,6 +460,7 @@ typedef struct {
     uint8_t fenv[4], pw[2], fine, sync, pm[3], kbd, lfo[2];
     int8_t lfod[3];
     uint8_t glide, unison, lfoamp, vel, detune, wheel;
+    uint8_t gain;                /* GAIN (P6_GAIN_0DB: none) */
 } p600_ext_t;
 #include "p600_presets.h"        /* P600_PRESETS, P600_PX (tools/p600_presets.py) */
 _Static_assert(NELEM(P600_PRESETS) == NELEM(P600_PX), "P600: a P600_PX per preset");
@@ -515,4 +533,5 @@ static void p600_track_loaded(track_t *t, uint32_t pi)
         t->p[P_DETUNE] = x->detune;                   /* the original stacks its voices, only their drift apart (12) */
     }
     t->p[P_ED_FLT] = 0;                               /* the filter has its own envelope */
+    t->p[P6_GAIN] = x->gain;
 }

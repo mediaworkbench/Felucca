@@ -163,7 +163,7 @@ static const icon_map_t ICON_MAP[] = {
     {"FENV", ICON_ENV}, {"A PW", ICON_PULSE}, {"B PW", ICON_PULSE}, {"B FIN", ICON_DETUNE}, {"A SHP", ICON_SHAPE},   /* RES */
     {"B SHP", ICON_SHAPE}, {"PM EN", ICON_MOD}, {"PM B", ICON_MOD}, {"PM DS", ICON_MOD}, {"PM D2", ICON_MOD},   /* MIX ATK */
     {"KBD", ICON_KEYTRACK}, {"VINT", ICON_SWEEP}, {"POLY", ICON_VOICE}, {"NOISE", ICON_NOISE}, {"SLOPE", ICON_CUTOFF},
-    {"DEST", ICON_MOD},                                                     /* .. HPF SUB RATE DEPTH: above) */
+    {"DEST", ICON_MOD}, {"GAIN", ICON_LEVEL},                               /* .. HPF SUB RATE DEPTH: above) */
     {"DTYP", ICON_DRIVE},                                                   /* 303 (CUT RES ENV DCY ACC WAVE DRV: above) */
     {"ACCENT", ICON_ACCENT}, {"SLIDE", ICON_SLIDE}, {"OCTS", ICON_OCTAVE},                          /* TB-3PO (DENS: above) */
     {"OCTAVE", ICON_OCTAVE}, {"MUTATE", ICON_PROB},

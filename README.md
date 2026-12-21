@@ -46,9 +46,10 @@ On top of upstream Felucca 1.8.5 (the version string is upstream's, 1.8.5); buil
   four-pole resonant ladder with its own ADSR, KBD tracking and POLY-MOD (the filter envelope and OSC B to OSC A's
   frequency and the cutoff), plus Guru-600's additions: VINTAGE drift, a high-pass, SUB, NOISE, LFO B, a 12 dB SLOPE and
   each oscillator's continuous SHAPE. EDIT 1 has A WAV, A FRQ, B WAV and B FRQ; EDIT 2 CUT, RES, MIX and FENV. More pages
-  follow: PW SYNC, WAVE SHP, FLT ENV, POLY MOD, EXTRAS (POLY: six voices as the original, or eight), EXTRAS 2, and LFO B
-  under LFO. Its continuous values can be automated, its switches cannot. 32 presets from the Prophet-600 v2022 Patch
-  Collection (as Guru-600 carries it), levelled against DCO's. Not taken from Guru-600: its SysEx import / export, its 255
+  follow: PW SYNC, WAVE SHP (with GAIN, the sound's own level), FLT ENV, POLY MOD, EXTRAS (POLY: six voices as the
+  original, or eight), EXTRAS 2, and LFO B under LFO. Its continuous values can be automated, its switches cannot. 53
+  presets from the Prophet-600 v2022 Patch Collection (as Guru-600 carries it), levelled against DCO's (by their GAIN
+  where the program lies far off). Not taken from Guru-600: its SysEx import / export, its 255
   program places, MORPH, its panel and CC map. A voice costs about 1.2 times a DCO voice, so eight are near the
   device's limit on their own: past it voices are shed, as with every engine. `FELUCCA_P600=0` builds without it (~7 KB).
 - **TB-3PO, a line generator for the 303.** On a 303 track ARP opens TB-3PO instead of the arpeggiator: three

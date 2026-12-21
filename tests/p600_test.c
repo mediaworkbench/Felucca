@@ -8,9 +8,10 @@
  *    LFO B, 8 notes from C1 to G6: the voices' sum and the mix.
  * 4. RES 127 with both oscillators OFF rings by itself (the circuit's hiss starts it), bounded.
  * 5. neutral: LFO B OFF or DEPTH 0, PM B with no destination, SHAPE 0, HPF / SUB / NOISE 0 change no sample.
+ * 5b. GAIN (1.9.x): 127, what a P600 track stored before it holds, plays as 0 dB (112) bit for bit; 100 is 6 dB down.
  * 6. a retrigger does not click; POLY 8 sounds 8 voices, POLY 6 six, UNISON six.
  * 7. the borrowed ids: every one has its own descriptor on P600, the others' elsewhere (param_desc_of); the switches do not
- *    record as motion; a preset sets its panel, LFO and matrix slots, another engine's preset puts them back.
+ *    record as motion; a preset sets its panel, LFO, matrix slots and GAIN, another engine's preset puts them back.
  * 8. determinism: the same state renders the same samples again (every preset).
  * 9. level: every preset within 5 dB of the presets' median on a phrase, that within 2 dB of DCO's (5: the set is
  *    chosen by kind first, pianos, pads, strings .. (tools/p600_presets.py PICK); FLY BY 4.7 dB under).
@@ -295,6 +296,36 @@ static void neutral(void)
     }
 }
 
+static void gain(void)
+{
+    static const int16_t E[8] = {5, 24, 3, 31, 70, 40, 64, 50}, G[3] = {P6_GAIN_0DB, 127, 100};
+    static int32_t b[CTL];
+    uint32_t pass, i, k, same = 1;
+    double e0 = 0, e2 = 0;
+    char what[160];
+    for (pass = 0; pass < 3u; pass++) {
+        setup(E);
+        trk[0].p[P6_GAIN] = G[pass];
+        for (i = 0; i < 4u; i++)
+            trk_note_on(&trk[0], 45 + 7 * i, 100);
+        for (i = 0; i < FS / 2 / CTL; i++) {
+            track_render(&trk[0], b, CTL);
+            for (k = 0; k < CTL; k++) {
+                int32_t j = (int32_t)(i * CTL + k);
+                if (!pass)
+                    NA[j] = b[k], e0 += (double)b[k] * b[k];
+                else if (pass == 1u)
+                    same &= b[k] == NA[j];
+                else
+                    e2 += (double)b[k] * b[k];
+            }
+        }
+    }
+    check("GAIN 127 (a track stored before GAIN) renders as 0 dB (112), bit for bit", same);
+    snprintf(what, sizeof what, "GAIN 100: %.2f dB against 0 dB (-6)", 10 * log10(e2 / e0));
+    check(what, fabs(10 * log10(e2 / e0) + 6) < 0.1);
+}
+
 static void retrigger(void)
 {
     static int32_t b[CTL];
@@ -356,7 +387,7 @@ static void borrowed(void)
                param_desc_of(0u, i) == &TP[i];
     }
     snprintf(what, sizeof what, "the %u ids it borrows have its own range and default on P600, the others' elsewhere", n);
-    check(what, n == 24u && own && off);
+    check(what, n == 25u && own && off);
     check("its 7 switches (SYNC PM DS KBD DEST POLY PM D2 SLOPE) do not record as motion", st && nst == 7u);
     memset(trk, 0, sizeof trk);
     host_tracks_init();
@@ -365,6 +396,13 @@ static void borrowed(void)
           t->p[P_M3SRC] == MS_VEL && t->p[P_M3DST] == MD_CUT && t->p[P_M4SRC] == MS_MODW && t->p[P_M4DST] == MD_DEPTH &&
           t->p[P_M4AMT] == P600_PX[0].wheel;
     check("a P600 preset sets its FLT ENV, PW, LFO and matrix slots 3 VEL -> CUT, 4 MODW -> DEPTH", own);
+    for (i = 0, own = t->p[P6_GAIN] == P6_GAIN_0DB, n = 0; i < NELEM(P600_PX); i++) {
+        host_preset(t, ENGI_P600, i);
+        own &= t->p[P6_GAIN] == P600_PX[i].gain && P600_PX[i].gain >= 1 && P600_PX[i].gain <= 126;
+        n += P600_PX[i].gain != P6_GAIN_0DB;
+    }
+    snprintf(what, sizeof what, "every P600 preset sets its GAIN (%u not 0 dB)", n);
+    check(what, own && n > 0);
     host_preset(t, 0u, 0);
     off = t->p[P_M3SRC] == TP[P_M3SRC].def && t->p[P_M4SRC] == TP[P_M4SRC].def && t->p[P_M4AMT] == TP[P_M4AMT].def &&
           t->p[P6_FDEC] == TP[P6_FDEC].def && t->p[P_LN0] == TP[P_LN0].def;
@@ -579,6 +617,7 @@ int main(int argc, char **argv)
     dc_and_bounds();
     resonance();
     neutral();
+    gain();
     retrigger();
     borrowed();
     determinism();

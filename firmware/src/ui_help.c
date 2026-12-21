@@ -41,7 +41,7 @@ static const struct { const char *title, *hint; } HELP_PAGE[] = {
     {"CHOP", "[K1]AMOUNT[K4]MASK[EDIT]STEPS"},
     {"CHOP STEP", "[K2]SLICE[K3]ON, OFF[EDIT]VOICE"},
     {"PW SYNC", "[K3]B FINE[K4]SYNC A TO B[EDIT]SHAPE"},   /* P600 (eng_p600.c) */
-    {"WAVE SHP", "[K1]A SHAPE[K2]B SHAPE[EDIT]ENV"},
+    {"WAVE SHP", "[K1]A SHAPE[K2]B SHAPE[K3]GAIN[EDIT]ENV"},
     {"FLT ENV", "[K1-4]A D S R[EDIT]POLY MOD"},
     {"POLY MOD", "[K1]FENV[K2]OSC B[K3]DEST[EDIT]EXTRAS"},
     {"EXTRAS", "[K1]VINTAGE[K2]KEYS[K3]8, 6 VOICES"},
