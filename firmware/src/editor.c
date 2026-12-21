@@ -559,7 +559,9 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     }
     case ED_PRESET: {                                      /* engine, preset */
         ed_load_t b;
-        if (na < 2u || a[0] >= NENGINES)
+        if (na < 2u || a[0] >= NENGINES || !eng_stored_ok(a[0]))   /* 1.9: a slot this build reserves (this fork's
+                                                    * 3 4 5 13): no load. set_engine refused it, and the preset went
+                                                    * to the track's own engine (DIGITAL, 1, converts: kept) */
             return;
         ed_load_before(&b);
 #if !FELUCCA_FM4

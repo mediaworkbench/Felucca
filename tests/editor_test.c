@@ -781,6 +781,18 @@ static int live_sync(void)
         other += sync_pass() != 0;
     }
     bad += check("PRESET of other engines: no push at all", !other && ed_w.eng == ed_eng(TSEL));
+    {   /* 1.9: a slot this build reserves (this fork's 3 4 5 13, engines.c eng_stored_ok): no load, no reply; before,
+         * the preset number went to the track's own engine */
+        uint32_t e, eng = TSEL->eng_req, pre = TSEL->preset, n = 1;
+        for (e = 0; e < NENGINES && eng_stored_ok(e); e++)
+            ;
+        if (e < NENGINES) {
+            a[0] = (uint8_t)e; a[1] = (uint8_t)(pre ? 0u : 1u);
+            n = request(ED_PRESET, a, 2);
+        }
+        bad += check("PRESET of a reserved engine: refused, the track's sound as it was",
+                     e == NENGINES || (!n && TSEL->eng_req == eng && TSEL->preset == pre));
+    }
     a[0] = 1; a[1] = G_ENGSEL; a[2] = (8192 + 6) & 127; a[3] = (8192 + 6) >> 7;   /* TRIO (VOICE, 5, until this fork
                                                                                    * left it out: FELUCCA_VOICE=0) */
     request(ED_SET, a, 4);
