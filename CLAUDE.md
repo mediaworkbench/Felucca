@@ -93,9 +93,10 @@ a second core renders some parts (`bsp/chip/fm1_cpu1.h`, `C1_*` in `core.h`); ou
 sharing a budget of 8 voices (`voice.c`). Engines implement the interface in
 `firmware/engines/src/felucca_engine.h`. ANALOG, LOFI, TRIO, WHEEL, NOISE and the shared `dsp.c` live in the
 **Felucca-Engines submodule (MIT)**: changes to them belong in that repository. The others (`eng_*.c` here) are
-GPL. This fork leaves out SAMPLE (4), LOFI (3), VOICE (5), TRIO (6) and SLICE (13) by default (`FELUCCA_SAMPLE` / `_LOFI` / `_VOICE` /
-`_TRIO` / `_SLICE` = 0, core.h; reserved slots, `ENG_GONE`), and with SAMPLE the built-in sample sets: GRAIN plays USR1..3 only
-(`eng_sample.c` stays built for it). Keep upstream's code under `#if` rather than deleting it, so merges stay clean.
+GPL. This fork leaves out SAMPLE (4), LOFI (3), VOICE (5), TRIO (6), GRAIN (8) and SLICE (13) by default (`FELUCCA_SAMPLE` /
+`_LOFI` / `_VOICE` / `_TRIO` / `_GRAIN` / `_SLICE` = 0, core.h; reserved slots, `ENG_GONE`), and with them the built-in sample sets
+and the user sample slots (`SMP_ON`: only with SAMPLE, GRAIN or SLICE; without, SMP_INFO says 0 slots and the editor has no
+Samples tab). Tests that exercise the slots or TRIO build them in (`#define FELUCCA_GRAIN 1` / `FELUCCA_TRIO 1` at their top). Keep upstream's code under `#if` rather than deleting it, so merges stay clean.
 DRUM (`eng_drum.c`) has two kinds of kit: its own (KIT 0..11, `drum_voice.c`) and SLOOP's synthesised ones (KIT 12..,
 `FELUCCA_DKITS`: `drum_synth.c`, SLOOP's voice kept as SLOOP has it but for the changes its header lists; the kits from
 `tools/gen_drumkits.py`, whose `PICK` is append-only: its order is the stored KIT value). A lane plays the kind it was

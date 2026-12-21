@@ -65,6 +65,9 @@ static void panel_setup(void) {}
 static uint32_t flash_ok = 1;
 static void audio_silence(void) {}
 static void fl_inval(uint32_t off, uint32_t n) { (void)off; (void)n; }
+#ifndef SMP_USER_BASE
+#define SMP_USER_BASE 0xA0000u                            /* (eng_sample.c's; this fork without slots, SMP_ON 0) */
+#endif
 static uint8_t *host_flash_ptr(uint32_t off) { return &host_samples[0][0] + off - SMP_USER_BASE; }
 static int fl_erase4k(uint32_t off, uint32_t *took)
 {
@@ -106,7 +109,10 @@ static void reset(void)
     memset(&ed_w, 0, sizeof ed_w); memset(&ui, 0, sizeof ui);
     memset(&favorites, 0, sizeof favorites); memset(&settings, 0, sizeof settings); settings_init();
     memset(proj_slot, 0, sizeof proj_slot); memset(up_bank, 0, sizeof up_bank);
-    memset(&um, 0, sizeof um); memset(usr_nz, 0, sizeof usr_nz);
+    memset(&um, 0, sizeof um);
+#if SMP_ON
+    memset(usr_nz, 0, sizeof usr_nz);
+#endif
     memset(eng_mem, 0, sizeof eng_mem); memset(eng_mem_owner, 0, sizeof eng_mem_owner);
     memset(fm6_eff, 0, sizeof fm6_eff); memset(fm6_lfo, 0, sizeof fm6_lfo);
     host_progress = 1; host_wire_n = 0;

@@ -37,6 +37,7 @@ static uint32_t pow2_q16(int32_t d16)
     return oct >= 16u ? r << (oct - 16u) : r >> (16u - oct);
 }
 
+#if SMP_ON                                          /* (this fork: no engine plays samples, core.h: none of what follows) */
 /* ---- user sample slots (loaded from the web editor into flash, see web/EDITOR_PROTOCOL.md)
  * 3 slots of 80 KiB at flash 0xA0000.. (Felucca data region), read through the plain XIP
  * window. Slot = header (magic, count, name, data length, CRC32) + up to 16 zones in the
@@ -261,3 +262,4 @@ static const engine_t ENG_SAMPLE = {
     .knob = {P_E0, P_E4, P_ATK, P_REL},
     .sampled = 1,
 };
+#endif /* SMP_ON */

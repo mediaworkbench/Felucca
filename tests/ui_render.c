@@ -1270,7 +1270,11 @@ static void setup(int s)
     case S_EDIT_SAMPLE: {
         uint32_t i;
         eng(4); go_title("EDIT 1"); last_note = 60;
+#if FELUCCA_SAMPLE                                  /* (its waveform: ui_graph.c, SAMPLE only) */
         for (i = 0; i < 4000u && !sample_wave.ready; i++) sample_wave_tick(TSEL);
+#else
+        (void)i;
+#endif
         break;
     }
     case S_EDIT_GRAIN: eng(8); go_title("EDIT 2"); break;

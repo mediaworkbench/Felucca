@@ -8,6 +8,10 @@
  *                       older-format RAM slot bounded as one from flash
  *   user presets        a bank from flash or a backup: each record's pattern inside its fields
  *   editor              a malformed SMP_END / BACKUP_PUT does not stop the transport */
+#ifndef FELUCCA_GRAIN
+#define FELUCCA_GRAIN 1                                 /* the user slots are the subject: with GRAIN (this fork leaves it
+                                                          * and so the slots out by default: core.h SMP_ON) */
+#endif
 #define EDITOR_TEST_NO_MAIN 1
 #include "editor_test.c"
 

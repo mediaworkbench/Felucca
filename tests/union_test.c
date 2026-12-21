@@ -12,7 +12,8 @@
  * sequences that play SAMPLE's PIANO (SAMPLE presets 0 / 1, GRAIN's FROZEN / SHIMMER) were rewritten in 1.5, when
  * PIANO went back to the full piano of 1.1.5; the other 340 are 1.4's. This fork (core.h: no SAMPLE, SLICE, built-in
  * sets) switches between the engines it has, 396 sequences: tests/union_golden.txt was rewritten for them (GRAIN plays
- * its sine fallback there, no sample).
+ * its sine fallback there, no sample); without GRAIN (FELUCCA_GRAIN=0) 270, rewritten again (part 3 plays UE[(k + 3) %
+ * UNE] beside each: a shorter list moves every sequence; with FELUCCA_GRAIN=1 the 396 hashes of before still match).
  * env: GOLDEN_UPDATE=1 rewrites GOLDEN_FILE (only with a reason: a switch is to sound as it did). */
 #define main hostsim_main
 #include "hostsim.c"
@@ -61,7 +62,11 @@ static const uint32_t UE[] = {0 /* ANALOG */,
 #if FELUCCA_SAMPLE
                               ENGI_SAMPLE,
 #endif
-                              7 /* WHEEL */, 8 /* GRAIN */, ENGI_PHYS, ENGI_DRUM, ENGI_FM6,
+                              7 /* WHEEL */,
+#if FELUCCA_GRAIN
+                              8 /* GRAIN */,
+#endif
+                              ENGI_PHYS, ENGI_DRUM, ENGI_FM6,
 #if FELUCCA_SLICE
                               13 /* SLICE */
 #endif

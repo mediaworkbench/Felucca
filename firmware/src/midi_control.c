@@ -225,7 +225,8 @@ static const uint8_t MIDI_CC_ENG[NENGINES] = {
     FELUCCA_VOICE ? 0x07 : 0x00,                      /* VOICE Q (FELUCCA_VOICE=0: reserved) */
     FELUCCA_TRIO ? 0x67 : 0x00,                       /* TRIO CUT RES (FELUCCA_TRIO=0: reserved) */
     0x00,                                             /* WHEEL - */
-    0x80, 0x30, 0x30, 0x34, 0x30,                     /* GRAIN TONE, PHYS BRIT, DRUM TONE, NOISE FREQ RES, FM6 MLVL */
+    FELUCCA_GRAIN ? 0x80 : 0x00,                      /* GRAIN TONE (FELUCCA_GRAIN=0: reserved) */
+    0x30, 0x30, 0x34, 0x30,                           /* PHYS BRIT, DRUM TONE, NOISE FREQ RES, FM6 MLVL */
     FELUCCA_SLICE ? 0x80 : 0x00,                      /* SLICE TONE (FELUCCA_SLICE=0: reserved) */
     0x56,                                             /* DCO CUT RES */
     T303_ON ? 0x12 : 0x00,                            /* 303 CUT RES (reserved without it) */

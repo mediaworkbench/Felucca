@@ -31,7 +31,7 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 #if FELUCCA_LOFI
 #include "../engines/src/eng_lofi.c"
 #endif
-#include "eng_sample.c"         /* (with FELUCCA_SAMPLE=0 too: GRAIN's zones, decoder and user slots) */
+#include "eng_sample.c"         /* (with FELUCCA_SAMPLE=0 too: GRAIN's and SLICE's zones, decoder and user slots, SMP_ON) */
 #if FELUCCA_VOICE
 #include "eng_formant.c"
 #endif
@@ -39,7 +39,9 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 #include "../engines/src/eng_trio.c"
 #endif
 #include "../engines/src/eng_wheel.c"
+#if FELUCCA_GRAIN
 #include "eng_grain.c"
+#endif
 #include "eng_phys.c"           /* PHYS: DaisySP physical models (phys_dsp.c, MIT) */
 #include "eng_drum.c"           /* DRUM: the 8-lane kit (drum_voice.c) */
 #include "../engines/src/eng_noise.c"
@@ -51,10 +53,11 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 #if FELUCCA_SLICE
 #include "eng_slice.c"
 #endif
-#if !FELUCCA_SLICE || !T303_ON || !S1V_ON || !P600_ON || !FELUCCA_SAMPLE || !FELUCCA_LOFI || !FELUCCA_VOICE || !FELUCCA_TRIO
+#if !FELUCCA_SLICE || !T303_ON || !S1V_ON || !P600_ON || !FELUCCA_SAMPLE || !FELUCCA_LOFI || !FELUCCA_VOICE || !FELUCCA_TRIO || \
+    !FELUCCA_GRAIN
 /* an engine number this build reserves (13 without SLICE, FELUCCA_SLICE=0; 15 without the 303; 16 without S1VAV; 17 without
  * P600; this fork's 3 LOFI,
- * 4 SAMPLE, 5 VOICE, 6 TRIO with their switches 0): never selectable,
+ * 4 SAMPLE, 5 VOICE, 6 TRIO, 8 GRAIN with their switches 0): never selectable,
  * never stored (eng_stored_ok), silent */
 static void gone_note_on(struct track *t, voice_t *v) { (void)t; (void)v; }
 static void gone_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -127,7 +130,11 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_GONE,                   /* 6: reserved (FELUCCA_TRIO=0) */
 #endif
     &ENG_WHEEL,                  /* 7 */
-    &ENG_GRAIN,                  /* 8 */
+#if FELUCCA_GRAIN
+    &ENG_GRAIN,                  /* 8 (ENGI_GRAIN) */
+#else
+    &ENG_GONE,                   /* 8: reserved (FELUCCA_GRAIN=0) */
+#endif
     &ENG_PHYS,                   /* 9 (ENGI_PHYS) */
     &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
     &ENG_NOISE,                  /* 11 */
@@ -184,6 +191,7 @@ static void eng_mem_claim(const track_t *t)
 static uint8_t snd_said[NTRK];   /* per track: the code last said, 0 = none (a project load clears them: said again) */
 static const char *snd_missing(const track_t *t, uint32_t *code)
 {
+#if SMP_ON
     const engine_t *e = ENGINES[eng_idx(t->eng_req)];
     uint32_t si = (uint32_t)t->p[P_E0] % SMP_NALL;
 #if FELUCCA_SLICE
@@ -193,14 +201,15 @@ static const char *snd_missing(const track_t *t, uint32_t *code)
         return slc_get(si) ? 0 : N_SLC_SRC[si];
     }
 #endif
-#if FELUCCA_SAMPLE
-    if (e != &ENG_SAMPLE && e != &ENG_GRAIN)
-#else
-    if (e != &ENG_GRAIN)
-#endif
+    if (!((FELUCCA_SAMPLE && e == ENGINES[ENGI_SAMPLE]) || (FELUCCA_GRAIN && e == ENGINES[ENGI_GRAIN])))
         return 0;
-    *code = (e == &ENG_GRAIN ? 32u : 1u) + si % 32u;
+    *code = (e == ENGINES[ENGI_GRAIN] ? 32u : 1u) + si % 32u;
     return smp_set_missing(si) ? SMP_ALL_NAMES[si] : 0;
+#else
+    (void)t;
+    (void)code;
+    return 0;                    /* (this fork: no engine plays samples, SMP_ON 0) */
+#endif
 }
 
 /* the order the engines are shown in (PRESETS browsing and its ENG knob, the EDIT layer's keys, the editor's list):
@@ -225,7 +234,11 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #if FELUCCA_TRIO
     6,                           /* TRIO */
 #endif
-    7, 8, 9,                     /* WHEEL GRAIN PHYS */
+    7,                           /* WHEEL */
+#if FELUCCA_GRAIN
+    8,                           /* GRAIN */
+#endif
+    9,                           /* PHYS */
     11,                          /* NOISE */
 #if FELUCCA_SLICE
     13,                          /* SLICE */
@@ -247,14 +260,15 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 _Static_assert(NELEM(ENGINE_ORDER) == NENG_SHOWN, "ENGINE_ORDER: every engine one can pick");
 
 /* the engines one can pick (engine 1 only with FELUCCA_FM4, 13 only with FELUCCA_SLICE, 14 not with FELUCCA_FM4, 15
- * with T303_ON, 16 with S1V_ON, 17 with P600_ON; 3, 4, 5, 6 with FELUCCA_LOFI, FELUCCA_SAMPLE, FELUCCA_VOICE, FELUCCA_TRIO), in ENGINE_ORDER: eng_ok(e), the n-th of them eng_vis(n), e's place among them eng_rank(e), the next /
+ * with T303_ON, 16 with S1V_ON, 17 with P600_ON; 3, 4, 5, 6, 8 with FELUCCA_LOFI, FELUCCA_SAMPLE, FELUCCA_VOICE, FELUCCA_TRIO, FELUCCA_GRAIN), in ENGINE_ORDER: eng_ok(e), the n-th of them eng_vis(n), e's place among them eng_rank(e), the next /
  * previous one eng_step(e, dir) (wraps) */
 static int eng_ok(uint32_t e)
 {
     return e < NENGINES && (FELUCCA_FM4 || e != ENGI_DIGITAL) && (FELUCCA_SLICE || e != ENGI_SLICE) &&
            (!FELUCCA_FM4 || e != ENGI_DCO) && (T303_ON || e != ENGI_303) && (S1V_ON || e != ENGI_S1V) &&
            (P600_ON || e != ENGI_P600) && (FELUCCA_LOFI || e != ENGI_LOFI) &&
-           (FELUCCA_SAMPLE || e != ENGI_SAMPLE) && (FELUCCA_VOICE || e != ENGI_VOICE) && (FELUCCA_TRIO || e != ENGI_TRIO);
+           (FELUCCA_SAMPLE || e != ENGI_SAMPLE) && (FELUCCA_VOICE || e != ENGI_VOICE) && (FELUCCA_TRIO || e != ENGI_TRIO) &&
+           (FELUCCA_GRAIN || e != ENGI_GRAIN);
 }
 /* an engine number a project may hold: one this build plays, or DIGITAL (its sounds load as FM6, fm4_track) */
 static int eng_stored_ok(uint32_t e) { return eng_ok(e) || e == ENGI_DIGITAL; }

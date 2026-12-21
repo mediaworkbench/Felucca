@@ -81,7 +81,7 @@ static const char *const N_ATSNS[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", 
 static const char *const N_DKSRC[] = {"OFF", "T1", "T2", "T3", "T4"};
 static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-", "PHASE",
                                              FELUCCA_LOFI ? "LOFI" : "-", FELUCCA_SAMPLE ? "SAMPLE" : "-",
-                                             FELUCCA_VOICE ? "VOICE" : "-", FELUCCA_TRIO ? "TRIO" : "-", "WHEEL", "GRAIN", "PHYS",
+                                             FELUCCA_VOICE ? "VOICE" : "-", FELUCCA_TRIO ? "TRIO" : "-", "WHEEL", FELUCCA_GRAIN ? "GRAIN" : "-", "PHYS",
                                              "DRUM", "NOISE", "FM6", FELUCCA_SLICE ? "SLICE" : "-",
                                              FELUCCA_FM4 ? "-" : "DCO", T303_ON ? "303" : "-",
                                              S1V_ON ? "S1VAV" : "-", P600_ON ? "P600" : "-"};   /* (engines.c ENGINES[]: 13 ..
@@ -280,7 +280,11 @@ static int32_t enum_orig(const param_desc_t *d, int32_t v)
 {
     if (d->names == N_DRUM_KIT)
         return v >= 0 && v < DK_COUNT ? (int32_t)drum_kit_plays(v) : v;
+#if SMP_ON
     return d->names == SMP_ALL_NAMES && v >= 0 && v < SMP_NSETS ? SMP_SET_ORIG[v] : v;
+#else
+    return v;                                        /* (no SET / SRC to alias: SMP_ON 0) */
+#endif
 }
 
 /* a stored value as the parameter takes it (projects, user presets, motion): inside d's range, and a retired

@@ -533,12 +533,12 @@ static int test_sound_loads(void)
                      shown == 3u && e == 4u && k == 2u && TSEL->preset == 0u && TSEL->p[P_E0] == 0 &&
                      str_eq(sd->names[1], "PIANO") && enum_step(sd, 0, 1) == 2 && enum_step(sd, 2, 1) == 0 &&
                      enum_step(sd, 1, 2) == 2 && enum_orig(sd, 1) == 0 && enum_orig(sd, 5) == 5 &&
-                     enum_orig(&ENGINES[8]->edit[0], 1) == 0);
+                     (!FELUCCA_GRAIN || enum_orig(&ENGINES[8]->edit[0], 1) == 0));
         bad += check("SAMPLE / GRAIN SET 4 (PERC, retired): a PIANO alias, knobs skip it, USR1..3 stay 5..7",
                      str_eq(sd->names[SMP_SET_PERC], "PIANO") && enum_orig(sd, SMP_SET_PERC) == 0 &&
                      enum_step(sd, 3, 4) == 5 && enum_step(sd, 5, 4) == 3 && str_eq(sd->names[5], "USR1") &&
                      str_eq(sd->names[7], "USR3") && sd->max == 7 &&
-                     enum_orig(&ENGINES[8]->edit[0], SMP_SET_PERC) == 0 && SMP_SETS[SMP_SET_PERC].z0 == SMP_SETS[0].z0);
+                     (!FELUCCA_GRAIN || enum_orig(&ENGINES[8]->edit[0], SMP_SET_PERC) == 0) && SMP_SETS[SMP_SET_PERC].z0 == SMP_SETS[0].z0);
     }
     /* SAMPLE PERC's old projects and sounds -> DRUM (this fork without SAMPLE, FELUCCA_SAMPLE=0: no such sounds to load) */
     host_legacy_sample_perc(t);                /* SAMPLE PERC (SET 4, retired after 1.0.2): every load gives DRUM */
@@ -3775,7 +3775,7 @@ static int test_sample_alert(void)
 {
     const char *nf = MSG_NO_SAMPLE;
     int bad = 0, ok, seen;
-    uint32_t i;
+    uint32_t i, seen_code = 0;
     char b[48];
     ui_power_on();
     frames(100);
@@ -3806,11 +3806,13 @@ static int test_sample_alert(void)
     bad += check("SAMPLE: another empty slot is said; back to it after a sample: said again", ok);
     frames(1500);
 #endif
+#if FELUCCA_GRAIN                                   /* (this fork leaves GRAIN out by default: core.h) */
     set_engine_of(TSEL, 8u);                         /* GRAIN, SRC USR2 */
     TSEL->p[P_E0] = (int16_t)(SMP_NSETS + 1u);
     frame();
     bad += check("GRAIN on an empty USR2: said", msg_is(nf));
     frames(1500);
+#endif
 #if FELUCCA_SLICE
     set_engine_of(TSEL, 13u);                        /* SLICE, SRC USR3 */
     TSEL->p[P_E0] = 3;
@@ -3823,6 +3825,7 @@ static int test_sample_alert(void)
     bad += check("SLICE on an empty USR3: said; PIANO: not (it has its sample)", ok);
     frames(1500);
 #endif
+#if FELUCCA_SAMPLE || FELUCCA_GRAIN
     /* a project with an empty slot: said after LOADED */
     set_engine_of(TSEL, FELUCCA_SAMPLE ? ENGI_SAMPLE : 8u);   /* (GRAIN without SAMPLE: FELUCCA_SAMPLE=0) */
     TSEL->p[P_E0] = (int16_t)(SMP_NSETS + 1u);
@@ -3837,6 +3840,13 @@ static int test_sample_alert(void)
         seen = msg_is(nf);
     }
     bad += check("a project load with an empty slot: LOADED, then NO SAMPLE", ok && seen);
+#endif
+#if !SMP_ON
+    for (ok = 1, i = 0; i < NTRK; i++)
+        ok &= !snd_missing(&trk[i], &seen_code);
+    frames(20);
+    bad += check("no sample engine (this fork, SMP_ON 0): no track misses a sample, nothing said", ok && !msg_is(nf));
+#endif
     bad += check("missing sample: the icon and NO SAMPLE fit the header",
                  nf[0] == MSG_NOFILE[0] && !text_fit(b, sizeof b, nf + 1, &AF_S, 236 - 106 - 16 - KH_GAP));
     ui_power_on();
@@ -5184,7 +5194,7 @@ static int test_fm4_retired(void)
             seen |= 1u << e;
     }
     bad += check("PRESETS: the list holds every engine's presets but DIGITAL's", seen == all && NENG_SHOWN == NENGINES - 1u - !T303_ON - !S1V_ON - !P600_ON -
-                 !FELUCCA_SLICE - !FELUCCA_SAMPLE - !FELUCCA_LOFI - !FELUCCA_VOICE - !FELUCCA_TRIO);   /* (this fork's switches: core.h) */
+                 !FELUCCA_SLICE - !FELUCCA_SAMPLE - !FELUCCA_LOFI - !FELUCCA_VOICE - !FELUCCA_TRIO - !FELUCCA_GRAIN);   /* (this fork's switches: core.h) */
     go_page(GR_BROWSE);
     set_engine_of(TSEL, 0);
     for (i = 0, seen = 0; i < NENG_SHOWN; i++) {
@@ -5208,7 +5218,11 @@ static int test_fm4_retired(void)
 #if FELUCCA_TRIO
                                             "TRIO",
 #endif
-                                            "WHEEL", "GRAIN", "PHYS", "NOISE",
+                                            "WHEEL",
+#if FELUCCA_GRAIN
+                                            "GRAIN",
+#endif
+                                            "PHYS", "NOISE",
 #if FELUCCA_SLICE
                                             "SLICE",
 #endif

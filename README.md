@@ -86,14 +86,15 @@ On top of upstream Felucca 1.8.5 (the version string is upstream's, 1.8.5); buil
   RESO SWEEP, SYN BRASS, PD BASS. Keys, pads and synths first; levels within the six's. PHASE itself (Felucca-Engines)
   is unchanged: the fork plays the same engine with the longer list (`src/phase_more.c`, `FELUCCA_PHASEX`).
 
-- **Fewer engines, more room.** SAMPLE (4), SLICE (13), LOFI (3), VOICE (5) and TRIO (6) and the built-in sample sets
-  (PIANO, FLUTE, SAX, SLICE's BREAK) are left out of the build by default (`FELUCCA_SAMPLE`, `FELUCCA_SLICE`,
-  `FELUCCA_LOFI`, `FELUCCA_VOICE`, `FELUCCA_TRIO` = 0; `=1` brings each back): about 146 KB of flash for new engines
-  and sounds. Their numbers stay reserved. GRAIN stays and plays the user sample slots USR1..3 (uploaded with the web
-  editor); its factory sounds use USR1. Track 3 starts as DCO STRINGS (was LOFI PULSE LD). TRIO's basses and leads are
-  DCO's and P600's here, its bells PHASE's and FM6's. The engines: ANALOG, FM6, PHASE, WHEEL, GRAIN, PHYS, NOISE, DRUM,
-  DCO, 303, S1VAV, P600; on the EDIT layer INIT is the key after them (D5, was G5). A project (or backup) with a track
-  on one of the five left out is not loaded (EMPTY); a user preset of one plays as FM6.
+- **Fewer engines, more room.** SAMPLE (4), SLICE (13), LOFI (3), VOICE (5), TRIO (6) and GRAIN (8) and the built-in
+  sample sets (PIANO, FLUTE, SAX, SLICE's BREAK) are left out of the build by default (`FELUCCA_SAMPLE`,
+  `FELUCCA_SLICE`, `FELUCCA_LOFI`, `FELUCCA_VOICE`, `FELUCCA_TRIO`, `FELUCCA_GRAIN` = 0; `=1` brings each back): about
+  152 KB of flash for new engines and sounds. Their numbers stay reserved. With no engine left that plays samples, the
+  user sample slots USR1..3 go too: no upload in the web editor (its Samples tab is gone), none in a backup (a backup
+  with samples restores without them). Track 3 starts as DCO STRINGS (was LOFI PULSE LD). TRIO's basses and leads are
+  DCO's and P600's here, its bells PHASE's and FM6's. The engines: ANALOG, FM6, PHASE, WHEEL, PHYS, NOISE, DRUM, DCO,
+  303, S1VAV, P600; on the EDIT layer INIT is the key after them (C5, was G5). A project (or backup) with a track on
+  one of the six left out is not loaded (EMPTY); a user preset of one plays as FM6.
 - **Faster knobs.** MENU > CONTROL > KNOB ACCEL, ON by default here (upstream: OFF), follows the curve of
   [SLOOP](https://github.com/isod89/sloop-fm1) (isod89), after [JIANT FM](https://github.com/juanjiant-bit/JIANT)
   (juanjiant-bit), a little calmer: the faster the turn, the wider the sweep, from x2 at 30 ms a detent to x8 (x2 up to

@@ -113,10 +113,19 @@ export async function restoreBackup(request, file, onProgress = () => {}) {
   const total = archive.objects.reduce((n, o) => n + o.size, 0); let done = 0;
   const ask = async (r, o = {}) => request(r, { timeout: 4000, retries: 0, ...o });
   const put = async (args) => { const a = await ask([BACKUP_CMD.PUT, args]); bkCheck(a[2]); return a; };
+  // The device's sample slots (SMP_INFO): a firmware without them (Felucca's fork without SAMPLE, GRAIN and SLICE)
+  // says 0 and answers no SMP_BEGIN / WRITE / END / ERASE: their objects are skipped, the ones holding a sample listed
+  // in archive.skipped. No answer (firmware before it): the 3 slots.
+  let slots = 3;
+  if (archive.objects.some((o) => o.id >= 32)) {
+    try { slots = (await ask([15, []], { timeout: 1500, retries: 1 }))[0]; } catch (e) { slots = 3; }
+  }
+  archive.skipped = [];
   // Restore live music last. Other objects commit individually; a disconnect can leave a partial restore.
   for (const o of [...archive.objects.slice(2), archive.objects[1], archive.objects[0]]) {
     if (o.id >= 32) {
       const slot = o.id - 32;
+      if (slot >= slots) { if (o.size) archive.skipped.push(o.id); done += o.size; onProgress(done, total); continue; }
       const check = (a) => { if (a[0] !== slot) throw new Error("Unexpected sample reply"); bkCheck(a.at(-1)); };
       if (!o.size) check(await ask([14, [slot]]));
       else {

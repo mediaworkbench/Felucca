@@ -65,6 +65,9 @@ static void panel_setup(void) {}
 static uint32_t flash_ok = 1;
 static void audio_silence(void) {}
 static void fl_inval(uint32_t off, uint32_t n) { (void)off; (void)n; }
+#ifndef SMP_USER_BASE
+#define SMP_USER_BASE 0xA0000u                            /* (eng_sample.c's; this fork without slots, SMP_ON 0) */
+#endif
 static uint8_t *host_flash_ptr(uint32_t off) { return &host_samples[0][0] + off - SMP_USER_BASE; }
 static int fl_erase4k(uint32_t off, uint32_t *took)
 {
@@ -103,7 +106,10 @@ static void reset(void)
     memset(&ed_w, 0, sizeof ed_w); memset(&ui, 0, sizeof ui);
     memset(&favorites, 0, sizeof favorites); memset(&settings, 0, sizeof settings); settings_init();
     memset(proj_slot, 0, sizeof proj_slot); memset(up_bank, 0, sizeof up_bank);
-    memset(&um, 0, sizeof um); memset(usr_nz, 0, sizeof usr_nz);
+    memset(&um, 0, sizeof um);
+#if SMP_ON
+    memset(usr_nz, 0, sizeof usr_nz);
+#endif
     host_progress = 1; host_erases = host_writes = host_wire_n = 0;
     transport_req = panic_req = 0; sx_collect = sx_busy = 0; sx_flush();
     so_r = so_w = mi_r = mi_w = 0; midi_in_overflow = 0; usb.config = 1;
@@ -420,6 +426,7 @@ static int samples(void)
     uint8_t a[640] = {0}, data[257], short_group[] = {0, 0, 4, 0, 1};
     uint32_t n, i;
     int bad = 0;
+#if SMP_ON
     smp_user_hdr_t h;
     reset(); memset(host_samples, 0, sizeof host_samples);
     for (i = 0; i < sizeof data; i++) data[i] = (uint8_t)(i * 37u);
@@ -455,6 +462,15 @@ static int samples(void)
     bad += check("END cannot change published sample zones without BEGIN",
                  request(ED_SMP_END, a, n) == 8u && host_wire[6] == 2 && host_writes == 2 &&
                  usr_zone[0][0].rate == 65536u);
+#else
+    (void)data; (void)short_group; (void)i;
+    reset(); memset(host_samples, 0, sizeof host_samples);
+    n = request(ED_SMP_INFO, a, 0);
+    bad += check("no sample engine (this fork, SMP_ON 0): SMP_INFO says 0 slots", n == 8u && !host_wire[5] && !host_wire[6]);
+    for (i = 11u; i <= 14u; i++)
+        bad += check("  SMP_BEGIN / WRITE / END / ERASE: no reply, nothing erased or written",
+                     !request(i, a, i == 12u ? 6u : i == 13u ? 2u : 1u) && !host_erases && !host_writes);
+#endif
     song.playing = 1; host_progress = 0; a[0] = 0; a[1] = 0;
     bad += check("user-preset STORE does not mutate RAM when audio cannot stop",
                  request(ED_UP_STORE, a, 2) == 8u && host_wire[6] == 2 && !up_used(0));

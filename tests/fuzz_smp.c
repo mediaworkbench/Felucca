@@ -3,6 +3,10 @@
 /* Fuzz harness: random user sample slot headers (half of them valid, zones at the edges of the data) ->
  * smp_user_scan -> SAMPLE / GRAIN / SLICE notes and render. run_tests.sh runs it briefly under ASan / UBSan with a
  * fixed seed.   fuzz_smp [ITERATIONS [SEED]] */
+#ifndef FELUCCA_GRAIN
+#define FELUCCA_GRAIN 1                                 /* the user slots are the subject: with GRAIN (this fork leaves it
+                                                          * and so the slots out by default: core.h SMP_ON) */
+#endif
 #define EDITOR_TEST_NO_MAIN 1
 #include "editor_test.c"                                /* hostsim, the stubs, RAM flash, reset() */
 static uint32_t rs = 0x6A09E667u;

@@ -267,9 +267,9 @@ mkdir -p "$OUT"
 # the hardware layer: firmware/hal, then felucca-bsp (firmware/bsp: chip/, boards/fm1/), as tools/build.py
 HALI="-Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -Ifirmware/src"   # (src: uac_fir.h, which bsp/chip/usb.c includes)
 CC="${CC:-cc} -O1 -Wall -Wno-unused-function $HALI"
-# this fork leaves SAMPLE, LOFI, VOICE and TRIO out (src/core.h); the old-format tests load projects that use them, so they
-# are built with them (upstream's engine set; no sample data needed), without P600 (16 engines: the EDIT layer has 15 keys)
-ENG_ALL="-DFELUCCA_SAMPLE=1 -DFELUCCA_LOFI=1 -DFELUCCA_VOICE=1 -DFELUCCA_TRIO=1 -DFELUCCA_P600=0"
+# this fork leaves SAMPLE, LOFI, VOICE, TRIO and GRAIN out (src/core.h); the old-format tests load projects that use them, so
+# they are built with them (upstream's engine set; no sample data needed), without P600 (16 engines: the EDIT layer has 15 keys)
+ENG_ALL="-DFELUCCA_SAMPLE=1 -DFELUCCA_LOFI=1 -DFELUCCA_VOICE=1 -DFELUCCA_TRIO=1 -DFELUCCA_GRAIN=1 -DFELUCCA_P600=0"
 fail=0
 run() { echo "== $1"; shift; "$@" || fail=1; }
 
@@ -537,7 +537,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     "$OUT/fe_host" > "$OUT/fe_renders.txt" || fail=1
     run "Felucca-Engines with Felucca's tables: the engines' golden renders" diff -u firmware/engines/tests/golden.txt "$OUT/fe_renders.txt"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/union_test" tests/union_test.c -lm
-    run "engine memory (1.5): every switch between the engines with per-part state, against union_golden.txt (this fork's engines: 396 sequences; upstream 720 as in 1.4)" \
+    run "engine memory (1.5): every switch between the engines with per-part state, against union_golden.txt (this fork's engines: 270 sequences; upstream 720 as in 1.4)" \
         "$OUT/union_test" tests/union_golden.txt
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/descdump" tests/descdump.c -lm
     echo "== parameter and engine tables as JSON (for the editor mock test)"

@@ -689,6 +689,7 @@ static uint32_t str_hash(uint32_t h, const char *s)
     return h;
 }
 
+#if FELUCCA_SAMPLE                                 /* (SAMPLE's page only; this fork leaves SAMPLE out by default: core.h) */
 /* One shared, reduced sample display. Decode only in the UI/main loop with a
  * private IMA state, 512 samples per frame; no audio voice state is touched.
  * Cache follows the sample zone, selected note and user-slot generation. */
@@ -764,6 +765,7 @@ static void graph_sample(uint16_t c)
         cv_line(left, 4, left, 90, T_MID); cv_line(right, 4, right, 90, T_MID);
     }
 }
+#endif /* FELUCCA_SAMPLE */
 
 #if FELUCCA_SLICE
 /* SLICES (ui_slice.c): the waveform from the marker before the selected one to the one after it (the selected

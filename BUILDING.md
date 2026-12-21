@@ -82,15 +82,16 @@ Build options (environment, `0` or `1`; defaults in `firmware/src/felucca.c`, `c
 | `FELUCCA_CPU2` | 1 | the second core is built in (MENU > SYSTEM > 2ND CORE, OFF by default); `0`: none of it, 1.6's one-core code and RAM (`firmware/bsp/chip/fm1_cpu1.h`, `firmware/src/fx.c`) |
 | `FELUCCA_UART` | 1 | TRS MIDI IN |
 | `FELUCCA_SLICE` | 0 | the SLICE engine and its BREAK (`0`: engine 13 reserved, so DCO stays 14; this fork's default, upstream's is 1) |
-| `FELUCCA_SAMPLE` | 0 | the SAMPLE engine (4) and the built-in sample sets PIANO, FLUTE, SAX (`tools/gen_samples.py`); `0`: engine 4 reserved, GRAIN plays the user slots USR1..3 only (this fork's default) |
+| `FELUCCA_SAMPLE` | 0 | the SAMPLE engine (4) and the built-in sample sets PIANO, FLUTE, SAX (`tools/gen_samples.py`); `0`: engine 4 reserved (this fork's default) |
 | `FELUCCA_LOFI` | 0 | the LOFI engine (3, Felucca-Engines); `0`: reserved (this fork's default) |
 | `FELUCCA_VOICE` | 0 | the VOICE engine (5, `firmware/src/eng_formant.c`); `0`: reserved (this fork's default) |
 | `FELUCCA_TRIO` | 0 | the TRIO engine (6, Felucca-Engines); `0`: reserved (this fork's default) |
+| `FELUCCA_GRAIN` | 0 | the GRAIN engine (8, `firmware/src/eng_grain.c`); `0`: reserved (this fork's default). The user sample slots USR1..3 (their upload, their place in a backup) exist only with SAMPLE, GRAIN or SLICE built (core.h `SMP_ON`) |
 | `FELUCCA_ICONS` | 1 | parameter icons on the knob cards |
 | `FELUCCA_303` | 1 | the 303 engine (X0X's Open303, `firmware/src/eng_303.c`, `x0x/`) and TB-3PO, its ARP (`0`: engine 15 reserved, no float code) |
 | `FELUCCA_ATEK303` | 0 | the 303 engine's WAVE A.SAW, A.SQR: ATEK303's voice (`firmware/src/atek303.c`, ~7 KB of flash); `0`: SAW, SQR only, a stored A.SAW / A.SQR plays as SQR (this fork's default) |
 | `FELUCCA_S1V` | 1 | the S1VAV engine (S1Vave's voice, `firmware/src/eng_s1v.c`, ~8 KB of flash); `0`: engine 16 reserved. The EDIT layer has keys for 15 engines: see `FELUCCA_P600` |
-| `FELUCCA_P600` | 1 | the P600 engine (Guru-600's Prophet-600 voice, `firmware/src/eng_p600.c`, ~7 KB of flash); `0`: engine 17 reserved. With three of SAMPLE, LOFI, VOICE, TRIO and SLICE at 1 one of the 303, S1VAV and P600 must be 0, with four two of them, with all five three: the EDIT layer has keys for 15 engines (the build says so) |
+| `FELUCCA_P600` | 1 | the P600 engine (Guru-600's Prophet-600 voice, `firmware/src/eng_p600.c`, ~7 KB of flash); `0`: engine 17 reserved. With four of SAMPLE, LOFI, VOICE, TRIO, GRAIN and SLICE at 1 one of the 303, S1VAV and P600 must be 0, with five two of them, with all six three: the EDIT layer has keys for 15 engines (the build says so) |
 | `FELUCCA_AICD` | 1 | TB-3PO's MODE AICD: Aicd's acid line model (`assets/aicd/lm.js`, ~24 KB of flash as `build/gen/felucca_aicd.h` by `tools/gen_aicd.py`); `0`: no MODEL page, TB-3PO's own lines only |
 | `FELUCCA_DBRAIN` | 1 | a DRUM track's BRAIN pages: DrumBrain's pattern model (`assets/drumbrain/model.js`, ~19 KB of flash as `build/gen/felucca_dbrain.h` by `tools/gen_dbrain.py`); `0`: no such pages |
 | `FELUCCA_DKITS` | 1 | the DRUM engine's kits 808 .. JAZZ (KIT 12 ..) and their presets: SLOOP's synthesised kits and their voice (`firmware/src/drum_synth.c`, ~10.7 KB of flash; the kits as `build/gen/felucca_drumkits.h` by `tools/gen_drumkits.py`, their levels in `tools/drumkit_levels.json`); `0`: DRUM's own kits only (STD .. PERC), its renders as before |
