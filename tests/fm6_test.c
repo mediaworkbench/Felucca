@@ -435,10 +435,46 @@ static void macros(void)
         trk[0].p[P_E7] = FM6_OWN;
         fm6_poll();
         check("SLOT back to OWN: the own patch again", fm6_slot[0] == FM6_OWN && !memcmp(fm6_patch[0], own, FP_SIZE));
-        check("SLOT: F1..F8, OWN, then B1..B32 (1.4.1, the voice bank), nothing past it",
-              ENG_FM6.edit[7].max == FM6_OWN + FM6_NBANK && FM6_OWN == FM6_NFACTORY && FM6_NBANK == 32u &&
-              !strcmp(ENG_FM6.edit[7].names[FM6_OWN], "OWN") && !strcmp(ENG_FM6.edit[7].names[FM6_OWN + 1], "B1") &&
-              !strcmp(ENG_FM6.edit[7].names[FM6_OWN + FM6_NBANK], "B32") && !ENG_FM6.edit[7].names[FM6_OWN + FM6_NBANK + 1]);
+        check("SLOT: F1..F8, OWN (8), B1..B32 (9..40, 1.4.1), this fork's F9..F32 (41..64), nothing past it",
+              ENG_FM6.edit[7].max == 64 && FM6_OWN == 8u && FM6_NBANK == 32u && FM6_NFACTORY == 32u &&
+              !strcmp(ENG_FM6.edit[7].names[7], "F8") && !strcmp(ENG_FM6.edit[7].names[FM6_OWN], "OWN") &&
+              !strcmp(ENG_FM6.edit[7].names[FM6_OWN + 1], "B1") && !strcmp(ENG_FM6.edit[7].names[40], "B32") &&
+              !strcmp(ENG_FM6.edit[7].names[41], "F9") && !strcmp(ENG_FM6.edit[7].names[64], "F32") &&
+              !ENG_FM6.edit[7].names[65]);
+        {   /* this fork: F n of the factory index n - 1 both ways; each F9..F32 loads its patch, adopt shows it */
+            uint32_t k, ok = 1;
+            for (k = 0; k < FM6_NFACTORY; k++)
+                ok &= fm6_fac_of(fm6_slot_of(k)) == (int32_t)k && fm6_slot_of(k) == (int32_t)(k < 8u ? k : k + 33u);
+            for (k = 8; k <= 40u; k++)
+                ok &= fm6_fac_of((int32_t)k) < 0;
+            ok &= fm6_fac_of(-1) < 0 && fm6_fac_of(65) < 0 && param_fit(&ENG_FM6.edit[7], 41) == 41 &&
+                  param_fit(&ENG_FM6.edit[7], 64) == 64 && param_fit(&ENG_FM6.edit[7], 20) == (int32_t)FM6_OWN &&
+                  param_fit(&ENG_FM6.edit[7], 99) == 64;
+            for (k = 8; k < FM6_NFACTORY; k++) {
+                uint8_t v[FP_SIZE + 1u];
+                trk[0].p[P_E7] = (int16_t)(k + 33u);
+                fm6_poll();
+                fm6_unpack(FM6_FACTORY[k], v);
+                ok &= fm6_slot[0] == k + 33u && !memcmp(fm6_patch[0], v, FP_SIZE) && FM6_PRESETS[k].e[7] == (int8_t)(k + 33u);
+            }
+            trk[0].p[P_E7] = FM6_OWN;
+            fm6_poll();
+            ok &= fm6_slot[0] == FM6_OWN && !memcmp(fm6_patch[0], own, FP_SIZE);
+            for (k = 8; k < FM6_NFACTORY; k++) {          /* (a load drops the patch kept aside: after the trip above) */
+                uint8_t v[FP_SIZE + 1u];
+                fm6_unpack(FM6_FACTORY[k], v);
+                fm6_set_patch(0, v);
+                trk[0].p[P_E7] = (int16_t)(k & 1u ? FM6_OWN : 2u);   /* (whatever SLOT said before) */
+                fm6_adopt(0);
+                ok &= trk[0].p[P_E7] == (int16_t)(k + 33u) && fm6_slot[0] == k + 33u;
+            }
+            fm6_set_patch(0, own);
+            trk[0].p[P_E7] = FM6_OWN;
+            fm6_adopt(0);
+            ok &= trk[0].p[P_E7] == (int16_t)FM6_OWN;
+            check("F9..F32: SLOT 41..64 load FM6_FACTORY[8..31] (presets 8..31 name them), adopt shows them, OWN "
+                  "brings the own patch back; stored 9..40 fit to OWN, 41..64 stay", ok);
+        }
         trk[0].p[P_E7] = FM6_OWN + 3;                /* B3 without a bank (no store here): refused, SLOT back */
         fm6_poll();
         check("SLOT B3 with no bank: refused (SLOT back to OWN), the patch unchanged", fm6_slot[0] == FM6_OWN &&
@@ -456,7 +492,7 @@ static void macros(void)
             fm6_set_patch(0, v);
             fm6_adopt(0);
             check("fm6_adopt: edited, it is the track's own (OWN)", trk[0].p[P_E7] == FM6_OWN && fm6_slot[0] == FM6_OWN);
-            trk[0].p[P_E7] = FM6_NFACTORY + 3;       /* (a stored B4 of 1.0.2) */
+            trk[0].p[P_E7] = FM6_NF1 + 3;            /* (a stored B4 of 1.0.2) */
             fm6_unpack(FM6_FACTORY[6], v);
             fm6_set_patch(0, v);
             fm6_adopt(0);

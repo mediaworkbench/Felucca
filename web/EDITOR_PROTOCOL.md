@@ -1045,6 +1045,11 @@ it had: a `GET` or the `CHANGED` push shows it), and the device's knob passes ov
 a bank slot: a stored 9..40 (in a project, a user preset or a motion record; 1.0.2 wrote 8..34 for its B1..B27) loads
 as 8, OWN, with the patch that came with it (DESC: SLOT max 40; firmware before 1.4.1: 8).
 
+This fork: 24 more factory patches, F9..F32, at SLOT 41..64 after the bank (DESC: SLOT max 64), so 0..40 mean what
+they meant. They load, are stored and are recorded as F1..F8 are; INFO's `46 01 nfactory 0` says 32 and `FM6_LIST` /
+`FM6_GET` target 2 index them 0..31 (F1..F32: factory index k ≥ 8 is SLOT k + 33). Their FM6 presets are 8..31
+(`PRESET 12 k` loads F k+1). The patches are Melodee's and sloopDX's (`tools/gen_fm6_patches.py`).
+
 Since 1.2 the device edits the patch too (EDIT > OPERATOR, OP ENV, OPERATOR 2: an operator's coarse / fine
 frequency, output level, mode, detune, velocity sensitivity, R1..R4 and L1..L4). Each such edit writes that byte of
 the track's patch and sets SLOT to 8 (OWN), which the editor sees as any SLOT change; the patch it holds for the

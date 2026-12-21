@@ -38,7 +38,9 @@ static const char *const PRESET_CAT[NENGINES] = {
     "DDDD",                      /* 10 DRUM: DRUM KIT; 1.5.6: DEEP KIT, TIGHT KIT, PERC KIT */
 #endif
     "FFFF",                      /* 11 NOISE: WIND, RAIN, ARCADE, METAL */
-    "KUBLPUKU",                  /* 12 FM6: TINE EP, BELL, FM BASS, BRASS, PAD, MARIMBA, ORGAN, PLUCK */
+    "KUBLPUKU"                   /* 12 FM6: TINE EP, BELL, FM BASS, BRASS, PAD, MARIMBA, ORGAN, PLUCK; this fork's 24: */
+    "KKKKKPPLLLLBBBBBBUUUUUUU",  /* TINE EP 2 .. DRAWBARS 2, STRINGS GLASS PAD, BRASS 2 .. SAW LEAD, SOLID BASS .. REESE,
+                                  * MARIMBA 2 .. STEEL DRUM (tools/gen_fm6_patches.py) */
     "DD",                        /* 13 SLICE: CHOP, STUTTER */
     "PLBKKPPLPUUPUFLKPPUP"       /* 14 DCO: the first 20 (STRINGS .. ETHEREAL), then 50 more (BRASS SWEL ..   */
     "LLLLLLLLLLLLLLLPPPPPPKKKKKKKKKKKKKKBBBUUUUUUUUUUUU"    /* GLASSY WAH), 19 more (ORGAN III .. PICCOLO TR): as */

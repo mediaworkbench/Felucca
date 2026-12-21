@@ -74,6 +74,12 @@ On top of upstream Felucca 1.8.5 (the version string is upstream's, 1.8.5); buil
   play from the keys and MIDI by their General MIDI note: kick 2 (B1, 35), snare 2 (E2, 40), the toms (G2, C3), crash
   (C#3), ride (D#3), conga (D#4), shaker (A#4), clave (D#5). TUNE, TONE, DECY, SNAP, ACC and DRV work on them (read
   when a sound is hit); KICK does not apply. `FELUCCA_DKITS=0` builds without them.
+- **24 more FM6 sounds.** FM6's presets go on after PLUCK with patches other FM-1 firmwares made for themselves: 16 from
+  [Melodee](https://github.com/keremimo/melodee) (Kerem Kilic) and 8 from [sloopDX](https://github.com/zvenson/dxsloop)
+  (Sven Trogus), both GPL-3.0: keys (TINE EP 2, EPIANO 2, CLAVINET, CLAV 2, DRAWBARS 2), pads (STRINGS, GLASS PAD),
+  leads (BRASS 2, SYNC LEAD, FLUTE, SAW LEAD), basses (SOLID BASS, SAW BASS, SLAP BASS, SUB BASS, 808 SUB, REESE) and
+  struck and plucked sounds (MARIMBA 2, HARP, KALIMBA, KOTO, BELLS, TUBULAR, STEEL DRUM). SLOT names them F9..F32 and
+  puts them after the voice bank (values 41..64), so OWN and B1..B32 keep their numbers in projects, presets and motion.
 
 - **Fewer engines, more room.** SAMPLE (4), SLICE (13), LOFI (3) and VOICE (5) and the built-in sample sets (PIANO,
   FLUTE, SAX, SLICE's BREAK) are left out of the build by default (`FELUCCA_SAMPLE`, `FELUCCA_SLICE`, `FELUCCA_LOFI`,

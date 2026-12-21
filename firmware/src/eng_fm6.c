@@ -24,7 +24,11 @@
  *         Before 1.0.3 the values 8..34 were F1..F8 then B1..B27, a flash bank (retired: its patches moved into
  *         the user presets, up_fm6.c). A stored value is never a bank slot: projects, user presets and motion
  *         load 9..40 as 8, OWN (params.c param_fit), and the patch comes with the project / the record. So a
- *         project or a preset made with a bank voice sounds the same after the bank is replaced
+ *         project or a preset made with a bank voice sounds the same after the bank is replaced.
+ *         This fork: F9..F32 (41..64) after the bank, 24 more factory patches (tools/gen_fm6_patches.py: Melodee's
+ *         and sloopDX's), so OWN stays 8 and B1..B32 9..40 in every store, motion record and editor; the knob runs
+ *         F1..F8, OWN, B n (the bank's voices), F9..F32. fm6_fac_of / fm6_slot_of turn a SLOT value into a factory
+ *         index (FM6_FACTORY[], FM6_PRESETS[]: preset k is factory patch k) and back
  * The operator envelopes are the voice's amplitude and end it (engine_t.ownenv / done): the track's ADSR,
  * ENV DEST and the matrix's ENV do nothing here. The track's FLT moves MLVL (ENV / LFO -> FLT, the
  * matrix's CUT), SHP the feedback, PIT the pitch (bend, glide, tune: the voice's pitch and fine factor).
@@ -38,8 +42,12 @@
 
 #define ENGI_FM6 12u             /* engines.c ENGINES[] (append-only) */
 #define FM6_POLY 6               /* engine_t.poly */
-#define FM6_OWN FM6_NFACTORY     /* SLOT: the track's own patch (F1..F8 before it) */
+#define FM6_NF1 8u               /* SLOT 0..7: F1..F8, the first factory patches (FM6_FACTORY[0..7]) */
+#define FM6_OWN FM6_NF1          /* SLOT: the track's own patch (F1..F8 before it) */
 #define FM6_NBANK 32u            /* SLOT: B1..B32 after OWN, the voice bank (fm6_vbank.c) */
+#define FM6_FX0 (FM6_OWN + FM6_NBANK + 1u)   /* SLOT 41..: F9.., FM6_FACTORY[8..] (this fork) */
+#define FM6_SLOTMAX (FM6_FX0 + FM6_NFACTORY - FM6_NF1 - 1u)   /* SLOT's highest value, F32 */
+_Static_assert(FM6_NFACTORY >= FM6_NF1 && FM6_SLOTMAX < 128u, "FM6: F1..F8 at 0..7, the rest after the bank");
 #define FM6_PACKED 128u
 
 static uint8_t fm6_patch[NTRK][FP_SIZE + 1u];   /* the tracks' patches (main loop writes, then fm6_pgen) */
@@ -62,6 +70,17 @@ ENG_MEM_FITS("FM6", sizeof(fm6_note_t) * FM6_POLY);
 static uint32_t fm6_bank_used __attribute__((section(".pool")));   /* bit k: B k+1 holds a voice */
 static int (*fm6_bank_read)(uint32_t k, uint8_t *pk) __attribute__((section(".pool")));   /* voice k -> pk, 0 = read */
 
+/* SLOT value s is a factory slot (F1..F8 0..7, F9.. 41..): its FM6_FACTORY index, else -1 */
+static int32_t fm6_fac_of(int32_t s)
+{
+    return s >= 0 && s < (int32_t)FM6_NF1 ? s
+           : s >= (int32_t)FM6_FX0 && s <= (int32_t)FM6_SLOTMAX ? s - (int32_t)FM6_FX0 + (int32_t)FM6_NF1 : -1;
+}
+/* factory index k (< FM6_NFACTORY) -> its SLOT value */
+static int32_t fm6_slot_of(uint32_t k)
+{
+    return k < FM6_NF1 ? (int32_t)k : (int32_t)(k - FM6_NF1 + FM6_FX0);
+}
 /* SLOT value s is a bank slot (B1..B32): its voice number, else -1 */
 static int32_t fm6_bank_slot(int32_t s)
 {
@@ -71,7 +90,7 @@ static int32_t fm6_bank_slot(int32_t s)
 static int fm6_slot_ok(int32_t s)
 {
     int32_t k = fm6_bank_slot(s);
-    return k < 0 ? s >= 0 && s <= (int32_t)FM6_OWN : (int)((fm6_bank_used >> k) & 1u);
+    return k < 0 ? s == (int32_t)FM6_OWN || fm6_fac_of(s) >= 0 : (int)((fm6_bank_used >> k) & 1u);
 }
 
 /* ------------------------------------------------------- patch formats --- */
@@ -177,15 +196,17 @@ static void fm6_set_patch(uint32_t tr, const uint8_t *v)
     fm6_pgen[tr]++;
 }
 
-/* SLOT value s < FM6_NFACTORY: that factory patch into track tr; a bank slot: its voice (0 = loaded; 1 = the bank
+/* SLOT value s, a factory slot: that factory patch into track tr; a bank slot: its voice (0 = loaded; 1 = the bank
  * has none there, nothing changed) */
 static int fm6_load_slot(uint32_t tr, uint32_t s)
 {
     uint8_t v[FP_SIZE + 1u], pk[FM6_PACKED];
     int32_t k = fm6_bank_slot((int32_t)s);
     if (k < 0) {
-        s %= FM6_NFACTORY;
-        memcpy(pk, FM6_FACTORY[s], FM6_PACKED);
+        int32_t f = fm6_fac_of((int32_t)s);
+        f = f < 0 ? 0 : f;                          /* (callers pass a factory slot) */
+        s = (uint32_t)fm6_slot_of((uint32_t)f);
+        memcpy(pk, FM6_FACTORY[f], FM6_PACKED);
     } else if (!fm6_slot_ok((int32_t)s) || !fm6_bank_read || fm6_bank_read((uint32_t)k, pk)) {
         return 1;
     }
@@ -206,13 +227,13 @@ static void fm6_adopt(uint32_t tr)
     fm6_own_ok &= (uint8_t)~(1u << tr);
     if (t->eng_req == ENGI_FM6) {
         uint8_t v[FP_SIZE + 1u];
-        uint32_t k, f = s >= 0 && s < (int32_t)FM6_NFACTORY ? (uint32_t)s : 0u;
+        uint32_t k, f = fm6_fac_of(s) >= 0 ? (uint32_t)fm6_fac_of(s) : 0u;
         for (k = 0; k < FM6_NFACTORY; k++) {
             fm6_unpack(FM6_FACTORY[(f + k) % FM6_NFACTORY], v);
             if (!memcmp(v, fm6_patch[tr], FP_SIZE))
                 break;
         }
-        s = k < FM6_NFACTORY ? (int32_t)((f + k) % FM6_NFACTORY) : (int32_t)FM6_OWN;
+        s = k < FM6_NFACTORY ? fm6_slot_of((f + k) % FM6_NFACTORY) : (int32_t)FM6_OWN;
         t->p[P_E7] = (int16_t)s;
     }
     fm6_slot[tr] = (uint8_t)s;
@@ -224,7 +245,7 @@ static void fm6_track_loaded(const track_t *t)
     uint32_t tr = (uint32_t)(t - trk);
     if (tr < NTRK && t->eng_req == ENGI_FM6) {
         fm6_own_ok &= (uint8_t)~(1u << tr);
-        if (t->p[P_E7] >= 0 && t->p[P_E7] < (int32_t)FM6_NFACTORY)
+        if (fm6_fac_of(t->p[P_E7]) >= 0)
             fm6_load_slot(tr, (uint32_t)t->p[P_E7]);
         else
             fm6_adopt(tr);
@@ -254,7 +275,7 @@ static void fm6_poll(void)
         if (trk[tr].eng_req != ENGI_FM6 || s == fm6_slot[tr])
             continue;
         bit = 1u << tr;
-        if (s < 0 || (s >= (int32_t)FM6_NFACTORY && fm6_bank_slot(s) < 0)) {   /* OWN */
+        if (fm6_fac_of(s) < 0 && fm6_bank_slot(s) < 0) {   /* OWN */
             if (fm6_own_ok & bit) {
                 uint8_t v[FP_SIZE + 1u];
                 fm6_unpack(fm6_own[tr], v);
@@ -271,7 +292,7 @@ static void fm6_poll(void)
             fm6_own_ok |= (uint8_t)bit;
         }
         if (fm6_load_slot(tr, (uint32_t)s))                  /* a bank slot without a voice: SLOT back */
-            trk[tr].p[P_E7] = (int16_t)(fm6_slot[tr] <= FM6_OWN + FM6_NBANK ? fm6_slot[tr] : FM6_OWN);
+            trk[tr].p[P_E7] = (int16_t)(fm6_slot[tr] <= FM6_SLOTMAX ? fm6_slot[tr] : FM6_OWN);
     }
 }
 
@@ -422,10 +443,13 @@ static const char *const N_FM6_ALG[] = {"PAT", "1", "2", "3", "4", "5", "6", "7"
 static const char *const N_FM6_PATCH[] = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "OWN",
                                           "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", "B11", "B12",
                                           "B13", "B14", "B15", "B16", "B17", "B18", "B19", "B20", "B21", "B22", "B23",
-                                          "B24", "B25", "B26", "B27", "B28", "B29", "B30", "B31", "B32", 0};
-_Static_assert(NELEM(N_FM6_PATCH) == FM6_OWN + FM6_NBANK + 2u, "a SLOT name per value");
+                                          "B24", "B25", "B26", "B27", "B28", "B29", "B30", "B31", "B32",
+                                          "F9", "F10", "F11", "F12", "F13", "F14", "F15", "F16", "F17", "F18", "F19",
+                                          "F20", "F21", "F22", "F23", "F24", "F25", "F26", "F27", "F28", "F29", "F30",
+                                          "F31", "F32", 0};
+_Static_assert(NELEM(N_FM6_PATCH) == FM6_SLOTMAX + 2u, "a SLOT name per value");
 
-/* {ALG, FB, MLVL, MRAT, MEG, VMOD, DTUN, SLOT}: the factory patch F1..F8 as it is, DTUN on the pad */
+/* {ALG, FB, MLVL, MRAT, MEG, VMOD, DTUN, SLOT}: the factory patch F1..F32 as it is, DTUN on the pad */
 static const preset_t FM6_PRESETS[] = {
     {"TINE EP", {0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 45, 25, 35), PAT(6)},
     {"BELL", {0, 0, 0, 0, 0, 0, 0, 1}, {0, 0, 127, 0}, 0, 0, FX(0, 10, 30, 70), PAT(7)},
@@ -435,7 +459,34 @@ static const preset_t FM6_PRESETS[] = {
     {"MARIMBA", {0, 0, 0, 0, 0, 0, 0, 5}, {0, 0, 127, 0}, 0, 0, FX(0, 0, 25, 40), PAT(3)},
     {"ORGAN", {0, 0, 0, 0, 0, 0, 0, 6}, {0, 0, 127, 0}, 0, 0, FX(10, 40, 0, 30), PAT(6)},
     {"PLUCK", {0, 0, 0, 0, 0, 0, 0, 7}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 35, 30), PAT(13)},
+    /* this fork: F9..F32 (SLOT 41..64, after the bank), Melodee's and sloopDX's patches (tools/gen_fm6_patches.py):
+     * keys, pads, leads, basses, then the struck and plucked ones */
+    {"TINE EP 2", {0, 0, 0, 0, 0, 0, 0, 41}, {0, 0, 127, 0}, 0, 0, FX(0, 45, 25, 35), PAT(6)},
+    {"EPIANO 2", {0, 0, 0, 0, 0, 0, 0, 42}, {0, 0, 127, 0}, 0, 0, FX(0, 45, 25, 35), PAT(6)},
+    {"CLAVINET", {0, 0, 0, 0, 0, 0, 0, 43}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 15, 20), PAT(6)},
+    {"CLAV 2", {0, 0, 0, 0, 0, 0, 0, 44}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 15, 20), PAT(6)},
+    {"DRAWBARS 2", {0, 0, 0, 0, 0, 0, 0, 45}, {0, 0, 127, 0}, 0, 0, FX(10, 40, 0, 30), PAT(6)},
+    {"STRINGS", {0, 0, 0, 0, 0, 0, 0, 46}, {0, 0, 127, 0}, 0, 0, FX(0, 60, 30, 70), PAT(5)},
+    {"GLASS PAD", {0, 0, 0, 0, 0, 0, 0, 47}, {0, 0, 127, 0}, 0, 0, FX(0, 60, 30, 70), PAT(5)},
+    {"BRASS 2", {0, 0, 0, 0, 0, 0, 0, 48}, {0, 0, 127, 0}, 0, 0, FX(0, 25, 20, 40), PAT(4)},
+    {"SYNC LEAD", {0, 0, 0, 0, 0, 0, 0, 49}, {0, 0, 127, 0}, 0, 1, FX(0, 10, 35, 30), PAT(4)},
+    {"FLUTE", {0, 0, 0, 0, 0, 0, 0, 50}, {0, 0, 127, 0}, 0, 0, FX(0, 10, 25, 45), PAT(4)},
+    {"SAW LEAD", {0, 0, 0, 0, 0, 0, 0, 51}, {0, 0, 127, 0}, 0, 1, FX(0, 30, 35, 30), PAT(4)},
+    {"SOLID BASS", {0, 0, 0, 0, 0, 0, 0, 52}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 10, 10), PAT(2)},
+    {"SAW BASS", {0, 0, 0, 0, 0, 0, 0, 53}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 10, 10), PAT(2)},
+    {"SLAP BASS", {0, 0, 0, 0, 0, 0, 0, 54}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 10, 10), PAT(2)},
+    {"SUB BASS", {0, 0, 0, 0, 0, 0, 0, 55}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 0, 10), PAT(8)},
+    {"808 SUB", {0, 0, 0, 0, 0, 0, 0, 56}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 0, 10), PAT(8)},
+    {"REESE", {0, 0, 0, 0, 0, 0, 0, 57}, {0, 0, 127, 0}, 0, 1, FX(0, 20, 10, 10), PAT(2)},
+    {"MARIMBA 2", {0, 0, 0, 0, 0, 0, 0, 58}, {0, 0, 127, 0}, 0, 0, FX(0, 0, 25, 40), PAT(3)},
+    {"HARP", {0, 0, 0, 0, 0, 0, 0, 59}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 35, 45), PAT(13)},
+    {"KALIMBA", {0, 0, 0, 0, 0, 0, 0, 60}, {0, 0, 127, 0}, 0, 0, FX(0, 0, 30, 40), PAT(3)},
+    {"KOTO", {0, 0, 0, 0, 0, 0, 0, 61}, {0, 0, 127, 0}, 0, 0, FX(0, 0, 30, 40), PAT(3)},
+    {"BELLS", {0, 0, 0, 0, 0, 0, 0, 62}, {0, 0, 127, 0}, 0, 0, FX(0, 10, 30, 70), PAT(7)},
+    {"TUBULAR", {0, 0, 0, 0, 0, 0, 0, 63}, {0, 0, 127, 0}, 0, 0, FX(0, 10, 30, 70), PAT(7)},
+    {"STEEL DRUM", {0, 0, 0, 0, 0, 0, 0, 64}, {0, 0, 127, 0}, 0, 0, FX(0, 0, 25, 35), PAT(3)},
 };
+_Static_assert(NELEM(FM6_PRESETS) == FM6_NFACTORY, "FM6: preset k is factory patch k");
 
 static const engine_t ENG_FM6 = {
     .name = "FM6",
@@ -448,7 +499,7 @@ static const engine_t ENG_FM6 = {
         {"MEG", F_BIPCT, -64, 63, 0, 0, 0},
         {"VMOD", F_INT, -7, 7, 0, 0, 0},
         {"DTUN", F_PCT, 0, 127, 0, 0, 0},
-        {"SLOT", F_INT, 0, FM6_OWN + FM6_NBANK, 0, N_FM6_PATCH, 0},
+        {"SLOT", F_INT, 0, FM6_SLOTMAX, 0, N_FM6_PATCH, 0},
     },
     .presets = FM6_PRESETS,
     .npresets = NELEM(FM6_PRESETS),
