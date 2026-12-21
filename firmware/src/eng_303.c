@@ -14,7 +14,7 @@
  * EDIT 1 (303): CUT RES ENV (env mod) DCY (decay); EDIT 2 (DRIVE): ACC (accent) WAVE (SAW SQR) DRV DTYP (SOFT RAT; DRV 0
  *   bypasses the drive); HOME KNOB 1..4 CUT RES ENV DCY, as a 303's. The track's GLIDE is the SLIDE time (2 .. 360 ms,
  *   0: the stock 60 ms); TUNE, VOLUME and ACC DEC stay at X0X's stock values (the track's LEVEL, MENU's TUNE).
- *   WAVE goes on with A.SAW and A.SQR (FELUCCA_ATEK303): the same pots on another voice, ATEK303's by Animatek
+ *   WAVE goes on with A.SAW and A.SQR (FELUCCA_ATEK303, 0 by default): the same pots on another voice, ATEK303's by Animatek
  *   (atek303.c: a diode ladder, accents that add up, its own oscillator), through the same drive. About twice X0X's
  *   work. GLIDE 0 is its own stock slide (120 ms), GLIDE else twice as slow as on X0X's, as their stock slides.
  * Notes: one voice (.poly), so POLY retriggers it as MONO does. A step's SLIDE (seq.c slide_glide) and, in LEGATO,

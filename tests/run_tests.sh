@@ -591,10 +591,10 @@ if [ -f build/gen/felucca_tables.h ]; then
         "$OUT/p600_test" build/p600_demo
     $CC -O2 -w -ffp-contract=off -Ibuild/gen -Ifirmware/src -o "$OUT/t303_test" tests/t303_test.c -lm
     mkdir -p build/t303_demo
-    run "303: X0X's bass303 sample for sample (slides, accents), pitch, bend, bounds, voice end, lite, level, determinism, A.SAW / A.SQR (ATEK303), demos" \
+    run "303: X0X's bass303 sample for sample (slides, accents), pitch, bend, bounds, voice end, lite, level, determinism, WAVE SAW / SQR only (FELUCCA_ATEK303=0), demos" \
         "$OUT/t303_test" build/t303_demo
-    $CC -O2 -w -ffp-contract=off -DFELUCCA_ATEK303=0 -Ibuild/gen -Ifirmware/src -o "$OUT/t303_test_off" tests/t303_test.c -lm
-    run "303, a FELUCCA_ATEK303=0 build: X0X's voice only, WAVE SAW / SQR" "$OUT/t303_test_off"
+    $CC -O2 -w -ffp-contract=off -DFELUCCA_ATEK303=1 -Ibuild/gen -Ifirmware/src -o "$OUT/t303_test_atek" tests/t303_test.c -lm
+    run "303, a FELUCCA_ATEK303=1 build: A.SAW / A.SQR (ATEK303)" "$OUT/t303_test_atek"
     $CC -O2 -w -ffp-contract=off -Ibuild/gen -Ifirmware/src -o "$OUT/tb3po_test" tests/tb3po_test.c tests/ref/x0x_tb3po_ref.c -lm
     python3 tools/gen_aicd.py "$OUT/felucca_aicd.h" "$OUT/aicd_ref.txt" >/dev/null
     run "TB-3PO: X0X's lines (every draw, 40000 lines, MUTATE chains), the steps, projects, the UI, auto MUTATE; AICD" \
