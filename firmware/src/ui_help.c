@@ -46,6 +46,11 @@ static const struct { const char *title, *hint; } HELP_PAGE[] = {
     {"POLY MOD", "[K1]FENV[K2]OSC B[K3]DEST[EDIT]EXTRAS"},
     {"EXTRAS", "[K1]VINTAGE[K2]KEYS[K3]8, 6 VOICES"},
     {"EXTRAS 2", "[K1]HPF[K4]24, 12 DB[EDIT]VOICE"},
+    {"RANGES", "[K1-3]OSC 1 2 3 FT[EDIT]WAVES"},      /* FMINI (eng_fmini.c) */
+    {"WAVES", "[K1-3]OSC 1 2 3[K4]NOISE[EDIT]TUNE"},
+    {"DETUNE", "[K1]OSC 2[K3]OSC 3[EDIT]MIX"},
+    {"OSC MIX", "[K1-3]OSC 1 2 3[K4]NOISE"},
+    {"MOD OUT", "[K1]LFO, NOISE[K2]DEST[K3]LP, HP"},
     {"LFO B", "[K1]RATE[K2]DEPTH[K3]DEST[LFO]LFO"},
     {"LANES", H_LANES},
     {"LANES 2", H_LANES},

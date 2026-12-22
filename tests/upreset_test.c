@@ -29,7 +29,7 @@ static int eng_stored_ok(uint32_t e)
 {
     return e < NENGINES && (FELUCCA_SLICE || e != ENGI_SLICE) &&
            (!FELUCCA_FM4 || e != ENGI_DCO) && (T303_ON || e != ENGI_303) && (S1V_ON || e != ENGI_S1V) &&
-           (P600_ON || e != ENGI_P600) && (FELUCCA_LOFI || e != ENGI_LOFI) &&
+           (P600_ON || e != ENGI_P600) && (FMINI_ON || e != ENGI_FMINI) && (FELUCCA_LOFI || e != ENGI_LOFI) &&
            (FELUCCA_SAMPLE || e != ENGI_SAMPLE) && (FELUCCA_VOICE || e != ENGI_VOICE) && (FELUCCA_TRIO || e != ENGI_TRIO) && (FELUCCA_GRAIN || e != ENGI_GRAIN);
 }
 #include "../firmware/src/upreset.c"

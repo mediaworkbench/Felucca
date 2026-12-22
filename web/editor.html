@@ -1501,7 +1501,7 @@ function makeMockDevice(opt = {}) {
     E("MIDI", ["USB", "TRS"], 0), E("SYNC", NDASH, 0), E("ROUT", ["CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-16", "TRACK", "OFF"], 0), D("CPU", F.INT, 0, 0, 0),
     D("SLOT", F.INT, 1, 4, 1), E("NAME", NDASH, 0), E("LOAD", NGO, 0), E("SAVE", NGO, 0),
     E("ENG", ["ANALOG", "-", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL",
-      "GRAIN", "PHYS", "DRUM", "NOISE", "FM6", "SLICE", "DCO", "303", "S1VAV", "P600"], 0), E("SET", NGO, 0),
+      "GRAIN", "PHYS", "DRUM", "NOISE", "FM6", "SLICE", "DCO", "303", "S1VAV", "P600", "FMINI"], 0), E("SET", NGO, 0),
     E("CLRSQ", NGO, 0), E("INIT", NGO, 0),
     E("TYPE", ["ROOM", "SPRING", "HALL"], 2),       /* G_RTYPE (id 24, was G_DRCH): the reverb's model (HALL: 1.2) */
     E("TYPE", ["STD", "I", "II", "I+II"], 0),        /* G_CTYPE (id 25, was G_DRLVL): CHORUS TYPE, STD or the BBD */
@@ -1724,6 +1724,34 @@ function makeMockDevice(opt = {}) {
         P("PW PAD", [5, 0, 1, 11, 75, 18, 63, 94], [110, 106, 127, 114], 0, 5), P("FIFTHS PAD", [5, 17, 6, 24, 42, 6, 49, 52], [62, 119, 82, 117], 0, 5),
         P("CHOIR PAD", [2, 24, 4, 24, 37, 124, 65, 0], [80, 0, 93, 118], 0, 5), P("STRINGS", [6, 12, 5, 11, 83, 0, 77, 7], [69, 101, 123, 93], 0, 5),
         P("PULSE MOD", [4, 31, 4, 24, 0, 26, 69, 70], [0, 65, 79, 115], 0, 5)] },  /* (firmware/src/eng_p600.c, p600_presets.h: tools/p600_presets.py) */
+    { name: "FMINI", titles: ["FILTER", "CONTOUR"], edit: [D("CUT", F.PCT, 0, 127, 64), D("EMPH", F.PCT, 0, 127, 40), D("CNTR", F.PCT, 0, 127, 40), D("KBD", F.PCT, 0, 127, 64),
+        D("F.ATK", F.TIME, 0, 127, 0), D("F.DEC", F.TIME, 0, 127, 80), D("F.SUS", F.PCT, 0, 127, 40), D("MOD", F.PCT, 0, 127, 0)],
+      presets: [
+        P("MINI LEAD", [61, 44, 44, 64, 0, 79, 100, 30], [15, 81, 110, 70], 1, 4), P("PROG LEAD", [59, 41, 40, 90, 0, 86, 55, 28], [9, 77, 118, 75], 1, 4),
+        P("SUNRISE", [64, 41, 47, 64, 0, 77, 60, 25], [19, 79, 115, 73], 1, 4), P("HONEY LEAD", [58, 34, 37, 70, 59, 92, 80, 32], [55, 86, 115, 82], 1, 4),
+        P("WARM SQR", [56, 37, 35, 70, 50, 90, 80, 15], [46, 86, 110, 81], 1, 4), P("WHINE LEAD", [56, 42, 0, 100, 0, 72, 100, 18], [46, 84, 120, 79], 1, 4),
+        P("SINE SOLO", [127, 0, 0, 100, 0, 72, 100, 24], [46, 75, 120, 81], 1, 4), P("SOLO FLUTE", [55, 32, 19, 100, 0, 72, 55, 26], [54, 81, 118, 75], 1, 4),
+        P("FAT BASS", [43, 51, 57, 40, 0, 70, 30, 0], [9, 74, 60, 65], 1, 2), P("MINI BASS", [37, 38, 47, 40, 0, 86, 35, 0], [15, 81, 118, 68], 1, 2),
+        P("FUNK BASS", [38, 70, 76, 55, 0, 62, 0, 0], [0, 69, 45, 53], 1, 2), P("RUBBER", [45, 47, 47, 50, 0, 65, 0, 0], [0, 84, 0, 62], 1, 2),
+        P("SOUL BASS", [42, 46, 57, 60, 0, 75, 30, 0], [15, 81, 100, 65], 1, 2), P("SEQ BASS", [47, 61, 57, 60, 0, 64, 0, 0], [0, 67, 0, 50], 1, 13),
+        P("RUBBER SUB", [48, 46, 54, 50, 0, 70, 30, 0], [0, 75, 55, 64], 1, 2), P("DOUBLE SAW", [41, 56, 60, 40, 0, 77, 30, 0], [0, 77, 90, 67], 1, 2),
+        P("SUB BASS", [38, 8, 12, 0, 0, 72, 60, 0], [28, 77, 118, 65], 1, 8), P("E PIANO", [57, 32, 44, 90, 0, 75, 10, 0], [9, 101, 10, 75], 0, 6),
+        P("VELVET EP", [59, 28, 35, 90, 0, 84, 20, 0], [9, 98, 15, 77], 0, 6), P("ELEC PIANO", [61, 29, 44, 90, 0, 77, 15, 0], [0, 100, 12, 76], 0, 6),
+        P("CHORUS EP", [60, 28, 40, 90, 0, 84, 10, 0], [9, 98, 10, 77], 0, 6), P("REED EP", [59, 29, 29, 100, 0, 72, 15, 0], [9, 98, 10, 72], 0, 6),
+        P("SOUL KEYS", [60, 30, 40, 90, 0, 79, 40, 0], [15, 92, 40, 79], 0, 6), P("SYNTH PNO", [49, 25, 63, 110, 0, 77, 0, 0], [0, 106, 0, 77], 0, 6),
+        P("CLAV", [52, 32, 57, 110, 0, 69, 10, 0], [0, 86, 0, 55], 0, 6), P("HARPSI", [63, 32, 29, 100, 0, 68, 0, 0], [0, 93, 0, 59], 0, 3),
+        P("PIPE ORGAN", [68, 6, 0, 100, 0, 62, 127, 0], [39, 62, 127, 59], 0, 5), P("DRAWBAR", [69, 10, 0, 100, 0, 62, 127, 0], [19, 62, 127, 59], 0, 6),
+        P("COMBO ORG", [64, 37, 12, 100, 0, 62, 100, 16], [19, 62, 120, 57], 0, 6), P("ACCORDION", [63, 32, 12, 90, 0, 62, 127, 14], [48, 72, 118, 61], 0, 6),
+        P("POLY BRASS", [42, 39, 60, 64, 75, 92, 70, 20], [61, 86, 118, 84], 0, 5), P("MINI BRASS", [46, 38, 54, 70, 57, 77, 50, 0], [48, 77, 118, 72], 0, 5),
+        P("FRENCH HRN", [44, 30, 37, 60, 65, 84, 60, 14], [62, 81, 118, 81], 0, 5), P("BRASS SWEL", [45, 44, 70, 70, 88, 89, 75, 28], [85, 86, 118, 89], 0, 5),
+        P("HORN SECT", [55, 41, 47, 60, 69, 89, 70, 20], [65, 83, 118, 80], 0, 5), P("PAD SWELL", [37, 33, 69, 40, 103, 108, 70, 40], [103, 106, 118, 108], 0, 5),
+        P("LUSH STRNG", [66, 32, 0, 64, 81, 89, 100, 20], [84, 91, 127, 90], 0, 5), P("STRING ENS", [68, 6, 0, 100, 0, 62, 127, 8], [61, 81, 120, 81], 0, 5),
+        P("WARM PAD", [50, 30, 24, 70, 92, 103, 60, 0], [89, 96, 115, 99], 0, 5), P("PWM STRING", [63, 27, 12, 80, 0, 86, 90, 6], [65, 81, 118, 84], 0, 13),
+        P("CHOIR", [59, 44, 15, 60, 72, 90, 80, 30], [84, 86, 118, 92], 0, 5), P("SWEEP PAD", [38, 48, 68, 40, 106, 110, 40, 0], [96, 99, 115, 101], 0, 5),
+        P("CELLOS", [42, 27, 0, 80, 0, 62, 127, 42], [73, 81, 118, 84], 0, 5), P("VELVET PAD", [59, 27, 0, 64, 84, 92, 90, 12], [89, 90, 116, 92], 0, 5),
+        P("AURORA", [67, 23, 0, 60, 90, 96, 100, 22], [92, 93, 120, 96], 0, 5), P("MIST STRNG", [63, 29, 0, 64, 0, 81, 100, 14], [79, 86, 118, 89], 0, 5),
+        P("CHOIR SOFT", [61, 28, 0, 64, 86, 93, 95, 25], [90, 92, 118, 95], 0, 5), P("MIDNIGHT", [55, 36, 19, 60, 89, 92, 90, 16], [90, 90, 116, 92], 0, 5),
+        P("PLUCK SEQ", [51, 55, 54, 70, 0, 74, 10, 0], [0, 78, 25, 69], 0, 13), P("POP PLUCK", [54, 39, 44, 90, 0, 75, 10, 0], [0, 82, 0, 73], 0, 13)] },  /* (firmware/src/eng_fmini.c, fmini_presets.h: tools/fmini_presets.py --js) */
   ];
   /* this fork (firmware src/core.h: FELUCCA_SAMPLE, FELUCCA_LOFI, FELUCCA_VOICE, FELUCCA_TRIO, FELUCCA_GRAIN,
      FELUCCA_SLICE = 0): their numbers reserved ("-", as engines.c ENG_GONE); with none of SAMPLE, GRAIN and SLICE no
@@ -2352,7 +2380,7 @@ function enumShown(d) {
    the engine numbers. engineOrder(names): the indices of names in that order, "-" (a reserved number) left out; a name
    the list does not know (another firmware) follows in index order */
 const ENGINE_ORDER = ["ANALOG", "FM6", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "PHYS", "NOISE",
-  "SLICE", "DRUM", "DCO", "303", "S1VAV", "P600"];
+  "SLICE", "DRUM", "DCO", "303", "S1VAV", "P600", "FMINI"];
 function engineOrder(names) {
   const rank = (n) => { const k = ENGINE_ORDER.indexOf(n); return k < 0 ? ENGINE_ORDER.length : k; };
   return (names || []).map((n, i) => i).filter((i) => names[i] !== "-")

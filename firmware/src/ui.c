@@ -449,7 +449,7 @@ static uint32_t layer_btn(void);
  * track's (its patch's operators, ui_fm6op.c) */
 static int page_visible(uint32_t i)
 {
-    if (PAGES[i].eng)                                 /* one engine's own pages (P600's) */
+    if (PAGES[i].eng)                                 /* one engine's own pages (P600's, FMINI's) */
         return TSEL->eng_req % NENGINES == PAGES[i].eng - 1u;
     if (PAGES[i].graph == GR_DB1 || PAGES[i].graph == GR_DB2)   /* DrumBrain's: a DRUM track's, after its ARP and ARP 2 */
         return DBRAIN_ON && TSEL->eng_req % NENGINES == ENGI_DRUM;
@@ -1503,6 +1503,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     dco_track_loaded(t, pi);                          /* DCO: the preset's LFO and RANGE */
     s1v_track_loaded(t, pi);                          /* S1VAV: its LFO, wave, masks .. */
     p600_track_loaded(t, pi);                         /* P600: its panel beyond preset_t, LFO, matrix slots .. */
+    fmini_track_loaded(t, pi);                        /* FMINI: its panel beyond preset_t, LFO, GLIDE */
     load_end(t);
 }
 

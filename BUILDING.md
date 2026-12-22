@@ -90,14 +90,15 @@ Build options (environment, `0` or `1`; defaults in `firmware/src/felucca.c`, `c
 | `FELUCCA_ICONS` | 1 | parameter icons on the knob cards |
 | `FELUCCA_303` | 1 | the 303 engine (X0X's Open303, `firmware/src/eng_303.c`, `x0x/`) and TB-3PO, its ARP (`0`: engine 15 reserved, no float code) |
 | `FELUCCA_S1V` | 1 | the S1VAV engine (S1Vave's voice, `firmware/src/eng_s1v.c`, ~8 KB of flash); `0`: engine 16 reserved. The EDIT layer has keys for 15 engines: see `FELUCCA_P600` |
-| `FELUCCA_P600` | 1 | the P600 engine (Guru-600's Prophet-600 voice, `firmware/src/eng_p600.c`, ~7 KB of flash); `0`: engine 17 reserved. With four of SAMPLE, LOFI, VOICE, TRIO, GRAIN and SLICE at 1 one of the 303, S1VAV and P600 must be 0, with five two of them, with all six three: the EDIT layer has keys for 15 engines (the build says so) |
+| `FELUCCA_P600` | 1 | the P600 engine (Guru-600's Prophet-600 voice, `firmware/src/eng_p600.c`, ~7 KB of flash); `0`: engine 17 reserved. With four of SAMPLE, LOFI, VOICE, TRIO, GRAIN and SLICE at 1 one of the 303, S1VAV, P600 and FMINI must be 0, with five two of them, with all six three: the EDIT layer has keys for 15 engines (the build says so) |
+| `FELUCCA_FMINI` | 1 | the FMINI engine (FMini-1 Pro's Minimoog-style voice, `firmware/src/eng_fmini.c`, ~10 KB of flash); `0`: engine 18 reserved. The EDIT layer's keys: see `FELUCCA_P600` |
 | `FELUCCA_AICD` | 1 | TB-3PO's MODE AICD: Aicd's acid line model (`assets/aicd/lm.js`, ~24 KB of flash as `build/gen/felucca_aicd.h` by `tools/gen_aicd.py`); `0`: no MODEL page, TB-3PO's own lines only |
 | `FELUCCA_DBRAIN` | 1 | a DRUM track's BRAIN pages: DrumBrain's pattern model (`assets/drumbrain/model.js`) and the genre styles (`assets/drumbrain/grooves*.txt`, trained by `tools/train_dbrain.py`), ~24 KB of flash as `build/gen/felucca_dbrain.h` by `tools/gen_dbrain.py`; `0`: no such pages |
 | `FELUCCA_DKITS` | 1 | the DRUM engine's kits 808 .. JAZZ (KIT 12 ..) and their presets: SLOOP's synthesised kits and their voice (`firmware/src/drum_synth.c`, ~10.7 KB of flash; the kits as `build/gen/felucca_drumkits.h` by `tools/gen_drumkits.py`, their levels in `tools/drumkit_levels.json`); `0`: DRUM's own kits only (STD .. PERC), its renders as before |
 | `FELUCCA_PHASEX` | 1 | PHASE's 11 more presets after its six (`firmware/src/phase_more.c`: SLOOP's 5 and 6 after Ravel's CZ tones; engine 2 is PHASE with the longer list, Felucca-Engines untouched); `0`: its six only, its renders as before |
-| `FELUCCA_FM4` | 0 | the retired DIGITAL engine (4-operator FM) instead of its FM6 conversion (a test build: the DCO, 303, S1VAV and P600 engines are left out, the EDIT layer has room for 15) |
+| `FELUCCA_FM4` | 0 | the retired DIGITAL engine (4-operator FM) instead of its FM6 conversion (a test build: the DCO, 303, S1VAV, P600 and FMINI engines are left out, the EDIT layer has room for 15) |
 | `FELUCCA_BLE` | 1 | Bluetooth MIDI: the FM-1 as a BLE-MIDI peripheral a computer or phone connects to (on a Mac: Audio MIDI Setup > MIDI Studio > Bluetooth), MENU > MIDI > BLUETOOTH (the setting OFF by default; SCREEN WAKE moves to AUDIO). `firmware/src/midi_ble.c` and the stack in `firmware/src/ble/` (Optimist's, from fm1-base: no JieLi library), ~29 KB of flash, ~5.3 KB of RAM (4.4 KB of it .bss, 0.9 KB pool); no pairing, no clock or SysEx over Bluetooth; beside 2ND CORE too (as Guru-600: M-VAVE's power setup at boot, `fm1_power_stock`, and the radio's first second silent). `0`: none of it (no radio code, the menu as upstream's) |
-| `FELUCCA_ADPCM` | 0 | upstream's ADPCM engine (`firmware/src/eng_adpcm.c`, upstream's engine 14): kept in the tree, not available in this fork (14 is DCO, 15 the 303, 16 S1VAV, 17 P600); `1` stops the build |
+| `FELUCCA_ADPCM` | 0 | upstream's ADPCM engine (`firmware/src/eng_adpcm.c`, upstream's engine 14): kept in the tree, not available in this fork (14 is DCO, 15 the 303, 16 S1VAV, 17 P600, 18 FMINI); `1` stops the build |
 
 `FELUCCA_USB_LAYOUT` (`0` to `3`, default `0`) picks other USB descriptor layouts for testing; see
 `firmware/bsp/chip/usb.c`.
@@ -141,7 +142,7 @@ Runs the firmware's host-side unit and regression tests and, with Node.js, the i
 user presets, projects of every format, backup, the keys and knobs, MIDI (USB, TRS, clock,
 control), USB audio, the update entry and loader, the command-line installer, the UI (the real
 drawing code against stubs: every screen in every palette is rendered and checked for clipped or
-overlapping text; PNGs land in `build/ui_new/`), every engine (DRUM, NOISE, PHYS, FM6, SLICE, DCO, S1VAV, P600, 303 against X0X's own code, the
+overlapping text; PNGs land in `build/ui_new/`), every engine (DRUM, NOISE, PHYS, FM6, SLICE, DCO, S1VAV, P600, FMINI, 303 against X0X's own code, the
 DIGITAL conversion), TB-3PO against X0X's float generator (`tests/ref/`), the chord keys, the modulation matrix, the FX layer, the reverbs and the BBD chorus, the SLICER
 and swing. With `DAISYSP` pointing at a DaisySP checkout, the PHYS models are also compared with
 their floating-point originals; without it that test is skipped. Likewise with `SNES_SPC` pointing at a

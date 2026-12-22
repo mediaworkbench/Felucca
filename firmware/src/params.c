@@ -84,8 +84,8 @@ static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-",
                                              FELUCCA_VOICE ? "VOICE" : "-", FELUCCA_TRIO ? "TRIO" : "-", "WHEEL", FELUCCA_GRAIN ? "GRAIN" : "-", "PHYS",
                                              "DRUM", "NOISE", "FM6", FELUCCA_SLICE ? "SLICE" : "-",
                                              FELUCCA_FM4 ? "-" : "DCO", T303_ON ? "303" : "-",
-                                             S1V_ON ? "S1VAV" : "-", P600_ON ? "P600" : "-"};   /* (engines.c ENGINES[]: 13 ..
-                                                                             * 17 reserved) */
+                                             S1V_ON ? "S1VAV" : "-", P600_ON ? "P600" : "-", FMINI_ON ? "FMINI" : "-"};   /* (engines.c ENGINES[]: 13 ..
+                                                                             * 18 reserved) */
 _Static_assert(sizeof N_ENGNAME / sizeof N_ENGNAME[0] == NENGINES, "N_ENGNAME: a name per engine number");
 
 static const char *const N_SLOT[] = {"A", "B", "C", "D", 0};   /* G_SLOT 1..4 (F_INT: the names split its range) */
@@ -255,6 +255,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         return s1v_desc(id);
     if (t->eng_req == ENGI_P600 && p600_desc(id))     /* P600: the ids it borrows (eng_p600.c) */
         return p600_desc(id);
+    if (t->eng_req == ENGI_FMINI && fmini_desc(id))   /* FMINI: the ids it borrows (eng_fmini.c) */
+        return fmini_desc(id);
     if (id >= P_IA && id <= P_IC)                     /* the INSERT's values as its TYPE names them */
         return ins_desc(t->p[P_ITYPE], id - P_IA);
     if (t->p[P_ESYNC] && (id == P_ATK || id == P_DEC || id == P_REL))   /* ENV SYNC: note values (1.5, #175) */
@@ -266,7 +268,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
  * only; range and default are the same): what the editor protocol, user presets and projects use */
 static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
-    const param_desc_t *d = e == ENGI_S1V ? s1v_desc(id) : e == ENGI_P600 ? p600_desc(id) : 0;   /* S1VAV's, P600's
+    const param_desc_t *d = e == ENGI_S1V ? s1v_desc(id) : e == ENGI_P600 ? p600_desc(id) :
+                            e == ENGI_FMINI ? fmini_desc(id) : 0;   /* S1VAV's, P600's, FMINI's
                                                                              * borrowed ids: their own range and default */
     return id >= P_E0 ? &ENGINES[e]->edit[id - P_E0] : d ? d : &TP[id];
 }
@@ -534,6 +537,18 @@ static const page_t PAGES[] = {
                                                                              * POLY DTUNE */
     {"EXTRAS 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM4_DEC, P_FM4_SUS, P_FM4_REL, P_FTYPE}, ENGI_P600 + 1u},   /* HPF SUB
                                                                              * NOISE SLOPE */
+#endif
+#if FMINI_ON
+    /* FMINI only (eng_fmini.c's borrowed ids): */
+    {"RANGES", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, 0xFF}, ENGI_FMINI + 1u},   /* RNG 1 2 3 */
+    {"WAVES", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, P_FM2_REL}, ENGI_FMINI + 1u},   /* WAV 1 2 3
+                                                                             * COLR */
+    {"DETUNE", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM3_ATK, P_FM3_DEC, P_FM3_SUS, P_FM3_REL}, ENGI_FMINI + 1u},   /* ST 2 CT 2
+                                                                             * ST 3 CT 3 */
+    {"OSC MIX", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM4_ATK, P_FM4_DEC, P_FM4_SUS, P_FM4_REL}, ENGI_FMINI + 1u},   /* OSC 1 2 3
+                                                                             * NOISE */
+    {"MOD OUT", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_LEVEL, P_FM2_LEVEL, P_FTYPE, P_LN2}, ENGI_FMINI + 1u},   /* M.MIX M.DST
+                                                                             * OUT GAIN */
 #endif
     {"LANES", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, P_LN3}},   /* DRUM only: the lane levels */
     {"LANES 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN4, P_LN5, P_LN6, P_LN7}},

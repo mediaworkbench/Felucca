@@ -28,6 +28,8 @@ thanks the work below; each keeps its own licence (see [LICENSE](LICENSE), [LICE
   its presets are made from S1Vave's programs, which its author labels as the Roland S-1's factory patterns
 - P600 engine: the Prophet-600 voice of [Guru-600](https://github.com/MarcGoudy/guru-600) by Marc Massé ([MarcGoudy](https://github.com/MarcGoudy)), a Felucca fork (GPL-3.0);
   its presets are programs of the Prophet-600 v2022 Patch Collection 1 (Andy W., el-folie, imogen, Jpro600k, Matrix12x), from the GliGli p600fw project's v2022 release, as Guru-600 carries them
+- FMINI engine: the voice of [FMini-1 Pro](https://github.com/glamcoder/fmini-1-pro) by Georgiy Mogelashvili ([glamcoder](https://github.com/glamcoder)), on [FMini-1](https://github.com/ruppert/fmini-1) by Guilherme Ruppert ([ruppert](https://github.com/ruppert)), both Felucca forks (GPL-3.0), and 50 of its factory patches;
+  its ladder's calibration was read by FMini-1 from the circuit notes of [CA-72](https://github.com/idlefoundry/ca-72) by idlefoundry (GPL-3.0-or-later)
 - DRUM's kits 808 .. JAZZ: the synthesised drum kits of [SLOOP](https://github.com/isod89/sloop-fm1) by [isod89](https://github.com/isod89) and its drum voice (GPL-3.0)
 - KNOB ACCEL's curve and the LEVEL / PAN glide: [SLOOP](https://github.com/isod89/sloop-fm1)'s by [isod89](https://github.com/isod89), after [JIANT FM](https://github.com/juanjiant-bit/JIANT) by [juanjiant-bit](https://github.com/juanjiant-bit) (GPL-3.0)
 - TB-3PO's AICD mode: the acid line model of [Aicd](https://github.com/mganss/Aicd) by Michael Ganss ([MIT](LICENSES/MIT-Aicd.txt)), as it is

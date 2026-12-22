@@ -164,6 +164,11 @@ static const icon_map_t ICON_MAP[] = {
     {"B SHP", ICON_SHAPE}, {"PM EN", ICON_MOD}, {"PM B", ICON_MOD}, {"PM DS", ICON_MOD}, {"PM D2", ICON_MOD},   /* MIX ATK */
     {"KBD", ICON_KEYTRACK}, {"VINT", ICON_SWEEP}, {"POLY", ICON_VOICE}, {"NOISE", ICON_NOISE}, {"SLOPE", ICON_CUTOFF},
     {"DEST", ICON_MOD}, {"GAIN", ICON_LEVEL},                               /* .. HPF SUB RATE DEPTH: above) */
+    {"EMPH", ICON_RESO}, {"CNTR", ICON_ENV}, {"F.ATK", ICON_ATTACK}, {"F.DEC", ICON_DECAY}, {"F.SUS", ICON_SUSTAIN},   /* FMINI */
+    {"MOD", ICON_MOD}, {"RNG 1", ICON_OCTAVE}, {"RNG 2", ICON_OCTAVE}, {"RNG 3", ICON_OCTAVE}, {"WAV 1", ICON_WAVE},
+    {"WAV 2", ICON_WAVE}, {"WAV 3", ICON_WAVE}, {"ST 2", ICON_TRANSPOSE}, {"CT 2", ICON_DETUNE}, {"ST 3", ICON_TRANSPOSE},
+    {"CT 3", ICON_DETUNE}, {"OSC 1", ICON_LEVEL}, {"OSC 2", ICON_LEVEL}, {"OSC 3", ICON_LEVEL}, {"M.MIX", ICON_MIX},
+    {"M.DST", ICON_MOD}, {"OUT", ICON_CUTOFF},                              /* .. (CUT KBD COLR NOISE GAIN: above) */
     {"DTYP", ICON_DRIVE},                                                   /* 303 (CUT RES ENV DCY ACC WAVE DRV: above) */
     {"ACCENT", ICON_ACCENT}, {"SLIDE", ICON_SLIDE}, {"OCTS", ICON_OCTAVE},                          /* TB-3PO (DENS: above) */
     {"OCTAVE", ICON_OCTAVE}, {"MUTATE", ICON_PROB},
@@ -272,6 +277,7 @@ static uint32_t engine_icon(const char *name)
         {"303", ICON_SLIDE},                  /* (the acid line's slides) */
         {"S1VAV", ICON_STEPS},                 /* (the wave drawn in 16 steps) */
         {"P600", ICON_RESO},                   /* (the ladder's resonance) */
+        {"FMINI", ICON_CUTOFF},                /* (its ladder's low-pass) */
     };
     uint32_t i;
     for (i = 0; i < sizeof M / sizeof M[0]; i++)

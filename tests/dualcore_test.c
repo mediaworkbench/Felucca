@@ -166,6 +166,9 @@ int main(void)
 #else
     sc[n++] = (scen_t){"PHYS morph + DRUM P600 ANALOG", {ENGI_PHYS, ENGI_DRUM, ENGI_P600, 0}, {2, 1, 3, 5}, 1};
 #endif
+#if FMINI_ON
+    sc[n++] = (scen_t){"FMINI FMINI DRUM P600", {ENGI_FMINI, ENGI_FMINI, ENGI_DRUM, ENGI_P600}, {4, 17, 1, 3}, 0};   /* (a noise each) */
+#endif
     sc[n++] = (scen_t){"4 x 303 TWIST", {ENGI_303, ENGI_303, ENGI_303, ENGI_303}, {0, 3, 5, 9}, 0, 1};
 #if FELUCCA_SLICE
     sc[n++] = (scen_t){"SAMPLE SLICE GRAIN PHASE", {ENGI_SAMPLE, 13, 8, 2}, {2, 1, 3, 5}, 0};

@@ -34,6 +34,8 @@ slicer_track 556
 dco_render 489
 s1v_render 597
 p600_render 543
+fmini_render 1197
+fmini_block 48
 t303_block 91
 t303_render 19
 bass303_render 4724

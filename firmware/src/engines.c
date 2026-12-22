@@ -53,10 +53,10 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 #if FELUCCA_SLICE
 #include "eng_slice.c"
 #endif
-#if !FELUCCA_SLICE || !T303_ON || !S1V_ON || !P600_ON || !FELUCCA_SAMPLE || !FELUCCA_LOFI || !FELUCCA_VOICE || !FELUCCA_TRIO || \
+#if !FELUCCA_SLICE || !T303_ON || !S1V_ON || !P600_ON || !FMINI_ON || !FELUCCA_SAMPLE || !FELUCCA_LOFI || !FELUCCA_VOICE || !FELUCCA_TRIO || \
     !FELUCCA_GRAIN
 /* an engine number this build reserves (13 without SLICE, FELUCCA_SLICE=0; 15 without the 303; 16 without S1VAV; 17 without
- * P600; this fork's 3 LOFI,
+ * P600; 18 without FMINI; this fork's 3 LOFI,
  * 4 SAMPLE, 5 VOICE, 6 TRIO, 8 GRAIN with their switches 0): never selectable,
  * never stored (eng_stored_ok), silent */
 static void gone_note_on(struct track *t, voice_t *v) { (void)t; (void)v; }
@@ -94,6 +94,13 @@ static void s1v_track_loaded(track_t *t, uint32_t pi) { (void)t; (void)pi; }
 static const param_desc_t *p600_desc(uint32_t id) { (void)id; return 0; }   /* (params.c) */
 static int p600_static(uint32_t id) { (void)id; return 0; }                 /* (motion.c, ui_events.c) */
 static void p600_track_loaded(track_t *t, uint32_t pi) { (void)t; (void)pi; }
+#endif
+#if FMINI_ON
+#include "eng_fmini.c"          /* FMINI: FMini-1 Pro's Minimoog-style voice (Guilherme Ruppert, Georgiy Mogelashvili) */
+#else
+static const param_desc_t *fmini_desc(uint32_t id) { (void)id; return 0; }  /* (params.c) */
+static int fmini_static(uint32_t id) { (void)id; return 0; }                /* (motion.c, ui_events.c) */
+static void fmini_track_loaded(track_t *t, uint32_t pi) { (void)t; (void)pi; }
 #endif
 #if FELUCCA_ADPCM
 #include "eng_adpcm.c"           /* ADPCM: BRR waves and an FIR echo, its DSP ported from snes_spc (adpcm_dsp.c, LGPL-2.1+) */
@@ -158,6 +165,11 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_P600,                   /* 17 (ENGI_P600) */
 #else
     &ENG_GONE,                   /* 17: reserved (FELUCCA_P600=0, FELUCCA_FM4) */
+#endif
+#if FMINI_ON
+    &ENG_FMINI,                  /* 18 (ENGI_FMINI) */
+#else
+    &ENG_GONE,                   /* 18: reserved (FELUCCA_FMINI=0, FELUCCA_FM4) */
 #endif
 };
 _Static_assert(NELEM(ENGINES) == NENGINES, "ENGINES[]: one per engine number");
@@ -244,7 +256,7 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #endif
     10,                          /* DRUM */
 #if !FELUCCA_FM4
-    ENGI_DCO,                    /* DCO, then 303, S1VAV, P600: last, so every other engine keeps its key on the EDIT layer */
+    ENGI_DCO,                    /* DCO, then 303, S1VAV, P600, FMINI: last, so every other engine keeps its key on the EDIT layer */
 #endif
 #if T303_ON
     ENGI_303,
@@ -255,17 +267,20 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #if P600_ON
     ENGI_P600,
 #endif
+#if FMINI_ON
+    ENGI_FMINI,
+#endif
 };
 _Static_assert(NELEM(ENGINE_ORDER) == NENG_SHOWN, "ENGINE_ORDER: every engine one can pick");
 
 /* the engines one can pick (engine 1 only with FELUCCA_FM4, 13 only with FELUCCA_SLICE, 14 not with FELUCCA_FM4, 15
- * with T303_ON, 16 with S1V_ON, 17 with P600_ON; 3, 4, 5, 6, 8 with FELUCCA_LOFI, FELUCCA_SAMPLE, FELUCCA_VOICE, FELUCCA_TRIO, FELUCCA_GRAIN), in ENGINE_ORDER: eng_ok(e), the n-th of them eng_vis(n), e's place among them eng_rank(e), the next /
+ * with T303_ON, 16 with S1V_ON, 17 with P600_ON, 18 with FMINI_ON; 3, 4, 5, 6, 8 with FELUCCA_LOFI, FELUCCA_SAMPLE, FELUCCA_VOICE, FELUCCA_TRIO, FELUCCA_GRAIN), in ENGINE_ORDER: eng_ok(e), the n-th of them eng_vis(n), e's place among them eng_rank(e), the next /
  * previous one eng_step(e, dir) (wraps) */
 static int eng_ok(uint32_t e)
 {
     return e < NENGINES && (FELUCCA_FM4 || e != ENGI_DIGITAL) && (FELUCCA_SLICE || e != ENGI_SLICE) &&
            (!FELUCCA_FM4 || e != ENGI_DCO) && (T303_ON || e != ENGI_303) && (S1V_ON || e != ENGI_S1V) &&
-           (P600_ON || e != ENGI_P600) && (FELUCCA_LOFI || e != ENGI_LOFI) &&
+           (P600_ON || e != ENGI_P600) && (FMINI_ON || e != ENGI_FMINI) && (FELUCCA_LOFI || e != ENGI_LOFI) &&
            (FELUCCA_SAMPLE || e != ENGI_SAMPLE) && (FELUCCA_VOICE || e != ENGI_VOICE) && (FELUCCA_TRIO || e != ENGI_TRIO) &&
            (FELUCCA_GRAIN || e != ENGI_GRAIN);
 }

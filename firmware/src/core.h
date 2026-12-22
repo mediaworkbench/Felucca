@@ -72,8 +72,12 @@ static int16_t tb3_tw[NTRK];     /* TWIST (tb3po.c tb3_twist): each 303 track's 
 #define FELUCCA_P600 1           /* the P600 engine (eng_p600.c, Guru-600's Prophet-600 voice), engine 17; FELUCCA_P600=0: a
                                   * reserved slot */
 #endif
-#define NENGINES 18              /* the engine numbers (engines.c ENGINES[]: append-only): SLICE 13 (FELUCCA_SLICE=0: a
-                                  * reserved slot, so DCO keeps its number), DCO 14, 303 15, S1VAV 16, P600 17 */
+#ifndef FELUCCA_FMINI
+#define FELUCCA_FMINI 1          /* the FMINI engine (eng_fmini.c, FMini-1 Pro's Minimoog-style voice), engine 18;
+                                  * FELUCCA_FMINI=0: a reserved slot */
+#endif
+#define NENGINES 19              /* the engine numbers (engines.c ENGINES[]: append-only): SLICE 13 (FELUCCA_SLICE=0: a
+                                  * reserved slot, so DCO keeps its number), DCO 14, 303 15, S1VAV 16, P600 17, FMINI 18 */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
 #define ENGI_LOFI 3u             /* reserved with FELUCCA_LOFI=0, as SLICE */
 #define ENGI_VOICE 5u            /* reserved with FELUCCA_VOICE=0, as SLICE (ENGI_SAMPLE 4: below) */
@@ -86,6 +90,8 @@ static int16_t tb3_tw[NTRK];     /* TWIST (tb3po.c tb3_twist): each 303 track's 
 #define S1V_ON (FELUCCA_S1V && !FELUCCA_FM4)    /* S1VAV can be picked */
 #define ENGI_P600 17u            /* reserved with FELUCCA_P600=0 (and FELUCCA_FM4), as SLICE */
 #define P600_ON (FELUCCA_P600 && !FELUCCA_FM4)  /* P600 can be picked */
+#define ENGI_FMINI 18u           /* reserved with FELUCCA_FMINI=0 (and FELUCCA_FM4), as SLICE */
+#define FMINI_ON (FELUCCA_FMINI && !FELUCCA_FM4)   /* FMINI can be picked */
 #ifndef FELUCCA_AICD
 #define FELUCCA_AICD 1           /* TB-3PO's AICD mode (tb3po.c): Aicd's acid line model, ~24 KB of flash (build/gen
                                   * felucca_aicd.h, tools/gen_aicd.py); 0: TB-3PO's own lines only */
@@ -106,12 +112,12 @@ static int16_t tb3_tw[NTRK];     /* TWIST (tb3po.c tb3_twist): each 303 track's 
                                   * ~9 KB of flash; 0: DRUM's own kits only, the engine as it was */
 #endif
 /* the engines one can pick: PRESETS, the EDIT layer, the editor, in the display order of engines.c ENGINE_ORDER. DCO
- * (14), 303 (15), S1VAV (16) and P600 (17) not with FELUCCA_FM4 (a test build of the retired DIGITAL: the EDIT layer's keys hold 15 engines at
+ * (14), 303 (15), S1VAV (16), P600 (17) and FMINI (18) not with FELUCCA_FM4 (a test build of the retired DIGITAL: the EDIT layer's keys hold 15 engines at
  * most, ui_layer.c) */
-#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - !FELUCCA_SLICE - FELUCCA_FM4 - !T303_ON - !S1V_ON - !P600_ON - \
+#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - !FELUCCA_SLICE - FELUCCA_FM4 - !T303_ON - !S1V_ON - !P600_ON - !FMINI_ON - \
                     !FELUCCA_SAMPLE - !FELUCCA_LOFI - !FELUCCA_VOICE - !FELUCCA_TRIO - !FELUCCA_GRAIN)
 #if NENG_SHOWN > 15
-#error "more than 15 engines: the EDIT layer has no key for INIT (SAMPLE, LOFI, VOICE, TRIO, GRAIN and SLICE: at most three of them on beside the 303, S1VAV and P600; each more one of those off)"
+#error "more than 15 engines: the EDIT layer has no key for INIT (SAMPLE, LOFI, VOICE, TRIO, GRAIN and SLICE: at most three of them on beside the 303, S1VAV, P600 and FMINI; each more one of those off)"
 #endif
 #define UP_SLOTS 32u             /* user presets (upreset.c) */
 

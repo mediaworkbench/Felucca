@@ -103,7 +103,7 @@ watches (v2, `WATCH`), the device also sends push frames (cmds 23, 24, 26) at an
 | string | ASCII bytes, ended by a 0 byte |
 | scope | 0 = parameter of the selected track (`P_*`, 0..P_COUNT−1); 1 = global parameter (`G_*`, 0..G_COUNT−1) |
 | track | 0..3: tracks 1..4 (synth parts) |
-| engine byte | 0..NENGINES−1 (firmware before 1.0: NENGINES = its drum track, no engine). The numbers are fixed, new engines are appended: 0 ANALOG, 1 reserved (DIGITAL before 1.0: see below), 2 PHASE, 3 LOFI, 4 SAMPLE, 5 VOICE, 6 TRIO, 7 WHEEL, 8 GRAIN, 9 PHYS, 10 DRUM, 11 NOISE, 12 FM6, 13 SLICE, 14 DCO, 15 303, 16 S1VAV, 17 P600 (NENGINES 18; 17 with S1VAV, 16 with the 303, 15 with DCO alone, 14 up to 1.6.1; a build with `FELUCCA_SLICE=0` reserves 13, one with `FELUCCA_FM4=1` 14, 15, 16 and 17, one with `FELUCCA_303=0` 15, one with `FELUCCA_S1V=0` 16, one with `FELUCCA_P600=0` 17). The device and the editor list them in another order (ANALOG FM6 PHASE LOFI SAMPLE VOICE TRIO WHEEL GRAIN PHYS NOISE SLICE DRUM DCO 303 S1VAV P600: `ENGINE_ORDER`); the numbers stay |
+| engine byte | 0..NENGINES−1 (firmware before 1.0: NENGINES = its drum track, no engine). The numbers are fixed, new engines are appended: 0 ANALOG, 1 reserved (DIGITAL before 1.0: see below), 2 PHASE, 3 LOFI, 4 SAMPLE, 5 VOICE, 6 TRIO, 7 WHEEL, 8 GRAIN, 9 PHYS, 10 DRUM, 11 NOISE, 12 FM6, 13 SLICE, 14 DCO, 15 303, 16 S1VAV, 17 P600, 18 FMINI (NENGINES 19; 18 with P600, 17 with S1VAV, 16 with the 303, 15 with DCO alone, 14 up to 1.6.1; a build with `FELUCCA_SLICE=0` reserves 13, one with `FELUCCA_FM4=1` 14 to 18, one with `FELUCCA_303=0` 15, one with `FELUCCA_S1V=0` 16, one with `FELUCCA_P600=0` 17, one with `FELUCCA_FMINI=0` 18). The device and the editor list them in another order (ANALOG FM6 PHASE LOFI SAMPLE VOICE TRIO WHEEL GRAIN PHYS NOISE SLICE DRUM DCO 303 S1VAV P600 FMINI: `ENGINE_ORDER`); the numbers stay |
 
 The engine parameters are `P_E0..P_E7`: P_COUNT−8 .. P_COUNT−1 (109..116 since 1.9; 106..113 in 1.8; 103..110 in 1.5 .. 1.7; 96..103 in 1.2 .. 1.4; 91..98 in
 1.1), and `INFO` gives `P_E0`.
@@ -972,6 +972,38 @@ and settings formats.
   own now end at 128): the settings record stays PER5. The user-slot marker (`FAV_GET` / `FAV_SET`, engine `NENGINES`) is
   18 now: take NENGINES from `INFO`.
 
+## After P600: the FMINI engine
+
+No new command or INFO tag; `INFO` says NENGINES 19. P_COUNT and P_E0 are unchanged, and so are the project, user preset
+and settings formats.
+
+- **Engine 18, FMINI**: FMini-1 Pro's three-oscillator voice in the Minimoog's style (Guilherme Ruppert, Georgiy
+  Mogelashvili, GPL-3.0-only): E1..E8 CUT, EMPH, CNTR, KBD, F.ATK, F.DEC, F.SUS, MOD; 50 factory presets; four voices a
+  track. Last in `ENGINE_ORDER`. Reserved (silent, never stored) with `FELUCCA_FMINI=0` or `FELUCCA_FM4=1`. Firmware
+  before it (NENGINES 18 or less) refuses an FMINI engine byte: `UP_PUT` rc 1, a project holding one shows EMPTY there, a
+  user preset of one reads as an empty slot.
+- **Track parameters it borrows.** As S1VAV's and P600's (above): `DESC` gives their label, range, default and names for the
+  selected track's engine. Another engine's sound load sets them back. An FMINI factory sound also sets the track's LFO
+  (RATE, WAVE, FADE, PIT / AMP), ENV -> PIT and GLIDE.
+
+  | parameter | on an FMINI track |
+  | --- | --- |
+  | `P_FM1_ATK`, `P_FM1_DEC`, `P_FM1_SUS` | RNG 1, RNG 2, RNG 3: LO 32 16 8 4 2 (feet; default 8, 8, 16) |
+  | `P_FM2_ATK`, `P_FM2_DEC`, `P_FM2_SUS` | WAV 1, WAV 2, WAV 3: TRI SHARK SAW SQR PLS W, PLS N, SINE (default SAW) |
+  | `P_FM2_REL` | COLR: the noise WHITE, PINK |
+  | `P_FM3_ATK`, `P_FM3_DEC` | ST 2 -7..7 semitones, CT 2 -50..50 cents: OSC 2 against OSC 1 (default 0, 8) |
+  | `P_FM3_SUS`, `P_FM3_REL` | ST 3, CT 3: OSC 3's (default 0, -6) |
+  | `P_FM4_ATK` .. `P_FM4_REL` | OSC 1, OSC 2, OSC 3, NOISE: the mixer's levels (0 off; default 100, 90, 0, 0) |
+  | `P_FM1_LEVEL` | M.MIX: the modulation's source, 0 the LFO .. 127 noise |
+  | `P_FM2_LEVEL` | M.DST: OFF OSC FILT BOTH, where MOD goes |
+  | `P_FTYPE` | OUT: LP, HP |
+  | `P_LN2` | GAIN: the sound's own level, LEVEL's scale (1..126: (v - 112) / 2 dB, 112 = 0 dB the default, 0 OFF); a factory sound sets it |
+
+- COLR, M.DST and OUT cannot be a motion target on an FMINI track (`MOTION` 3 / 5 answer rc 1); its other borrowed ids can.
+- **Favourites**: engine 18's are kept in the 303's row (engine 15) past its presets, bytes 8..15 (64 presets at most; the
+  303's own now end at 64): the settings record stays PER5. The user-slot marker (`FAV_GET` / `FAV_SET`, engine
+  `NENGINES`) is 19 now: take NENGINES from `INFO`.
+
 ## v7: full backup (65-67)
 
 INFO advertises `42 01 caps`: bit 0 = `BACKUP_LIST` / `BACKUP_GET` (read), bit 1 = `BACKUP_PUT` (restore);
@@ -1212,7 +1244,7 @@ HI-CON NIGHT MONO; 1.0.2: GREY is the MONO of 1.0.1, MONO a new black and white 
 fields are 127.
 Both u28 signatures are four least-significant-first 7-bit bytes; compare them
 to refresh changed favorites and user slots. Factory references use stable
-engine/preset ids; engine NENGINES (from `INFO`: 17; 16 with the 303, 15 with DCO alone, 14 up to 1.6.1) denotes a user slot. An empty user slot
+engine/preset ids; engine NENGINES (from `INFO`: 19; 18 with P600, 17 with S1VAV, 16 with the 303, 15 with DCO alone, 14 up to 1.6.1) denotes a user slot. An empty user slot
 cannot be marked. Factory DRUM sounds use the same favorite path.
 
 rc 0 = applied and saved; 1 = invalid arguments; 2 = unsupported feature;

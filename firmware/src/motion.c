@@ -45,11 +45,12 @@ static int motion_param(uint32_t id)
                                         * switches it for a step, fx.c track_insert fades over), 1.9's DUCK DEPTH and
                                         * RELEASE (not its SOURCE: routing), E0..E7) */
 }
-/* .. on track t: of the ids S1VAV and P600 borrow only the ones that are their movements (eng_s1v.c s1v_static,
- * eng_p600.c p600_static) */
+/* .. on track t: of the ids S1VAV, P600 and FMINI borrow only the ones that are their movements (eng_s1v.c s1v_static,
+ * eng_p600.c p600_static, eng_fmini.c fmini_static) */
 static int motion_id_ok(const track_t *t, uint32_t id)
 {
-    return motion_param(id) && !(t->eng_req == ENGI_S1V && s1v_static(id)) && !(t->eng_req == ENGI_P600 && p600_static(id));
+    return motion_param(id) && !(t->eng_req == ENGI_S1V && s1v_static(id)) && !(t->eng_req == ENGI_P600 && p600_static(id)) &&
+           !(t->eng_req == ENGI_FMINI && fmini_static(id));
 }
 static int motion_valid(const motion_store_t *m)
 {

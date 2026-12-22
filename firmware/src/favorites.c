@@ -6,9 +6,10 @@
  * ext (the settings' PER5, settings_persist.c: zero in every older setting = none starred); ext[0][31], past DCO's
  * presets, holds this fork's MENU settings (ui.c fork_prefs). Engine 16 (S1VAV) has the upper half of 15's row,
  * ext[1][16..31], so PER5 stays as it is: 128 presets each. Engine 17 (P600) has 14's (DCO, 70 presets) from byte 16 to
- * 30, ext[0][16..30], before the fork's settings: 120 presets, DCO's row 128 */
+ * 30, ext[0][16..30], before the fork's settings: 120 presets, DCO's row 128. Engine 18 (FMINI) has 15's (the 303, 8 presets)
+ * from byte 8 to 15, ext[1][8..15]: 64 presets, the 303's row 64 */
 #define FAV_EXT 2u
-#define FAV_ENGINES (14u + FAV_EXT + 2u)   /* the engines that have a row here */
+#define FAV_ENGINES (14u + FAV_EXT + 3u)   /* the engines that have a row here */
 typedef struct {
     uint8_t factory[16][32]; /* engine 0..13, preset 0..255 (rows 14, 15: see above) */
     uint32_t user, filter;
@@ -19,12 +20,12 @@ _Static_assert(NENGINES <= FAV_ENGINES, "favorites: a row per engine");
 static uint8_t *favorite_row(uint32_t engine)   /* (engine < NENGINES) */
 {
     return engine < 14u ? favorites.factory[engine] : engine < 16u ? favorites.ext[engine - 14u]
-           : engine == 16u ? &favorites.ext[1][16] : &favorites.ext[0][16];
+           : engine == 16u ? &favorites.ext[1][16] : engine == 17u ? &favorites.ext[0][16] : &favorites.ext[1][8];
 }
 static uint8_t *fav_bit(uint32_t engine, uint32_t preset, uint8_t *mask)   /* the byte and bit of a factory preset */
 {
-    if (engine < NENGINES && preset < (engine < 14u ? 256u : engine < 17u ? 128u : 120u)) {   /* (15 and 16 share a
-                                                                             * row, 14 and 17 another) */
+    static const uint8_t N[5] = {128, 64, 128, 120, 64};   /* 14 .. 18: 15, 18 and 16 share a row, 14 and 17 another */
+    if (engine < NENGINES && preset < (engine < 14u ? 256u : N[engine - 14u])) {
         *mask = (uint8_t)(1u << (preset % 8u));
         return &favorite_row(engine)[preset / 8u];
     }

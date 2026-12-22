@@ -811,6 +811,9 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
 #if P600_ON
        S_P6_EDIT1, S_P6_EDIT2, S_P6_PW, S_P6_SHP, S_P6_FENV, S_P6_PM, S_P6_X1, S_P6_X2, S_P6_LFOB, S_P6_LAYER, S_P6_PRESETS,
 #endif
+#if FMINI_ON
+       S_FM_EDIT1, S_FM_EDIT2, S_FM_RNG, S_FM_WAV, S_FM_DET, S_FM_MIX, S_FM_MOD, S_FM_LAYER, S_FM_PRESETS,
+#endif
        S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "phrases", "project", "tools", "song_empty", "song", "step", "auto_steps", "auto_add_chance", "automation", "drum",
@@ -851,6 +854,10 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
 #if P600_ON
     "p600_edit1", "p600_edit2", "p600_pw_sync", "p600_wave_shp", "p600_flt_env", "p600_poly_mod", "p600_extras",
     "p600_extras2", "p600_lfo_b", "p600_edit_layer", "p600_presets",
+#endif
+#if FMINI_ON
+    "fmini_edit1", "fmini_edit2", "fmini_ranges", "fmini_waves", "fmini_detune", "fmini_osc_mix", "fmini_mod_out",
+    "fmini_edit_layer", "fmini_presets",
 #endif
     };
 
@@ -1311,6 +1318,23 @@ static void setup(int s)
     }
     case S_P6_LAYER: eng(ENGI_P600); go_home(); ui.layer = LAYER_EDIT; break;
     case S_P6_PRESETS: eng(ENGI_P600); apply_preset_to(TSEL, 26); go_title("PRESETS"); break;
+#endif
+#if FMINI_ON
+    /* FMINI (eng_fmini.c, params.c PAGES[].eng): its EDIT pages with E PIANO, the widest values; its cell of the EDIT
+     * layer; PRESETS */
+    case S_FM_EDIT1: case S_FM_EDIT2: case S_FM_RNG: case S_FM_WAV: case S_FM_DET: case S_FM_MIX: case S_FM_MOD: {
+        static const char *const T[] = {"EDIT 1", "EDIT 2", "RANGES", "WAVES", "DETUNE", "OSC MIX", "MOD OUT"};
+        eng(ENGI_FMINI);
+        apply_preset_to(TSEL, 17);
+        if (s == S_FM_WAV) { TSEL->p[FM_WAV] = 1; TSEL->p[FM_WAV + 1] = 4; TSEL->p[FM_COLR] = 0; }
+        if (s == S_FM_DET) { TSEL->p[FM_ST2] = -7; TSEL->p[FM_CT2] = -50; TSEL->p[FM_CT3] = -50; }
+        if (s == S_FM_MOD) { TSEL->p[FM_MDST] = 3; TSEL->p[FM_GAIN] = 60; }
+        go_title(T[s - S_FM_EDIT1]);
+        ui.hot_col = 3; ui.hot_t = 30;
+        break;
+    }
+    case S_FM_LAYER: eng(ENGI_FMINI); go_home(); ui.layer = LAYER_EDIT; break;
+    case S_FM_PRESETS: eng(ENGI_FMINI); apply_preset_to(TSEL, 33); go_title("PRESETS"); break;
 #endif
     case S_EDIT_303: eng(ENGI_303); go_title("EDIT 2"); ui.hot_col = 3; ui.hot_t = 30; break;   /* the 303: ACC .. DTYP */
     /* ARP on a 303 track (ui_tb3po.c): GENERATE with X0X's default line (seed BEEF, C minor); MUTATE in C# PHRY (SCL's),

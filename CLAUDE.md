@@ -107,8 +107,8 @@ in `src/ble/`, kept as fm1-base has it (settings and glue go in `midi_ble.c`); i
 DIGITAL (`FELUCCA_FM4`) is retired: engine 1 is reserved and its sounds load as FM6 via `fm4_convert.c`.
 Upstream's ADPCM (`eng_adpcm.c`, upstream's engine 14) is in the tree but has no number in this fork: 14 is DCO, so
 `FELUCCA_ADPCM=1` stops the build (`core.h`); its `#if FELUCCA_ADPCM` blocks are kept as upstream has them for merges.
-Engine numbers are append-only (SLICE 13, DCO 14, 303 15, S1VAV 16, P600 17); `NENGINES` is 18 in every build: a build without SLICE,
-with `FELUCCA_303=0`, `FELUCCA_S1V=0`, `FELUCCA_P600=0` or `FELUCCA_FM4=1` reserves its slot instead (`engines.c` `eng_ok` / `eng_stored_ok`), and
+Engine numbers are append-only (SLICE 13, DCO 14, 303 15, S1VAV 16, P600 17, FMINI 18); `NENGINES` is 19 in every build: a build without SLICE,
+with `FELUCCA_303=0`, `FELUCCA_S1V=0`, `FELUCCA_P600=0`, `FELUCCA_FMINI=0` or `FELUCCA_FM4=1` reserves its slot instead (`engines.c` `eng_ok` / `eng_stored_ok`), and
 the EDIT layer has keys for at most 15 engines plus INIT (`ui_layer.c` `LY_INIT < 16`; CLEAN INIT is the INIT dialog's
 KNOB 1). On a 303 track ARP opens TB-3PO (`ui_tb3po.c`: GENERATE / MUTATE, OCT+ a new line, OCT- a MUTATE) instead of
 the arpeggiator (`seq.c` `arp_mode`); a project keeps its settings in that track's FM6 area (`tb3po.c` `tb3_pack`). Its key is
@@ -124,6 +124,10 @@ P600 (`eng_p600.c`, Guru-600's Prophet-600 voice, integer) borrows ids the same 
 `P_DRNG`, `P_FTYPE`; `p600_desc`, `p600_static` for the switches); its pages are `PAGES[]` entries with `.eng = ENGI_P600 + 1`.
 A factory sound's extras (FLT ENV, LFO, matrix slots 3/4, UNISON) come from `p600_track_loaded`. Its presets:
 `tools/p600_presets.py` from Guru-600's `p600_bank.h`, v2022 programs only (`PICK` append-only).
+FMINI (`eng_fmini.c`, FMini-1 Pro's Minimoog-style voice, integer) borrows 19 ids the same way (`fmini_desc`, `fmini_static`;
+pages in `PAGES[]`); its state is in the part's engine memory. A voice stays within `FMINI_VMAX`: `mix_part` is 32-bit. Its
+ladder's tables: `tools/fmini_filter.py`, not `fmini_filter.h` by hand; its presets: `tools/fmini_presets.py` from an FMini-1 Pro
+checkout (`PICK` append-only, `GAIN` levels each; `tests/fmini_test.c` with LEVELS=1 prints how far each is off).
 
 **Stored formats and compatibility.** Projects (FUN1..FUN10, `project.c`), user presets (`upreset.c`), settings,
 the FM6 voice bank and the full backup live in NOR flash (`storage.c`, A/B copies, tested against torn writes and

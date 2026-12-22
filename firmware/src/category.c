@@ -58,6 +58,9 @@ static const char *const PRESET_CAT[NENGINES] = {
     "KKKKKKKPPPPPP",             /* .. VOX HUMANA and the strings, HORNS .. SAD BRASS, SOFT STAB HARMONICS; 8 more: SHADE PAD
                                   * VOICE PAD, PERF KEYS WIND ORGAN, DEEP SQR SYNC BASS, SWELL LEAD UNISON LD; 13 at their
                                   * GAIN: CLAV .. NIGHT POLY, NOIR PAD .. PULSE MOD (tools/p600_presets.py) */
+    "LLLLLLLLBBBBBBBBBKKKKKKKKKKKKKLLLLLPPPPPPPPPPPPPUU",   /* 18 FMINI: MINI LEAD .. SOLO FLUTE, FAT BASS .. SUB BASS, E
+                                  * PIANO .. ACCORDION, POLY BRASS .. HORN SECT, PAD SWELL .. MIDNIGHT, PLUCK SEQ, POP PLUCK
+                                  * (tools/fmini_presets.py) */
 };
 static uint32_t preset_cat(uint32_t e, uint32_t k)    /* factory preset k of engine e */
 {

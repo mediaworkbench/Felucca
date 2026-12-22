@@ -212,6 +212,12 @@
 #                   six, the ids it borrows (and their defaults back on another engine), the same state the same samples,
 #                   the presets' level against DCO's, the cost per voice; demos in build/p600_demo/. Its pages:
 #                   tests/ui_test.c test_p600.
+# FMINI (tests/fmini_test.c): FMini-1 Pro's Minimoog-style voice (src/eng_fmini.c): pitch of the three oscillators, their RANGES,
+#                   ST and CT, the ladder singing at the hardware's pitches and with KBD at 1 V/oct, no DC, bounded at the
+#                   corners (no preset at a voice's bound), MOD and COLR with nothing to change change no sample, GAIN,
+#                   a click-free retrigger, the 4-voice cap, the knobs' glide, the ids it borrows (and their defaults back
+#                   on another engine), the same state the same samples, the presets' level against DCO's, the cost per
+#                   voice; demos in build/fmini_demo/. Its pages: tests/ui_test.c test_fmini.
 # 303 (tests/t303_test.c): X0X's Open303 (src/eng_303.c, src/x0x/: X0X's files, their hashes): the engine's block sample
 #                   for sample X0X's bass303 (notes, accents, MONO's SLIDE steps, LEGATO's overlapping keys, releases, a
 #                   cold start), pitch and the bend, an accent, bounded at the corners, the voice's end and the core's
@@ -270,8 +276,8 @@ mkdir -p "$OUT"
 HALI="-Ifirmware/hal -Ifirmware/bsp/chip -Ifirmware/bsp/boards/fm1 -Ifirmware/src"   # (src: uac_fir.h, which bsp/chip/usb.c includes)
 CC="${CC:-cc} -O1 -Wall -Wno-unused-function $HALI"
 # this fork leaves SAMPLE, LOFI, VOICE, TRIO and GRAIN out (src/core.h); the old-format tests load projects that use them, so
-# they are built with them (upstream's engine set; no sample data needed), without P600 (16 engines: the EDIT layer has 15 keys)
-ENG_ALL="-DFELUCCA_SAMPLE=1 -DFELUCCA_LOFI=1 -DFELUCCA_VOICE=1 -DFELUCCA_TRIO=1 -DFELUCCA_GRAIN=1 -DFELUCCA_P600=0"
+# they are built with them (upstream's engine set; no sample data needed), without P600 and FMINI (17 engines: the EDIT layer has 15 keys)
+ENG_ALL="-DFELUCCA_SAMPLE=1 -DFELUCCA_LOFI=1 -DFELUCCA_VOICE=1 -DFELUCCA_TRIO=1 -DFELUCCA_GRAIN=1 -DFELUCCA_P600=0 -DFELUCCA_FMINI=0"
 fail=0
 run() { echo "== $1"; shift; "$@" || fail=1; }
 
@@ -598,6 +604,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     mkdir -p build/p600_demo
     run "P600: pitch, DC, bounds, resonance, LFO B / PM / SHAPE neutral, retrigger, POLY 8 / 6, UNISON, borrowed ids, determinism, level, cost, demos" \
         "$OUT/p600_test" build/p600_demo
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fmini_test" tests/fmini_test.c -lm
+    mkdir -p build/fmini_demo
+    run "FMINI: pitch, the ladder in tune, DC, bounds, MOD neutral, GAIN, retrigger, voices, glide, borrowed ids, determinism, level, cost, demos" \
+        "$OUT/fmini_test" build/fmini_demo
     $CC -O2 -w -ffp-contract=off -Ibuild/gen -Ifirmware/src -o "$OUT/t303_test" tests/t303_test.c -lm
     mkdir -p build/t303_demo
     run "303: X0X's bass303 sample for sample (slides, accents), pitch, bend, bounds, voice end, lite, level, determinism, WAVE bounds, demos" \
@@ -623,6 +633,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "UI, a FELUCCA_S1V=0 build: engine 16 reserved, the EDIT layer's keys as before S1VAV" "$OUT/ui_test_nos1v"
     $CC -w -DFELUCCA_P600=0 -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_nop600" tests/ui_test.c -lm
     run "UI, a FELUCCA_P600=0 build: engine 17 reserved, the EDIT layer's keys as before P600" "$OUT/ui_test_nop600"
+    $CC -w -DFELUCCA_FMINI=0 -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_nofmini" tests/ui_test.c -lm
+    run "UI, a FELUCCA_FMINI=0 build: engine 18 reserved, the EDIT layer's keys as before FMINI" "$OUT/ui_test_nofmini"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fm6_test" tests/fm6_test.c -lm
     mkdir -p build/fm6_demo
     run "FM6: algorithms, envelopes, retrigger, DC, clipping, macros, patch formats, voices, cost, demos" "$OUT/fm6_test" build/fm6_demo

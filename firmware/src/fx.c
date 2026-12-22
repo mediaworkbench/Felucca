@@ -1141,8 +1141,8 @@ static uint16_t part_cost[NTRK];                        /* the last block's, per
 static const uint16_t ENG_VCOST[NENGINES] = {163, FELUCCA_FM4 ? 181 : 0, 162, FELUCCA_LOFI ? 67 : 0,
                                              FELUCCA_SAMPLE ? 70 : 0, FELUCCA_VOICE ? 174 : 0, FELUCCA_TRIO ? 144 : 0, 143, FELUCCA_GRAIN ? 189 : 0, 309, 113, 134,
                                              181, FELUCCA_SLICE ? 129 : 0, 290, T303_ON ? 240 : 0,
-                                             S1V_ON ? 300 : 0, P600_ON ? 350 : 0};   /* (.., SLICE, DCO, 303, S1VAV,
-                                                                             * P600: its presets in six voices, 1.2 x DCO's) */
+                                             S1V_ON ? 300 : 0, P600_ON ? 350 : 0, FMINI_ON ? 300 : 0};   /* (.., SLICE, DCO, 303, S1VAV,
+                                                                             * P600: its presets in six voices, 1.2 x DCO's; FMINI) */
 #endif
 
 #if FELUCCA_UAC_STEMS

@@ -46,6 +46,14 @@ On top of upstream Felucca 1.8.5 (the version string is upstream's, 1.8.5); buil
   where the program lies far off). Not taken from Guru-600: its SysEx import / export, its 255
   program places, MORPH, its panel and CC map. A voice costs about 1.2 times a DCO voice, so eight are near the
   device's limit on their own: past it voices are shed, as with every engine. `FELUCCA_P600=0` builds without it (~7 KB).
+- **FMINI engine (18): the Minimoog-style voice of [FMini-1 Pro](https://github.com/glamcoder/fmini-1-pro)** (Georgiy
+  Mogelashvili, on Guilherme Ruppert's [FMini-1](https://github.com/ruppert/fmini-1), GPL-3.0), the engine only. Three
+  oscillators (triangle, shark, saw, square, two pulses, sine; LO and 32' to 2') and white or pink noise through a 24 dB
+  ladder that sings in tune past 8 of 10 on EMPH, with its own contour. Up to 4 voices a track; VOICE > MONO for one, as
+  the original. EDIT 1 has CUT, EMPH, CNTR (the contour's amount) and KBD; EDIT 2 F.ATK, F.DEC, F.SUS and MOD. More pages
+  follow: RANGES, WAVES, DETUNE, OSC MIX, and MOD OUT (LFO or noise to pitch and / or filter, a high-pass output, GAIN).
+  The mod wheel is a vibrato. 50 of FMini-1 Pro's 200 sounds, levelled against DCO's. Not taken: its panel, its patch
+  places, arpeggiator and effects. A voice costs about as much as a DCO voice. `FELUCCA_FMINI=0` builds without it (10 KB).
 - **TB-3PO, a line generator for the 303.** On a 303 track ARP opens TB-3PO instead of the arpeggiator: three
   generators (X0X's TB-3PO, the AICD model, ACID), knobs that change the playing line from its next bar, line numbers and
   history, morphing between two lines, and links to the drums and the other tracks. See
@@ -89,7 +97,7 @@ On top of upstream Felucca 1.8.5 (the version string is upstream's, 1.8.5); buil
   user sample slots USR1..3 go too: no upload in the web editor (its Samples tab is gone), none in a backup (a backup
   with samples restores without them). Track 3 starts as DCO STRINGS (was LOFI PULSE LD). TRIO's basses and leads are
   DCO's and P600's here, its bells PHASE's and FM6's. The engines: ANALOG, FM6, PHASE, WHEEL, PHYS, NOISE, DRUM, DCO,
-  303, S1VAV, P600; on the EDIT layer INIT is the key after them (C5, was G5). A project (or backup) with a track on
+  303, S1VAV, P600, FMINI; on the EDIT layer INIT is the key after them (D5, was G5). A project (or backup) with a track on
   one of the six left out is not loaded (EMPTY); a user preset of one plays as FM6.
 - **Faster knobs.** MENU > CONTROL > KNOB ACCEL, ON by default here (upstream: OFF), follows the curve of
   [SLOOP](https://github.com/isod89/sloop-fm1) (isod89), after [JIANT FM](https://github.com/juanjiant-bit/JIANT)
@@ -116,8 +124,8 @@ On top of upstream Felucca 1.8.5 (the version string is upstream's, 1.8.5); buil
 
 Compatibility: the engine order is append-only, so projects and sounds of the engines built load unchanged, and with
 all four switches at 1 every earlier golden render is bit for bit as before. Upstream's ADPCM engine (its engine 14, off by default there) is not
-available here: 14 is DCO, 15 the 303, 16 S1VAV and 17 P600 (`FELUCCA_ADPCM=1` stops the build). Firmware up to 1.6.1 resets the new DCO favourites setting (PER5) and shows projects that use
-the DCO engine as EMPTY; so does any firmware before S1VAV or P600 with a project that uses it.
+available here: 14 is DCO, 15 the 303, 16 S1VAV, 17 P600 and 18 FMINI (`FELUCCA_ADPCM=1` stops the build). Firmware up to 1.6.1 resets the new DCO favourites setting (PER5) and shows projects that use
+the DCO engine as EMPTY; so does any firmware before S1VAV, P600 or FMINI with a project that uses it.
 
 ## TB-3PO: the 303 line generator
 

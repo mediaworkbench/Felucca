@@ -4171,15 +4171,19 @@ static int test_quick_layers(void)
     key_up(white(eng_rank(2))); frame();
     key_down(white(1)); key_up(white(1)); frame();
     ok &= TSEL->eng_req == ENGI_FM6;                    /* (G3: FM6, second in ENGINE_ORDER) */
-#if P600_ON
+#if FMINI_ON
     key_down(white(NENG_SHOWN - 1u)); key_up(white(NENG_SHOWN - 1u)); frame();
-    ok &= TSEL->eng_req == ENGI_P600;                   /* (the last key: P600) */
+    ok &= TSEL->eng_req == ENGI_FMINI;                  /* (the last key: FMINI) */
+#endif
+#if P600_ON
+    key_down(white(NENG_SHOWN - 1u - FMINI_ON)); key_up(white(NENG_SHOWN - 1u - FMINI_ON)); frame();
+    ok &= TSEL->eng_req == ENGI_P600;                   /* (before it: P600) */
 #endif
 #if S1V_ON
-    key_down(white(NENG_SHOWN - 1u - P600_ON)); key_up(white(NENG_SHOWN - 1u - P600_ON)); frame();
+    key_down(white(NENG_SHOWN - 1u - FMINI_ON - P600_ON)); key_up(white(NENG_SHOWN - 1u - FMINI_ON - P600_ON)); frame();
     ok &= TSEL->eng_req == ENGI_S1V;                    /* (before it: S1VAV) */
 #endif
-#define LY_303 (NENG_SHOWN - 1u - P600_ON - S1V_ON)     /* (before them: 303) */
+#define LY_303 (NENG_SHOWN - 1u - FMINI_ON - P600_ON - S1V_ON)     /* (before them: 303) */
     key_down(white(LY_303)); key_up(white(LY_303)); frame();
     ok &= TSEL->eng_req == (T303_ON ? ENGI_303 : FELUCCA_FM4 ? ENGI_DRUM : ENGI_DCO);   /* (303;
                                                          * FELUCCA_FM4 has neither 303 nor DCO: DRUM) */
@@ -4191,7 +4195,7 @@ static int test_quick_layers(void)
     ok &= !memcmp(TSEL->step, before.step, sizeof before.step) && TSEL->p[P_SLEN] == before.p[P_SLEN] &&
           TSEL->p[P_SLCR] == SL_STUT;
     btn_up(B_EDIT); frame();
-    bad += check("EDIT + white key n: the n-th engine shown (FM6 2nd, DRUM, DCO, 303, S1VAV, P600 last), while playing; steps, LEN, SLICER stay",
+    bad += check("EDIT + white key n: the n-th engine shown (FM6 2nd, DRUM, DCO, 303, S1VAV, P600, FMINI last), while playing; steps, LEN, SLICER stay",
                  ok);
     hold(B_SAVE);
     bad += check("  SAVE held: UNDO back to before the layer's loads, the steps untouched",
@@ -5193,7 +5197,7 @@ static int test_fm4_retired(void)
         if (e < NENGINES)
             seen |= 1u << e;
     }
-    bad += check("PRESETS: the list holds every engine's presets but DIGITAL's", seen == all && NENG_SHOWN == NENGINES - 1u - !T303_ON - !S1V_ON - !P600_ON -
+    bad += check("PRESETS: the list holds every engine's presets but DIGITAL's", seen == all && NENG_SHOWN == NENGINES - 1u - !T303_ON - !S1V_ON - !P600_ON - !FMINI_ON -
                  !FELUCCA_SLICE - !FELUCCA_SAMPLE - !FELUCCA_LOFI - !FELUCCA_VOICE - !FELUCCA_TRIO - !FELUCCA_GRAIN);   /* (this fork's switches: core.h) */
     go_page(GR_BROWSE);
     set_engine_of(TSEL, 0);
@@ -5203,7 +5207,7 @@ static int test_fm4_retired(void)
     }
     bad += check("PRESETS KNOB 2: the engines in order, DIGITAL skipped, back to the first",
                  seen == all && TSEL->eng_req == 0u && eng_step(0, 1) == ENGI_FM6 && eng_step(ENGI_FM6, 1) == 2u &&
-                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == (P600_ON ? ENGI_P600 : S1V_ON ? ENGI_S1V : T303_ON ? ENGI_303 : ENGI_DCO));
+                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == (FMINI_ON ? ENGI_FMINI : P600_ON ? ENGI_P600 : S1V_ON ? ENGI_S1V : T303_ON ? ENGI_303 : ENGI_DCO));
     {   /* the display order (engines.c ENGINE_ORDER): every engine one can pick once; the PRESETS list follows it */
         static const char *const ORDER[] = {"ANALOG", "FM6", "PHASE",
 #if FELUCCA_LOFI                                /* (this fork leaves LOFI, SAMPLE, VOICE, SLICE out by default: core.h) */
@@ -5236,6 +5240,9 @@ static int test_fm4_retired(void)
 #if P600_ON
                                             "P600",
 #endif
+#if FMINI_ON
+                                            "FMINI",
+#endif
                                             };
         uint32_t last = 0xFFu, r = 0, n = 0;
         ok = NENG_SHOWN == NELEM(ORDER);
@@ -5251,7 +5258,7 @@ static int test_fm4_retired(void)
             last = e;
             r++;
         }
-        bad += check("engines shown ANALOG FM6 PHASE ... NOISE SLICE DRUM DCO 303 S1VAV P600 (ENGINE_ORDER); PRESETS lists them so",
+        bad += check("engines shown ANALOG FM6 PHASE ... NOISE SLICE DRUM DCO 303 S1VAV P600 FMINI (ENGINE_ORDER); PRESETS lists them so",
                      ok && r == NENG_SHOWN);
     }
     /* a user preset stored with engine 1: kept as it is, it loads as FM6 with the converted patch */
@@ -10683,6 +10690,143 @@ static int test_p600(void)
     return bad;
 }
 
+/* FMINI's pages (params.c, PAGES[].eng), the ids it borrows (eng_fmini.c fmini_desc) through a preset, CLEAN INIT, a
+ * project, a user preset and a change of engine, as motion and locks (the three switches never), its favourites */
+#if FMINI_ON
+static uint32_t fm_differ(const int16_t *a, const int16_t *b)   /* the borrowed ids that differ */
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < P_E0; i++)
+        n += fmini_desc(i) && a[i] != b[i];
+    return n;
+}
+#endif
+static int test_fmini(void)
+{
+    int bad = 0;
+#if FMINI_ON
+    static const char *const PG[] = {"EDIT 1", "EDIT 2", "RANGES", "WAVES", "DETUNE", "OSC MIX", "MOD OUT", "VOICE",
+                                     "VOICE 2", "VOICE 3", "EDIT 1"};
+    track_t before;
+    int ok;
+    uint32_t i, e, k, n;
+    uint8_t fp;
+    ui_power_on();
+    set_engine(ENGI_FMINI);
+    bad += check("FMINI: EDIT steps EDIT 1, EDIT 2, RANGES, WAVES, DETUNE, OSC MIX, MOD OUT, VOICE ..",
+                 engine_cycle(PG, NELEM(PG)));
+    for (ok = 1, i = 0; i < NPAGES; i++)
+        if (str_eq(PAGES[i].title, "LANES") || str_eq(PAGES[i].title, "RANGE") || str_eq(PAGES[i].title, "FILTER") ||
+            str_eq(PAGES[i].title, "VCA ENV") || str_eq(PAGES[i].title, "OPERATOR") || str_eq(PAGES[i].title, "OSC 2") ||
+            str_eq(PAGES[i].title, "DRAW") || str_eq(PAGES[i].title, "LFO B"))
+            ok &= !page_visible(i);
+    for (e = 0; e < NENGINES; e++)                        /* its pages on it alone, the others' rules as they were */
+        if (eng_ok(e)) {
+            set_engine(e);
+            for (i = 0; i < NPAGES; i++)
+                if (PAGES[i].eng)
+                    ok &= page_visible(i) == (PAGES[i].eng == e + 1u);
+        }
+    bad += check("FMINI: its pages on no other engine, DCO's ANALOG's DRUM's FM6's S1VAV's P600's not on it", ok);
+
+    set_engine(ENGI_FMINI);
+    clean_engine();
+    for (ok = 1, n = 0, i = 0; i < P_E0; i++)
+        if (fmini_desc(i)) {
+            ok &= TSEL->p[i] == fmini_desc(i)->def;
+            n++;
+        }
+    TSEL->engine = TSEL->eng_req;                         /* (the audio side's switch: trk_nvoice reads it) */
+    ok &= n == 19u && TSEL->p[FM_GAIN] == FM_GAIN_0DB && trk_nvoice(TSEL) == FM_POLY;
+    bad += check("FMINI: CLEAN INIT: its own defaults (19 ids), four voices", ok);
+
+    go_title("RANGES");
+    turn(EN_K1, 1); ok = TSEL->p[FM_RNG] == 4;
+    turn(EN_K3, -9); ok &= TSEL->p[FM_RNG + 2] == 0;
+    go_title("WAVES");
+    turn(EN_K1, 9); ok &= TSEL->p[FM_WAV] == 6;
+    turn(EN_K4, 1); ok &= TSEL->p[FM_COLR] == 1;
+    go_title("DETUNE");
+    turn(EN_K1, -3); ok &= TSEL->p[FM_ST2] == -3;
+    turn(EN_K1, -9); ok &= TSEL->p[FM_ST2] == -7;
+    turn(EN_K4, -4); ok &= TSEL->p[FM_CT3] == -10;
+    go_title("OSC MIX");
+    turn(EN_K4, 5); ok &= TSEL->p[FM_NOIS] == 5;
+    go_title("MOD OUT");
+    turn(EN_K2, 3); ok &= TSEL->p[FM_MDST] == 3;
+    turn(EN_K3, 1); ok &= TSEL->p[FM_OUT] == 1;
+    turn(EN_K4, -2); ok &= TSEL->p[FM_GAIN] == FM_GAIN_0DB - 2;
+    bad += check("FMINI: the knobs of RANGES, WAVES, DETUNE, OSC MIX, MOD OUT", ok);
+
+    /* motion and locks: the continuous ones and the ranges and waves, never the three switches */
+    ui_power_on();
+    set_engine(ENGI_FMINI);
+    for (ok = 1, n = 0, i = 0; i < P_E0; i++)
+        if (fmini_desc(i)) {
+            int mv = !fmini_static(i);
+            ok &= ev_id_ok(TSEL, i) == mv && (motion_put(TSEL, 0, i, (int16_t)fmini_desc(i)->min, 0) == 0) == mv;
+            n += mv;
+        }
+    ok &= n == 16u && motion_count(TSEL) == 16u;
+    set_engine(ENGI_DRUM);
+    ok &= motion_count(TSEL) == 0u;                       /* (the engine's own ids: gone with it) */
+    bad += check("FMINI: 16 of its ids record and show as AUTOMATION, not its 3 switches, and go with the engine", ok);
+
+    /* stored: a project, a user preset; and off the engine nothing is left of it */
+    ui_power_on();
+    set_engine(ENGI_FMINI);
+    apply_preset(17);                                     /* (E PIANO) */
+    TSEL->p[FM_ST2] = -7; TSEL->p[FM_CT2] = -50; TSEL->p[FM_CT3] = 50; TSEL->p[FM_COLR] = 1; TSEL->p[FM_OUT] = 1;
+    TSEL->p[FM_GAIN] = 90; TSEL->p[FM_MMIX] = 33; TSEL->p[FM_MDST] = 2;
+    before = *TSEL;
+    project_save(1);
+    up_store(4, "FMI");
+    set_engine(ENGI_DRUM);
+    for (ok = 1, i = 0; i < 8u; i++)
+        ok &= TSEL->p[P_LN0 + i] == TP[P_LN0 + i].def;
+    set_engine(0u);
+    ok &= TSEL->p[P_FTYPE] == TP[P_FTYPE].def;
+    for (i = P_FM1_ATK; i <= P_FM4_LEVEL; i++)
+        ok &= TSEL->p[i] == TP[i].def;
+    bad += check("FMINI -> DRUM, ANALOG: the ids it borrowed back at their own defaults", ok);
+    project_load(1); frame();
+    bad += check("FMINI: a project keeps its sound, the negative ST and CT too", TSEL->eng_req == ENGI_FMINI &&
+                 TSEL->preset == 17u && !fm_differ(TSEL->p, before.p));
+    set_engine(0u);
+    up_load(4); frame();
+    bad += check("FMINI: a user preset keeps it too", TSEL->eng_req == ENGI_FMINI && !fm_differ(TSEL->p, before.p));
+#if P600_ON
+    set_engine(ENGI_P600); set_engine(ENGI_FMINI); clean_engine();
+    for (ok = 1, i = 0; i < P_E0; i++)                    /* (two engines that borrow the same ids, one after the other) */
+        ok &= !fmini_desc(i) || TSEL->p[i] == fmini_desc(i)->def;
+    set_engine(ENGI_P600); clean_engine();
+    for (i = 0; i < P_E0; i++)
+        ok &= !p600_desc(i) || TSEL->p[i] == p600_desc(i)->def;
+    bad += check("FMINI <-> P600: each finds its own defaults in the ids both borrow", ok);
+#endif
+    fp = fork_prefs;
+    for (ok = 1, i = 0; i < NENGINES; i++)                /* the favourites: 18's in 15's row, past the 303's (favorites.c) */
+        for (k = 0; k < ENGINES[i]->npresets; k++)
+            favorite_set(i, k, 0);
+    n = ENGINES[ENGI_FMINI]->npresets - 1u;
+    favorite_set(ENGI_FMINI, 0, 1); favorite_set(ENGI_FMINI, n, 1);
+    for (i = 0; i < NENGINES; i++)
+        for (k = 0; k < 256u; k++)
+            ok &= favorite_has(i, k) == (i == ENGI_FMINI && (k == 0u || k == n));
+    favorite_set(15u, 7, 1); favorite_set(16u, 0, 1);     /* (the 303's last, S1VAV's first: the row's other parts) */
+    for (k = 0; k < 256u; k++)
+        ok &= favorite_has(ENGI_FMINI, k) == (k == 0u || k == n);
+    ok &= favorite_has(15u, 7) && favorite_has(16u, 0) && fork_prefs == fp;
+    favorite_set(15u, 7, 0); favorite_set(16u, 0, 0);
+    favorite_set(ENGI_FMINI, 0, 0); favorite_set(ENGI_FMINI, n, 0);
+    bad += check("FMINI: its favourites are its own, no other engine's, the fork's settings byte untouched", ok);
+    ui_power_on();
+#else
+    printf("ui: FMINI: not in this build (engine 18 reserved)                                      skip\n");
+#endif
+    return bad;
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -10777,6 +10921,7 @@ int main(void)
     bad += test_dco_vca();
     bad += test_s1v();
     bad += test_p600();
+    bad += test_fmini();
     bad += test_ux18();
 #if FELUCCA_FM4
     bad += test_fm_charts();                        /* (DIGITAL's charts: built with FELUCCA_FM4=1 only) */

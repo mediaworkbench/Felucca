@@ -209,9 +209,10 @@ static void test_filter(void)
               k && PAGES[k - 1u].fam == FAM_EDIT && PAGES[k - 1u].id[0] == P_FTYPE && PAGES[k - 1u].id[1] == P_E4 &&
               PAGES[k - 1u].id[2] == P_E5 && PAGES[k - 1u].id[3] == P_E7 && str_eq(PAGES[k - 2u].title, "EDIT 2"));
     }
-    /* every engine but ANALOG ignores TYPE; ANALOG's LP is the golden renders' (regress.c) */
+    /* every engine but ANALOG ignores TYPE (FMINI has the id as its own OUT LP / HP: fmini_test.c); ANALOG's LP is the
+     * golden renders' (regress.c) */
     for (e = 1; e < NENGINES; e++) {
-        if (ENGINES[e] == ENGINES[0] || !ENGINES[e]->npresets)
+        if (ENGINES[e] == ENGINES[0] || !ENGINES[e]->npresets || e == ENGI_FMINI)
             continue;
         same &= phrase_child(e, 0, 0) == phrase_child(e, 0, type_hp);
     }

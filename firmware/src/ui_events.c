@@ -63,6 +63,8 @@ static int ev_id_ok(const track_t *t, uint32_t id)
         return 1;
     if (t->eng_req == ENGI_P600 && p600_desc(id))           /* P600's knobs (its switches: motion_id_ok) */
         return 1;
+    if (t->eng_req == ENGI_FMINI && fmini_desc(id))         /* FMINI's (its switches: motion_id_ok) */
+        return 1;
     if (id == P_DRNG ||
         (id >= P_FM1_ATK && id <= P_FM4_LEVEL && !(id <= P_FM1_REL && t->eng_req % NENGINES == ENGI_DCO)))   /* (DCO: the
                                                                                          * VCA ADSR's four, eng_dco.c) */
