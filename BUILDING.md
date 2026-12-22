@@ -89,7 +89,6 @@ Build options (environment, `0` or `1`; defaults in `firmware/src/felucca.c`, `c
 | `FELUCCA_GRAIN` | 0 | the GRAIN engine (8, `firmware/src/eng_grain.c`); `0`: reserved (this fork's default). The user sample slots USR1..3 (their upload, their place in a backup) exist only with SAMPLE, GRAIN or SLICE built (core.h `SMP_ON`) |
 | `FELUCCA_ICONS` | 1 | parameter icons on the knob cards |
 | `FELUCCA_303` | 1 | the 303 engine (X0X's Open303, `firmware/src/eng_303.c`, `x0x/`) and TB-3PO, its ARP (`0`: engine 15 reserved, no float code) |
-| `FELUCCA_ATEK303` | 0 | the 303 engine's WAVE A.SAW, A.SQR: ATEK303's voice (`firmware/src/atek303.c`, ~7 KB of flash); `0`: SAW, SQR only, a stored A.SAW / A.SQR plays as SQR (this fork's default) |
 | `FELUCCA_S1V` | 1 | the S1VAV engine (S1Vave's voice, `firmware/src/eng_s1v.c`, ~8 KB of flash); `0`: engine 16 reserved. The EDIT layer has keys for 15 engines: see `FELUCCA_P600` |
 | `FELUCCA_P600` | 1 | the P600 engine (Guru-600's Prophet-600 voice, `firmware/src/eng_p600.c`, ~7 KB of flash); `0`: engine 17 reserved. With four of SAMPLE, LOFI, VOICE, TRIO, GRAIN and SLICE at 1 one of the 303, S1VAV and P600 must be 0, with five two of them, with all six three: the EDIT layer has keys for 15 engines (the build says so) |
 | `FELUCCA_AICD` | 1 | TB-3PO's MODE AICD: Aicd's acid line model (`assets/aicd/lm.js`, ~24 KB of flash as `build/gen/felucca_aicd.h` by `tools/gen_aicd.py`); `0`: no MODEL page, TB-3PO's own lines only |
@@ -104,7 +103,7 @@ Build options (environment, `0` or `1`; defaults in `firmware/src/felucca.c`, `c
 `firmware/bsp/chip/usb.c`.
 
 The app is compiled for the single-precision FPU (`-mcpu=r3 -mfprev1 -ffp-contract=off`, `tools/build.py` `FPU`): the 303
-engine is float (X0X's port of Open303, and ATEK303's voice). The flags change no instruction of the integer code. Only the 303 may use float:
+engine is float (X0X's port of Open303). The flags change no instruction of the integer code. Only the 303 may use float:
 the build fails on `float` or `double` in any other source (`float_check`) and on an FPU instruction outside the 303's
 functions in the image. The host tests build it with `-ffp-contract=off` too (and `eng_303.c` sets the pragma), so a host
 render is the device's, sample for sample.

@@ -5,7 +5,6 @@
  *
  *   fm1_fpu_traps_off()             after fm1_irq_init (main.c): the FPU's exception traps off
  *   fm1_irq_hold(n) / _release(n)   source n's enable bit off / on, from the next instruction on (csync)
- *   fm1_irq_let(n)                 source n, held off, let in once: a pending one runs here
  *   fm1_crash_regs(c, &usp, &ssp, stk)   the last crash's usp / ssp (the BSP's fm1_crash_ctx) and the main loop's
  *                                   stack at usp - 4, usp - 8, usp + 20 (0: usp outside it): what a return there popped
  */
@@ -30,15 +29,6 @@ static inline void fm1_irq_release(uint32_t n)
 {
     FM1_ICFG(n) |= 1u << ((n & 7u) * 4u);
     __asm__ volatile("csync" ::: "memory");
-}
-
-/* held off by fm1_irq_hold: let through for a moment, so a tick that waits is served here (the csyncs: time for it to
- * be taken), then held off again. No float may be live around it (eng_303.c t303_atek, between two pieces) */
-static inline void fm1_irq_let(uint32_t n)
-{
-    fm1_irq_release(n);
-    __asm__ volatile("csync\n csync\n csync\n csync" ::: "memory");
-    fm1_irq_hold(n);
 }
 
 /* the crash record c's usp and ssp (0 when the BSP's fm1_crash_ctx no longer holds it) and three words of the main

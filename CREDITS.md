@@ -24,7 +24,6 @@ thanks the work below; each keeps its own licence (see [LICENSE](LICENSE), [LICE
   Devilfish ranges and the SOFT / RAT drive of [schwung-303](https://github.com/charlesvestal/schwung-303), as [X0X](https://github.com/charlesvestal/fm1-x0x)
   by [charlesvestal](https://github.com/charlesvestal) ported it to the FM-1; its TB-3PO line generator, from [schwung-tb3po](https://github.com/charlesvestal/schwung-tb3po),
   after the [Phazerville](https://github.com/djphazer/O_C-Phazerville) Hemisphere Suite's TB_3PO applet (djphazer and contributors) (GPL-3.0)
-- The 303 engine's WAVE A.SAW / A.SQR: the voice of [ATEK303](https://github.com/animatek/FM1-Animatek) by Javier ([Animatek](https://github.com/animatek)), on Open303 (GPL-3.0-or-later)
 - S1VAV engine: the voice of [S1Vave](https://github.com/AndrewGG88/S1Vave) by Andrew GG ([AndrewGG88](https://github.com/AndrewGG88)), itself on OberVave by zvenson (GPL-3.0);
   its presets are made from S1Vave's programs, which its author labels as the Roland S-1's factory patterns
 - P600 engine: the Prophet-600 voice of [Guru-600](https://github.com/MarcGoudy/guru-600) by Marc Massé ([MarcGoudy](https://github.com/MarcGoudy)), a Felucca fork (GPL-3.0);

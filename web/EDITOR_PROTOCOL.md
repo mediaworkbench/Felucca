@@ -880,7 +880,7 @@ No new command or INFO tag; `INFO` says NENGINES 16, and `DESC` describes the ne
 unchanged; the settings record stays PER5 (its favourites already have engine 15's row).
 
 - **Engine 15, 303**: X0X's Open303 (Robin Schmidt; schwung-303's Devilfish ranges and drive): E1..E8 CUT, RES, ENV (env
-  mod), DCY, ACC, WAVE (SAW SQR, and A.SAW A.SQR with `FELUCCA_ATEK303=1`), DRV, DTYP (SOFT RAT); 8 factory presets; one voice a track (POLY plays as MONO). Its
+  mod), DCY, ACC, WAVE (SAW SQR), DRV, DTYP (SOFT RAT); 8 factory presets; one voice a track (POLY plays as MONO). Its
   envelopes are the 303's own: ATK DEC SUS REL and the ENV amounts do nothing on a 303 track; the track's `GLIDE` (5) is
   the SLIDE time (0: the stock 60 ms). A step's SLD slides, an ACC step (or a note over velocity 110) accents. Last in
   `ENGINE_ORDER`. Reserved (silent, never stored) with `FELUCCA_303=0` or `FELUCCA_FM4=1`. Firmware before it (NENGINES

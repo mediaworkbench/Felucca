@@ -24,12 +24,6 @@ On top of upstream Felucca 1.8.5 (the version string is upstream's, 1.8.5); buil
   ACC, WAVE (SAW / SQR), DRV, DTYP (SOFT / RAT). One voice; a step's SLIDE, or overlapping keys in LEGATO, glide with the
   track's GLIDE as the slide time; an ACC step (velocity 127) accents. It is the only float code in the firmware (the app is
   built for the FPU; the build fails on float anywhere else).
-- **A second 303 voice: WAVE A.SAW and A.SQR.** The voice of [ATEK303](https://github.com/animatek/FM1-Animatek) by
-  Animatek on the same pots: a diode ladder that clips in every stage, accents that add up when they follow each other, its
-  own saw and square, a subtle drift. Darker than SAW / SQR at the same settings (its ENV pot starts slower), with slower
-  slides: GLIDE 0 is its own stock slide. SOFT / RAT, TB-3PO and the modulation work on it as on the others. It takes about
-  twice the CPU of SAW / SQR; when the CPU is short it first gives up its oversampling, as they do. Not in this fork's
-  build (`FELUCCA_ATEK303=0`, ~7 KB saved; a stored A.SAW / A.SQR plays as SQR): `FELUCCA_ATEK303=1` builds it in.
 - **S1VAV engine (16): the voice of [S1Vave](https://github.com/AndrewGG88/S1Vave)** (Andrew GG, GPL-3.0). Up to 4 voices
   a track. EDIT 1 has the levels of PLS, SAW, SUB and NOIS; EDIT 2 PW, CUT, RES and KEY; OSC 2 the sub (one octave down, or
   two), the range 64' to 2' and the noise. Two more pages shape the wave itself:

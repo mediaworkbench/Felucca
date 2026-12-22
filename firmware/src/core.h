@@ -86,10 +86,6 @@ static int16_t tb3_tw[NTRK];     /* TWIST (tb3po.c tb3_twist): each 303 track's 
 #define S1V_ON (FELUCCA_S1V && !FELUCCA_FM4)    /* S1VAV can be picked */
 #define ENGI_P600 17u            /* reserved with FELUCCA_P600=0 (and FELUCCA_FM4), as SLICE */
 #define P600_ON (FELUCCA_P600 && !FELUCCA_FM4)  /* P600 can be picked */
-#ifndef FELUCCA_ATEK303
-#define FELUCCA_ATEK303 0        /* the 303's WAVE A.SAW, A.SQR: ATEK303's voice (atek303.c); 0: X0X's SAW, SQR
-                                  * only (this fork's default: unused here, ~7 KB saved; the code stays for merges) */
-#endif
 #ifndef FELUCCA_AICD
 #define FELUCCA_AICD 1           /* TB-3PO's AICD mode (tb3po.c): Aicd's acid line model, ~24 KB of flash (build/gen
                                   * felucca_aicd.h, tools/gen_aicd.py); 0: TB-3PO's own lines only */

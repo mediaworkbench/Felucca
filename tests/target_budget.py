@@ -26,7 +26,7 @@ FUNCS = ["analog_render", "digital_render", "digital_render_legacy", "digital_re
          "dco_render",                                      # DCO (eng_dco.c, dco_dsp.c)
          "s1v_render",                                      # S1VAV (eng_s1v.c, s1v_dsp.c)
          "p600_render",                                     # P600 (eng_p600.c)
-         "t303_block", "t303_render", "bass303_render", "a303_render", "t303_atek",     # 303 (eng_303.c; X0X's run / drive_block inlined: x0x/bass303.c)
+         "t303_block", "t303_render", "bass303_render",     # 303 (eng_303.c; X0X's run / drive_block inlined: x0x/bass303.c)
          "cho_bbd",                                         # CHORUS TYPE I, II, I+II (fx.c)
          "fm1_alnk0_irq", "fm1_timer5_irq",               # the audio ISR; TIMER5: the key / LED scan (bsp/boards/fm1/fm1_input.h)
          "mix_part",                                        # a part's block (fx.c), on either core since the second
@@ -49,8 +49,7 @@ OPTIONAL = {"digital_render": 12, "digital_render_legacy": 333, "digital_render_
             "adp_render": 2577, "adp_block": 102, "adp_post": 309,   # (ADPCM: built only with FELUCCA_ADPCM=1)
             # this fork's engine switches (src/core.h, off by default): LOFI, SAMPLE, VOICE, TRIO, GRAIN, SLICE when built
             "lofi_render": 123, "sample_render": 128, "formant_render": 312, "slice_render": 436, "slc_rev": 120,
-            "trio_render": 341, "trio_pass": 175, "grain_render": 1723, "grain_block": 137,
-            "a303_render": 6935, "t303_atek": 269}   # (the 303's A.SAW / A.SQR, FELUCCA_ATEK303=1: off in this fork)   # (ADPCM: built only with FELUCCA_ADPCM=1)           # (bsp/chip/libc.c: the word-wise memset / memcpy, longer loops, faster; FELUCCA_CPU2=1, the default since 1.6.1: out of line, either core may run it)
+            "trio_render": 341, "trio_pass": 175, "grain_render": 1723, "grain_block": 137}   # (ADPCM: built only with FELUCCA_ADPCM=1)           # (bsp/chip/libc.c: the word-wise memset / memcpy, longer loops, faster; FELUCCA_CPU2=1, the default since 1.6.1: out of line, either core may run it)
 # a FELUCCA_CPU2=0 build (no mix_part: inlined into the audio ISR, as 1.6) has the one-core ISR, checked against this
 ONE_CORE = {"fm1_alnk0_irq": 13782}
 TOL = 0.10                      # exact (no noise): small edits pass, a grown render loop does not

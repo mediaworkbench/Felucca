@@ -80,7 +80,6 @@ static const engine_t ENG_GONE = {
 #else
 static int t303_shed(void) { return 0; }   /* (audio.c's overload guard) */
 static void t303_calm(void) {}
-#define t303_xcost(t) 0u
 #endif
 #if S1V_ON
 #include "eng_s1v.c"            /* S1VAV: S1Vave's voice, DRAW and CHOP (s1v_dsp.c) */
