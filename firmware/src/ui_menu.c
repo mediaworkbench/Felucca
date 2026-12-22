@@ -100,6 +100,8 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"DRUMBRAIN", MC_TITLE},                      /* a DRUM track's BRAIN pages: its model as it is (dbrain.c, assets/drumbrain/) */
     {"Michael Ganss / MIT", MC_TEXT},
     {"https://github.com/mganss/DrumBrain", MC_URL},
+    {"Genres: U-MA's grooves / CC BY-SA 4.0", MC_TEXT},   /* (STYLE HOUSE .. BREAKS: grooves_uma.txt) */
+    {"https://github.com/buenosairesfront/drumpatterns", MC_URL},
     {"", MC_TEXT},
     {"INTER TIGHT", MC_TITLE},
     {"The Inter Project Authors", MC_TEXT},

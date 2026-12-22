@@ -230,8 +230,10 @@
 #                   context, no interior node one, the longest-end lookup), the draw's odds and TEMP, generate() step for
 #                   step against a plain port of DrumBrain's, the sources (TOM, BELL by kit), DENS, the cost; the steps
 #                   (only LANES written, the velocity rule, repeated to LEN, VARY, CHANCE / RATCH kept, automation kept),
-#                   the UI (ARP on a DRUM track, OCT+ / OCT-, knobs, undo, a song refuses), a project; again with
-#                   FELUCCA_DBRAIN=0 (no pages).
+#                   the UI (ARP on a DRUM track, OCT+ / OCT-, knobs, undo, a song refuses), a project (an old STYLE as
+#                   it was); the genre styles (HOUSE TECHNO HIPHOP BREAKS) in the same checks, and their kick on every
+#                   beat or not over 64 seeds; again with FELUCCA_DBRAIN=0 (no pages). tools/train_dbrain.py --test:
+#                   the genres' trainer (DrumBrain's model.csx) on a pattern parsed by hand, the pattern files.
 # DIGITAL -> FM6 (tests/fm4_test.c, built with FELUCCA_FM4=1): the retired four-operator engine against its conversion
 #                   (src/fm4_convert.c): routes and carriers per algorithm, the presets' PTCH, and the sound (pitch,
 #                   centroid, RMS envelope) of its presets and algorithms; demos in build/fm4_demo/. tests/digital_test.c
@@ -607,6 +609,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -ffp-contract=off -DFELUCCA_AICD=0 -Ibuild/gen -Ifirmware/src -o "$OUT/tb3po_test_noaicd" tests/tb3po_test.c \
         tests/ref/x0x_tb3po_ref.c -lm
     run "TB-3PO, a FELUCCA_AICD=0 build: X0X's lines, no MODEL page" "$OUT/tb3po_test_noaicd"
+    run "DrumBrain's genre trainer: model.csx's parse on a pattern by hand, the pattern files" \
+        python3 tools/train_dbrain.py --test
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/dbrain_test" tests/dbrain_test.c -lm
     python3 tools/gen_dbrain.py "$OUT/felucca_dbrain.h" "$OUT/dbrain_ref.txt" >/dev/null
     run "DrumBrain: the model in flash, DrumBrain's generate() step for step, DENS, the steps, the UI, a project" \

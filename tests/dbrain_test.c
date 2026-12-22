@@ -5,14 +5,16 @@
  *    one; the longest-end lookup on random text against a naive search over the contexts.
  * 2. the draw's odds (TEMP 100 % the model's; lower narrower, higher wider); db_gen against a plain port of DrumBrain's
  *    generate() (the same steps: the - between beats, CONTEXT, a kept start); the sources (TOM, BELL by kit); DENS
- *    (100 % nothing, the keep counts, the weak hits first, AC not thinned); the cost.
+ *    (100 % nothing, the keep counts, the weak hits first, AC not thinned); the cost; the genre styles (after 1.8.6):
+ *    a kick on every beat in HOUSE TECHNO, seldom in HIPHOP BREAKS (1. and 2. cover their tables as DrumBrain's).
  * 3. the steps: only LANES written, the rest of a step kept; the velocity rule; repeated to LEN; VARY's first half
  *    kept; a step that keeps a hit keeps its CHANCE and RATCH; automation and locks kept, a lock on an emptied step gone;
  *    IRQs off a step at a time; in a song the graph draws the slot's steps.
  * 4. the UI: ARP on a DRUM track ARP, ARP 2, BRAIN, BRAIN 2; other engines none; OCT+ / OCT-, not the octave; the knobs
  *    and NEW's star; undo (the seed, the TOM source and the star with it); refused in a song.
  * 5. a project: the settings back with the init FM6 patch; unused settings keep the track's FM6 patch; another FM6 area
- *    the defaults; pack / unpack; a knob alone is a change to autosave and PROJECT LOAD (DrumBrain's, TB-3PO's).
+ *    the defaults; pack / unpack; an old STYLE (0..2) as it was, the default 4FLOOR; a knob alone is a change to
+ *    autosave and PROJECT LOAD (DrumBrain's, TB-3PO's).
  * Built and run by tests/run_tests.sh (argv[1] gen_dbrain.py's reference, build/host/dbrain_ref.txt); again with
  * FELUCCA_DBRAIN=0 (no pages). */
 #define UI_TEST_NO_MAIN 1
@@ -31,7 +33,7 @@ static uint32_t rnd(uint32_t n) { lcg = lcg * 1664525u + 1013904223u; return (lc
 
 #if DBRAIN_ON
 /* ------------------------------------------------------- 1. the model --- */
-#define MAXCTX 6200
+#define MAXCTX 9000                 /* DrumBrain's 6112 contexts and the genres' (gen_dbrain.py's REF) */
 #define SYMS "0125-^"
 typedef struct { uint8_t t, n, sym[40], w[4]; double p[4]; } ctx_t;
 static ctx_t ctxs[MAXCTX];
@@ -190,14 +192,19 @@ static int sources(void)
     ui_power_on();
     set_engine_of(t, ENGI_DRUM);
     db_defaults(&g);
-    g.style = DB_BREAKS;
+    g.style = DB_BROKEN;
     t->p[P_E0] = DK_STD;
-    ok &= db_table(&g, t, DV_KICK) == 2u * 12u + 1u && db_table(&g, t, DV_SNARE) == 2u * 12u + 2u &&
-          db_table(&g, t, DV_CLAP) == 2u * 12u + 7u && db_table(&g, t, DV_HATC) == 2u * 12u + 11u &&
-          db_table(&g, t, DV_HATO) == 2u * 12u + 10u && db_table(&g, t, DV_RIM) == 2u * 12u + 6u;
-    ok &= db_table(&g, t, DV_BELL) == 2u * 12u + 8u;
+#define T_(i) (DB_BROKEN * DB_NINST + (i))
+    ok &= db_table(&g, t, DV_KICK) == T_(1u) && db_table(&g, t, DV_SNARE) == T_(2u) &&
+          db_table(&g, t, DV_CLAP) == T_(7u) && db_table(&g, t, DV_HATC) == T_(11u) &&
+          db_table(&g, t, DV_HATO) == T_(10u) && db_table(&g, t, DV_RIM) == T_(6u);
+    ok &= db_table(&g, t, DV_BELL) == T_(8u);
+    g.style = DB_BREAKS;                             /* a genre: its own tables, after DrumBrain's 36 */
+    ok &= db_table(&g, t, DV_KICK) == DB_BREAKS * DB_NINST + 1u && DB_BREAKS * DB_NINST + 11u < DB_NTABLE &&
+          DB_NTABLE == DB_NSTYLE * DB_NINST;
+    g.style = DB_BROKEN;
     t->p[P_E0] = DK_10;                              /* a kit whose BELL lane plays a cymbal */
-    ok &= db_table(&g, t, DV_BELL) == 2u * 12u + 9u;
+    ok &= db_table(&g, t, DV_BELL) == T_(9u);
     for (g.tom = 0; g.tom < 3u; g.tom++)
         ok &= db_table(&g, t, DV_TOM) == 2u * 12u + 3u + g.tom;
     return check("dbrain sources: each lane's instrument, TOM one of LT MT HT, BELL CB or (a cymbal kit) CY", ok);
@@ -294,6 +301,39 @@ static int cost_and_seed(void)
     }
     printf("dbrain: a pattern of ALL lanes, 32 steps, CONTEXT 32: %llu instructions on the host\n", (unsigned long long)((instr_now() - i0) / 20u));
     return bad;
+}
+
+/* the genres (after 1.8.6): over 64 seeds (BARS 1, TEMP 100, CTX 32, DENS 100), the share of patterns whose kick is on
+ * every beat (1 5 9 13): HOUSE and TECHNO (and DrumBrain's house, 4FLOOR) nearly always (TECHNO 56: its broken
+ * grooves), HIPHOP and BREAKS seldom (measured: ALL 29 4FLOOR 64 BROKEN 0 HOUSE 64 TECHNO 56 HIPHOP 0 BREAKS 0).
+ * The bounds are from the measured shares (printed), not to be loosened to pass */
+static int genres(void)
+{
+    static const uint8_t MIN[DB_NSTYLE] = {0, 60, 0, 60, 52, 0, 0}, MAX[DB_NSTYLE] = {64, 64, 4, 64, 64, 4, 4};
+    track_t *t = &trk[0];
+    uint32_t s, k, ok = 1;
+    ui_power_on();
+    set_engine_of(t, ENGI_DRUM);
+    t->p[P_SLEN] = 16;
+    printf("dbrain genres: kick on every beat in 64 seeds:");
+    for (s = 0; s < DB_NSTYLE; s++) {
+        uint32_t four = 0;
+        for (k = 0; k < 64u; k++) {
+            db_pat_t p;
+            uint32_t r, b = 1u << DV_KICK;
+            db_defaults(&db_cfg[0]);
+            db_cfg[0].style = (uint8_t)s;
+            db_cfg[0].bars = 1;
+            db_cfg[0].lanes = DB_L_KICK;
+            r = db_start(&db_cfg[0], 1, 0x9E3779B9u * (k + 1u));
+            db_line(t, 0, &r, &p);
+            four += (p.hit[0] & p.hit[4] & p.hit[8] & p.hit[12] & b) != 0u;
+        }
+        printf(" %s %u", DB_STYLE_NAMES[s], four);
+        ok &= four >= MIN[s] && four <= MAX[s];
+    }
+    printf("\n");
+    return check("dbrain genres: HOUSE TECHNO 4FLOOR a kick on every beat, HIPHOP BREAKS BROKEN seldom", ok);
 }
 
 /* ---------------------------------------------------- 3. the steps --- */
@@ -628,8 +668,18 @@ static int project(void)
     db_reset();
     db_cfg[0].style = DB_BREAKS;
     fm6_pack(fm6_patch[0], pk);
-    ok = db_unpack(0, pk) == 0 && db_cfg[0].style == DB_HOUSE && !db_touched(0);
+    ok = db_unpack(0, pk) == 0 && db_cfg[0].style == DB_4FLOOR && !db_touched(0);
     bad += check("dbrain project: an FM6 patch in the area: the defaults", ok);
+    db_reset();                                      /* a project from before the genres: STYLE 0..2 as it was */
+    db_cfg[0].style = 2;
+    db_pack(0, pk);
+    db_reset();
+    ok = db_unpack(0, pk) == 1 && db_cfg[0].style == DB_BROKEN && !strcmp(DB_STYLE_NAMES[db_cfg[0].style], "BROKEN");
+    db_defaults(&g);
+    ok &= g.style == 1u && !strcmp(DB_STYLE_NAMES[g.style], "4FLOOR") && DB_DESC[DB_K_STYLE].def == DB_4FLOOR;
+    pk[5] = 99;                                      /* a STYLE past the list: the last */
+    ok &= db_unpack(0, pk) == 1 && db_cfg[0].style == DB_NSTYLE - 1u;
+    bad += check("dbrain project: an old STYLE (0..2) loads as it was; the default 4FLOOR; too far the last", ok);
 
     ui_power_on();
     set_engine(ENGI_DRUM);
@@ -662,7 +712,7 @@ int main(int argc, char **argv)
 {
     int bad = 0;
 #if DBRAIN_ON
-    bad += model(argc > 1 ? argv[1] : "build/host/dbrain_ref.txt") + odds() + same_as_port() + sources() + thin() + cost_and_seed() + steps();
+    bad += model(argc > 1 ? argv[1] : "build/host/dbrain_ref.txt") + odds() + same_as_port() + sources() + thin() + cost_and_seed() + genres() + steps();
 #else
     (void)argc, (void)argv;
 #endif

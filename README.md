@@ -51,14 +51,16 @@ On top of upstream Felucca 1.8.5 (the version string is upstream's, 1.8.5); buil
   history, morphing between two lines, and links to the drums and the other tracks. See
   [TB-3PO: the 303 line generator](#tb-3po-the-303-line-generator) below.
 
-- **DrumBrain, a pattern generator for DRUM tracks.** On a DRUM track ARP goes on, after ARP and ARP 2, to two pages with
-  the model of [DrumBrain](https://github.com/mganss/DrumBrain) (Michael Ganss, MIT), trained on about 250 808 / 909
-  patterns. BRAIN: STYLE (ALL, HOUSE, BREAKS), TEMP (below 100 % the likelier steps, above it the rarer ones), DENS (100 %
-  is the model's own; lower thins each lane, the weakest hits first) and CTX (context: how far back it looks; lower is more
-  random). BRAIN 2: LANES, the lanes it writes (BEAT is kick, snare and both hats; the others stay as they are, so HATS
-  re-rolls only the hats), and BARS, the 1 or 2 bars it generates and repeats to LEN. OCT+ makes a new pattern, OCT- a
-  variation that keeps the first half. The knobs are for the next one (NEW gets a star). The steps stay normal, editable
-  steps and the track's automation stays; SAVE held undoes.
+- **DrumBrain, a pattern generator for DRUM tracks.** On a DRUM track ARP goes on, after ARP and ARP 2, to two pages
+  with the model of [DrumBrain](https://github.com/mganss/DrumBrain) (Michael Ganss, MIT), trained on about 250 808 /
+  909 patterns. BRAIN: STYLE (DrumBrain's ALL, 4FLOOR (kick on every beat) and BROKEN, then HOUSE, TECHNO, HIPHOP and
+  BREAKS, trained the same way on genre grooves: U-MA's (CC BY-SA 4.0) and Felucca's own), TEMP (below 100 % the
+  likelier steps, above it the rarer ones), DENS (100 % is the model's own; lower thins each lane, the weakest hits
+  first) and CTX (context: how far back it looks; lower is more random). BRAIN 2: LANES, the lanes it writes (BEAT is
+  kick, snare and both hats; the others stay as they are, so HATS re-rolls only the hats), and BARS, the 1 or 2 bars it
+  generates and repeats to LEN. OCT+ makes a new pattern, OCT- a variation that keeps the first half. The knobs are for
+  the next one (NEW gets a star). The steps stay normal, editable steps and the track's automation stays; SAVE held
+  undoes.
 
 - **16 more drum kits.** The DRUM engine's KIT goes on after PERC with synthesised kits of
   [SLOOP](https://github.com/isod89/sloop-fm1) (isod89, GPL-3.0): 808, 909, 606, VINTAGE, TRAP, BOOMBAP, LO-FI, HOUSE,

@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # Part of Felucca: free software under the GNU General Public License, version 3 only (see LICENSE)
-"""A DRUM track's BRAIN pages (firmware/src/dbrain.c): DrumBrain's model as a C header.
+"""A DRUM track's BRAIN pages (firmware/src/dbrain.c): DrumBrain's model and our genre styles as a C header.
 
 assets/drumbrain/model.js is DrumBrain's model as it is (Michael Ganss, github.com/mganss/DrumBrain at 95a7cb4, MIT:
-LICENSES/MIT-DrumBrain.txt): for each style (all, house, breaks) and instrument (AC BD SD LT MT HT RS CP CB CY OH CH) a
-dictionary context -> {next step: probability}. A context is text over 0 1 2 5 (rest, low, high, flam), "-" between
-beats and "^" at the start. DrumBrain looks up the longest end of its text that is a key, up to CONTEXT characters.
-Nothing of the model is changed: every context and every continuation kept, the probabilities only rounded (to 1/16
-log2, as the ratio to the context's likeliest: the C side's temperature works in log2).
+LICENSES/MIT-DrumBrain.txt): for each style (all, house, breaks: STYLE ALL 4FLOOR BROKEN) and instrument (AC BD SD LT MT
+HT RS CP CB CY OH CH) a dictionary context -> {next step: probability}. After them the genre styles (HOUSE TECHNO HIPHOP
+BREAKS), the same form, trained by tools/train_dbrain.py (DrumBrain's model.csx) from assets/drumbrain/grooves*.txt. A
+context is text over 0 1 2 5 (rest, low, high, flam), "-" between beats and "^" at the start. DrumBrain looks up the
+longest end of its text that is a key, up to CONTEXT characters. Nothing of the model is changed: every context and
+every continuation kept, the probabilities only rounded (to 1/16 log2, as the ratio to the context's likeliest: the C
+side's temperature works in log2).
 
-One forward trie per style and instrument (36 tables), its nodes in breadth-first order, a node's children in the order
-of DB_SYM. The contexts are not prefix-closed, so a node may be interior: it is on the way to a context and is none
-itself. The header, every table const (flash):
+One forward trie per style and instrument (7 x 12 = 84 tables; DrumBrain's 36 first, as they were, and its distributions
+first in DB_DIST: its tables' bytes are as before), its nodes in breadth-first order, a node's children in the order of
+DB_SYM. The contexts are not prefix-closed, so a node may be interior: it is on the way to a context and is none itself.
+The header, every table const (flash):
   DB_NODE[n]     child mask (bit s: a child on symbol s) | distribution << 6 (0: interior, else DB_DIST[d - 1])
-  DB_ROOT[t]     table t's root (style * 12 + instrument); DB_ROOT[36]: the node count
+  DB_ROOT[t]     table t's root (style * 12 + instrument); DB_ROOT[DB_NTABLE]: the node count
   DB_CK[k]       the children of all the nodes before node 8k (all tables): node n of table t's first child is at
                  t + 1 + DB_CK[n >> 3] + the children of the nodes from 8 (n >> 3) to n - 1
   DB_DIST[d][4]  the weights of 0 1 2 5: round(-16 log2(p / p of the likeliest)), 254 at most; 255: never
@@ -26,8 +29,10 @@ import math
 import sys
 from pathlib import Path
 
+import train_dbrain
+
 MODEL = Path(__file__).resolve().parent.parent / "assets" / "drumbrain" / "model.js"
-STYLES = ["all", "house", "breaks"]
+STYLES = ["all", "house", "breaks"]   # model.js's; then train_dbrain.GENRES
 NINST = 12
 DB_SYM = "0125-^"        # the model's symbols; the first four are the steps
 STEPS = DB_SYM[:4]
@@ -50,21 +55,24 @@ def table_nodes(d):
 def main():
     text = MODEL.read_text()
     model = json.loads(text[text.index("{"):text.rindex("}") + 1])
-    dists = {}
-    for st in STYLES:
-        assert len(model[st]) == NINST
-        for d in model[st]:
-            assert "" in d                       # (the lookup always ends)
-            for x in d.values():
-                assert set(x) <= set(STEPS)
-                dists.setdefault(weights(x))
-    order = sorted(dists)
+    model = [model[st] for st in STYLES] + list(train_dbrain.model().values())
+    order = []                                   # model.js's distributions as they were, then the genres' new ones
+    for part in (model[:len(STYLES)], model[len(STYLES):]):
+        dists = set()
+        for st in part:
+            assert len(st) == NINST
+            for d in st:
+                assert "" in d                   # (the lookup always ends)
+                for x in d.values():
+                    assert set(x) <= set(STEPS)
+                    dists.add(weights(x))
+        order += sorted(dists - set(order))
     index = {w: i + 1 for i, w in enumerate(order)}
     assert len(order) < 1 << 10
 
     nodes, roots, ck, seen = [], [], [], 0
-    for st in STYLES:
-        for d in model[st]:
+    for st in model:
+        for d in st:
             keys = table_nodes(d)
             kset = set(keys)
             roots.append(len(nodes))
@@ -81,7 +89,9 @@ def main():
         return f"static const {ty} {name}[] = {{\n" + ",\n".join(rows) + "\n};\n"
 
     with open(sys.argv[1], "w") as f:
-        f.write("/* generated by tools/gen_dbrain.py from assets/drumbrain/model.js (DrumBrain, MIT) */\n")
+        f.write("/* generated by tools/gen_dbrain.py from assets/drumbrain/model.js (DrumBrain, MIT) and, trained by\n"
+                " * tools/train_dbrain.py, assets/drumbrain/grooves.txt (GPL-3.0-only) and grooves_uma.txt (U-MA, CC BY-SA\n"
+                " * 4.0) */\n")
         f.write(f"#define DB_NTABLE {len(roots) - 1}\n#define DB_NDIST {len(order)}\n")
         f.write(table("uint16_t", "DB_NODE", nodes))
         f.write(table("uint16_t", "DB_ROOT", roots))
@@ -91,14 +101,15 @@ def main():
         f.write("\n};\n")
     if len(sys.argv) > 2:
         with open(sys.argv[2], "w") as f:        # table, context ("." the empty one), weights, odds of 0 1 2 5
-            for s, st in enumerate(STYLES):
-                for i, d in enumerate(model[st]):
+            for s, st in enumerate(model):
+                for i, d in enumerate(st):
                     for c, x in d.items():
                         w = weights(x)
                         odds = " ".join(f"{x.get(k, 0):.17g}" for k in STEPS)
                         f.write(f"{s * NINST + i} {c or '.'} {w[0]} {w[1]} {w[2]} {w[3]} {odds}\n")
     size = 2 * (len(nodes) + len(roots) + len(ck)) + 4 * len(order)
-    print(f"gen_dbrain: {len(nodes)} nodes, {len(order)} distributions, {size} bytes")
+    per = ", ".join(f"{roots[s + NINST] - roots[s]}" for s in range(0, len(roots) - 1, NINST))
+    print(f"gen_dbrain: {len(nodes)} nodes (per style {per}), {len(order)} distributions, {size} bytes")
 
 
 if __name__ == "__main__":

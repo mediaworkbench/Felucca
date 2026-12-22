@@ -14,7 +14,7 @@ static void tl_unlock(track_t *t, uint64_t was, uint32_t len);
 
 enum { DB_K_STYLE, DB_K_TEMP, DB_K_DENS, DB_K_CTX, DB_K_LANES, DB_K_BARS, DB_NK };
 static const param_desc_t DB_DESC[DB_NK] = {
-    {"STYLE", F_ENUM, 0, DB_NSTYLE - 1, DB_HOUSE, DB_STYLE_NAMES, 0},
+    {"STYLE", F_ENUM, 0, DB_NSTYLE - 1, DB_4FLOOR, DB_STYLE_NAMES, 0},
     {"TEMP", F_INT, 10, 200, 100, 0, "%"},
     {"DENS", F_INT, 10, 100, 100, 0, "%"},
     {"CTX", F_INT, 1, 32, 32, 0, 0},                     /* (CONTEXT: too wide for a card) */

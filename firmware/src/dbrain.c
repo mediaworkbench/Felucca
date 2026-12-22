@@ -2,9 +2,13 @@
  * Part of Felucca: free software under the GNU General Public License, version 3 only (see LICENSE) */
 /* DrumBrain on a DRUM track (FELUCCA_DBRAIN; the pages, the keys and the writing of the steps: ui_dbrain.c): the model
  * of Michael Ganss's DrumBrain (github.com/mganss/DrumBrain, MIT: assets/drumbrain/, tools/gen_dbrain.py,
- * build/gen/felucca_dbrain.h), a Lempel-Ziv continuation dictionary per style and instrument, as it is. A port of its
- * generate(): the text starts with ^, a - between beats; a step is drawn from the longest end of the text (CONTEXT
- * characters at most) that the dictionary has. TEMP 100 % and DENS 100 % are the model's own odds (within rounding).
+ * build/gen/felucca_dbrain.h), a Lempel-Ziv continuation dictionary per style and instrument, as it is: STYLE ALL,
+ * 4FLOOR, BROKEN (its all, house: a kick on every beat, breaks: the others). Then four genres (after 1.8.6), HOUSE
+ * TECHNO HIPHOP BREAKS: the same form, trained by DrumBrain's own trainer (tools/train_dbrain.py, a port of its
+ * model.csx) from U-MA's grooves (CC BY-SA 4.0, assets/drumbrain/grooves_uma.txt) and ours (grooves.txt). Append-only.
+ * A port of its generate(): the text starts with ^, a - between beats; a step is drawn from the longest end of the text
+ * (CONTEXT characters at most) that the dictionary has. TEMP 100 % and DENS 100 % are the model's own odds (within
+ * rounding).
  * Each instrument on its own, as DrumBrain's: DRUM's 8 lanes take BD SD CP CH OH RS, one of LT MT HT for the TOM lane
  * (picked per new pattern) and CB for BELL (CY on a kit whose BELL lane plays a cymbal). AC (index 0) is the step's
  * velocity, a high hit or a flam its lane's accent (the flam as DrumBrain plays it with FLAM off).
@@ -16,7 +20,7 @@
  *
  * Worked out in the main loop, the audio ISRs running; nothing here runs in an ISR. Integer only.
  * The settings per track (db_cfg): a project keeps them in a DRUM track's FM6 area (db_pack, project.c). */
-enum { DB_ALL, DB_HOUSE, DB_BREAKS, DB_NSTYLE };
+enum { DB_ALL, DB_4FLOOR, DB_BROKEN, DB_HOUSE, DB_TECHNO, DB_HIPHOP, DB_BREAKS, DB_NSTYLE };   /* stored: append-only */
 enum { DB_L_BEAT, DB_L_BEATC, DB_L_ALL, DB_L_KICK, DB_L_SNARE, DB_L_HATS, DB_L_PERC, DB_NLANES };
 #define DB_BEATS 16u
 #define DB_NMAX (2u * DB_BEATS)       /* BARS 2 */
@@ -26,7 +30,7 @@ enum { DB_L_BEAT, DB_L_BEATC, DB_L_ALL, DB_L_KICK, DB_L_SNARE, DB_L_HATS, DB_L_P
 #define DB_I_CB 8u
 #define DB_I_CY 9u
 
-static const char *const DB_STYLE_NAMES[DB_NSTYLE] = {"ALL", "HOUSE", "BREAKS"};
+static const char *const DB_STYLE_NAMES[DB_NSTYLE] = {"ALL", "4FLOOR", "BROKEN", "HOUSE", "TECHNO", "HIPHOP", "BREAKS"};
 static const char *const DB_LANES_NAMES[DB_NLANES] = {"BEAT", "BEAT+C", "ALL", "KICK", "SNARE", "HATS", "PERC"};
 /* the lanes a set generates: the others keep what they have */
 #define DB_B(l) (1u << (l))
@@ -61,7 +65,7 @@ typedef struct {                 /* N steps of the lanes the set generates */
 
 static void db_defaults(db_cfg_t *g)
 {
-    g->style = DB_HOUSE;         /* DrumBrain's own */
+    g->style = DB_4FLOOR;        /* DrumBrain's own default (its house) */
     g->temp = 100;
     g->dens = 100;
     g->ctx = 32;
