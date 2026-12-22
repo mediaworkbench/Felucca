@@ -44,7 +44,8 @@ FUNCS = ["analog_render", "digital_render", "digital_render_legacy", "digital_re
 OPTIONAL = {"digital_render": 12, "digital_render_legacy": 333, "digital_render_custom": 558,
             "uac_tap48": 642,           # (absent from a FELUCCA_UAC_48K=0 or FELUCCA_UAC=0 build; 507 until felucca-bsp
                                         # 14610bd (#16) put each multiply-accumulate out of line, a call a tap)
-            "mix_part": 1754,
+            "mix_part": 1932,           # (1754 upstream; this fork's 1918, 1932 since GRAIN left out (5bec891): the
+                                        # same code and calls, registers allocated otherwise, one more spill)
             "adp_render": 2577, "adp_block": 102, "adp_post": 309,   # (ADPCM: built only with FELUCCA_ADPCM=1)
             # this fork's engine switches (src/core.h, off by default): LOFI, SAMPLE, VOICE, TRIO, GRAIN, SLICE when built
             "lofi_render": 123, "sample_render": 128, "formant_render": 312, "slice_render": 436, "slc_rev": 120,
